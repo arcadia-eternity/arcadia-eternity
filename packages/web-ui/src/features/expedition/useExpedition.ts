@@ -19,6 +19,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/browser'
 import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
+import { restoreLocal } from './cloudSync'
 import { useToyOwner } from './cloudOwner'
 import { usePlayerStore } from '@/stores/player'
 import { hasProfileOwner, withProfileOwner, profileStatus } from '@/services/profile'
@@ -29,6 +30,7 @@ function profileStore(account: string): SaveStore {
   return {
     ...storage,
     compareAndSet: (...args) => withProfileOwner(account, () => storage.compareAndSet(...args)),
+    compareAndSetSync: (...args) => withProfileOwner(account, () => storage.compareAndSetSync(...args)),
   }
 }
 
@@ -57,7 +59,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const saved = shallowRef<Checkpoint>()
   // Keep the original mount key through capture and post-battle actions.
   const encounter = shallowRef<Checkpoint>()
-  const view = ref<'home' | 'party' | 'hatchery' | 'journey'>('home')
+  const view = ref<'home' | 'party' | 'hatchery' | 'journey' | 'exhibition'>('home')
   const steps = startupSteps(usesWebInstallation)
   const completed = ref(0)
   const loading = computed(() => ({
@@ -151,7 +153,8 @@ export function useExpedition(devStore?: () => SaveStore) {
     busy.value = true
     try {
       const { save } = expected
-      const cp = await commitCheckpoint(store, env.content, save, save.campaign)
+      // A player-approved lossy repair must not silently replace a recoverable cloud copy.
+      const cp = await restoreLocal(store, env.content, save, save, 'rollback')
       if (incompatible.value !== expected) return
       saved.value = cp
       incompatible.value = undefined
@@ -221,11 +224,11 @@ export function useExpedition(devStore?: () => SaveStore) {
     if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
     else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
   }
-  async function depart(team: Starter[], seed: string) {
+  async function depart(team: Starter[], seed: string, story?: string) {
     if (!saved.value || !environment.value || slots.value.length >= expeditionSaveLimit) return
     try {
       const { campaign, parked } = selectExpedition(saved.value, null)
-      const next = launch(environment.value.content, campaign, seed, team)
+      const next = launch(environment.value.content, campaign, seed, team, story)
       const now = Date.now()
       next.run.statistics = { started: now, updated: now, elapsed: 0 }
       const cp = await persist(next, parked)

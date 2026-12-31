@@ -42,6 +42,24 @@ header {
 header h2 {
   margin-right: auto;
 }
+header .story {
+  white-space: nowrap;
+  border: 1px solid #638caa;
+  border-radius: 6px;
+  padding: 5px;
+  font: inherit;
+  color: #ffe3a4;
+  background: #12324b;
+}
+@media (max-width: 660px) {
+  header:has(.story) {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  header:has(.story) h2 {
+    display: none;
+  }
+}
 header .quick-team {
   color: #89f7ff;
   border-color: #4eb6c7;
@@ -136,13 +154,24 @@ button:enabled:active {
 }
 .filters {
   gap: 8px;
+  flex-wrap: wrap;
+}
+.toggles {
+  display: flex;
+  gap: inherit;
+  flex: auto;
+}
+.compact .toggles {
+  flex: none;
 }
 .filters button {
-  flex: none;
+  flex: 1;
+  white-space: nowrap;
   padding-inline: 8px;
 }
 .filters label {
-  flex: 1;
+  flex: 4;
+  min-width: 110px;
   color: #b0d1e6;
   cursor: text;
   background: #051e25;
@@ -268,6 +297,12 @@ input::placeholder {
   flex-wrap: wrap;
   justify-content: center;
 }
+.clear-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--battle-gold);
+}
 .nature {
   justify-content: space-between;
 }
@@ -337,6 +372,14 @@ input::placeholder {
 }
 .candy button {
   padding-inline: 9px;
+}
+.egg-exchange {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .candy small {
   flex-basis: 100%;

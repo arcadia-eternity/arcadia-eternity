@@ -4,6 +4,7 @@ import {
   type BattleMessage,
   type petId,
   type SkillUseMessage,
+  type speciesId,
 } from '@arcadia-eternity/const'
 import { map, startWith, takeWhile, toArray, type Observable } from 'rxjs'
 
@@ -34,6 +35,17 @@ export function collectSkillMessages(stream: Observable<BattleMessage>, start: S
       return { messages, missedEntirely }
     }),
   )
+}
+
+// Replacement can end a temporary form and start another in the same cast.
+// There is only one handoff per sprite, to its final form.
+export function planPetTransformations(messages: readonly BattleMessage[]) {
+  const forms = new Map<petId, speciesId>()
+  for (const { type, data } of messages) {
+    if (type !== BattleMessageType.Transform && type !== BattleMessageType.TransformEnd) continue
+    if (data.targetType === 'pet') forms.set(data.target as petId, data.toBase as speciesId)
+  }
+  return forms
 }
 
 export function planSkillReactions(messages: readonly BattleMessage[], playDodge: boolean) {

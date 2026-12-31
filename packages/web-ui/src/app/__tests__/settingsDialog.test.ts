@@ -167,3 +167,16 @@ it('keeps all edits pending for invalid sources, then persists only edited field
   expect([...restored.visibleLogTypes]).toEqual([BattleMessageType.Heal])
   expect(readPackageSourceSettings().npmRegistry).toBe('https://registry.test/')
 })
+
+it('keeps SWF quality in the device draft until saved and outside the player profile', async () => {
+  const dialog = await openSettings()
+  const settings = useGameSettingStore()
+  dialog.gameDraft.value.swfQuality = 'high'
+  expect(settings.swfQuality).toBe('auto')
+  expect(dialog.saveSettings()).toBe(true)
+  expect(settings.swfQuality).toBe('high')
+  expect(localStorage.getItem('swf.quality')).toBe('high')
+  await flushProfile()
+  expect(JSON.stringify(await rawProfileData())).not.toContain('swfQuality')
+  settings.swfQuality = 'auto'
+})

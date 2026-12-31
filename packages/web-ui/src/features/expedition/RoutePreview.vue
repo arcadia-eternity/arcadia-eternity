@@ -1,18 +1,30 @@
 <script setup lang="ts">
 import { Compass } from '@element-plus/icons-vue'
+import ResourceImage from '@/components/ResourceImage.vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 import PartnerArt from './PartnerArt.vue'
-defineProps<{ scene: string; region: string; location: string; doubles?: boolean; opponents?: readonly string[] }>()
+defineProps<{
+  scene: string
+  backdrop?: string
+  region: string
+  location: string
+  doubles?: boolean
+  opponents?: readonly string[]
+}>()
 </script>
 <template>
   <article class="path-choice seer-map-preview" :data-scene="scene">
-    <ExpeditionImage class="path-scene" :asset="scene" alt="" />
+    <ResourceImage v-if="backdrop" class="path-scene" :src="backdrop" alt="" />
+    <ExpeditionImage v-else class="path-scene" :asset="scene" alt="" />
     <template v-if="opponents">
       <PartnerArt :species="opponents[0]" class="path-opponent" :class="{ paired: doubles }" />
       <PartnerArt v-if="doubles" :species="opponents[1]" class="path-opponent" />
     </template>
     <span class="path-details"
-      ><em><Compass aria-hidden="true" />{{ region }} · {{ location }}<strong v-if="doubles">双打</strong></em
+      ><em
+        ><slot name="heading"
+          ><Compass aria-hidden="true" />{{ region }} · {{ location }}<strong v-if="doubles">双打</strong></slot
+        ></em
       ><slot
     /></span>
   </article>

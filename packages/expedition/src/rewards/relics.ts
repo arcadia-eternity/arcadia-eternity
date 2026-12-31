@@ -1,8 +1,15 @@
 import { hourglass } from '../modifiers/definitions'
+import type { Member } from '../run/state'
+import { standardRoster } from '../standard/roster'
 import { breaks } from '../world/registry'
 import type { Relic } from './catalog'
 
 type NamedRelic = Relic & { label: string }
+
+const yiteFamily = new Set(standardRoster.yite)
+function yiteCount(team: readonly Member[]) {
+  return team.filter(member => yiteFamily.has(member.species)).length
+}
 
 const growth: NamedRelic[] = [
   {
@@ -34,11 +41,11 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'bare-ring',
-    label: '素环 · 未装备纹章的队员体力上限 +15%',
+    label: '素环 · 全队体力上限 +8 点',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
-      b.bareHp += n * 15
+      b.flatHp += n * 8
     },
   },
   {
@@ -88,7 +95,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'experience-share',
-    favored: run => run.wins <= breaks[2] && !run.modifiers.relics['experience-share'],
+    variantWeight: run => (run.wins <= breaks[2] && !run.modifiers.relics['experience-share'] ? 2 : 1),
     label: '学习装置 · 全队共享的战斗经验占比 +10 个百分点，参战队员平分的份额相应减少',
     rarity: 'rare',
     limit: 2,
@@ -177,6 +184,17 @@ const travel: NamedRelic[] = [
   },
 ]
 const teamwork: NamedRelic[] = [
+  {
+    id: 'yite-king-badge',
+    label: '伊特王徽章 · 队内至少有 3 只伊特家族成员时，每场战斗开始时首发精灵获得伊特领域',
+    rarity: 'epic',
+    limit: 1,
+    available: run => yiteCount(run.team) >= 2,
+    variantWeight: run => yiteCount(run.team),
+    contribute: (b, _, team) => {
+      if (yiteCount(team) >= 3) b.leadMarks.push({ baseId: 'mark_yitelingyu' })
+    },
+  },
   {
     id: 'dew',
     label: '晨露 · 战后，未参战的存活队员恢复 5% 最大体力',

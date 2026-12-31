@@ -15,6 +15,10 @@ export function waitForSharedMedia<T>(task: Promise<T>, signal?: AbortSignal): P
 export class SharedReads<T, Source = string> {
   private readonly pending = new Map<string, Flight<T, Source>>()
 
+  get size() {
+    return this.pending.size
+  }
+
   get(key: string, source: Source, load: (signal: AbortSignal) => Promise<T>): Flight<T, Source> {
     const current = this.pending.get(key)
     if (current) return current

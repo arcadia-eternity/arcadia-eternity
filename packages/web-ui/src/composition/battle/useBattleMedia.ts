@@ -60,6 +60,7 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
     const species = gameDataStore.getSpecies(pet?.speciesID ?? '')
     return {
       species: species?.id,
+      name: pet?.name,
       skin: selectedSkin(pet?.speciesID, pet?.skinId, pet?.originalSpeciesID),
       presentation: resolveSpeciesSpriteAsset(species),
     }

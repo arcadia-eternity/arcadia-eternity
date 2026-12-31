@@ -2,6 +2,13 @@
 import SeerButton from '@/components/SeerButton.vue'
 import './archive.css'
 import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
+import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
+import { skillDirectorKey } from '@/composition/skillAnimationWait'
+import { useSound } from '@/composition/sound'
+import bigDog from './arena-audio/big-dog.mp3'
+import { catAct, courtyardAct, relayAct } from './guestActs'
+import { traineeAct } from './traineeAct'
+import { thunderAct } from './thunderAct'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
@@ -12,7 +19,9 @@ import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/m
 import { clockKey } from './playClock'
 import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
+  arenaBoard,
   standardLength,
+  encounterRules,
   journeyBattleInput,
   challengeTeam,
   bossStatus,
@@ -42,14 +51,17 @@ import CapsuleFlight from './CapsuleFlight.vue'
 import CaptureBackdrop from './CaptureBackdrop.vue'
 import { useCapsuleFlight } from './useCapsuleFlight'
 import EggReveal, { type Reveal } from './EggReveal.vue'
-import { hiddenSkillName } from './labels'
+import { hatchDetail } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
+import ArenaSpectator from './ArenaSpectator.vue'
+import ArenaCast from './ArenaCast.vue'
+import CourtyardGrill from './CourtyardGrill.vue'
 import BattleRecovery from './BattleRecovery.vue'
-import ThunderShout from './ThunderShout.vue'
+import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene } from './roadScene'
+import { eventScene, battleSuccessScene } from './roadScene'
 import CaptureDock from './CaptureDock.vue'
 import type { ExpeditionEnvironment } from './environment'
 
@@ -67,17 +79,22 @@ const trialMarks = (Object.keys(guardianTraitInfo) as (keyof typeof guardianTrai
 provide(hiddenBattleMarks, new Set(internalPetMarks.filter(id => !trialMarks.some(mark => mark.id === id))))
 const props = defineProps<{
   environment: ExpeditionEnvironment
-  initial: Checkpoint
-  saves: SaveStore
+  initial: Checkpoint | { campaign: Journey }
+  saves?: SaveStore
   settledTarget?: string
 }>()
 const stamp = inject(clockKey, next => next)
-const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown]; reload: [] }>()
+const emit = defineEmits<{
+  saved: [save: Checkpoint]
+  exhibitionResult: [show: Journey]
+  error: [error: unknown]
+  reload: []
+}>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
 if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
-const save = shallowRef(restore(content, saves.owner, props.initial))
+const save = shallowRef(saves ? restore(content, saves.owner, props.initial) : props.initial)
 const store = useBattleStore()
 function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
@@ -90,19 +107,85 @@ const active = () => !disposed
 const ready = ref(false)
 const busy = ref(false)
 const hatches = shallowRef<Reveal[]>([])
+const farewell = ref<ReturnType<typeof battleSuccessScene>>()
 const showInterlude = computed(() => {
   const phase = save.value.campaign.run?.phase.kind
-  return !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
+  return !farewell.value && !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
 })
 const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
-const shadowTrial =
-  departure.run.phase.kind === 'battle' &&
-  departure.run.trialBooking?.id === 'trace-shadow' &&
-  departure.run.trialBooking.stages[0].at === departure.run.wins
-const farewell = ref(shadowTrial)
+const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
+if (!saves && !arena?.exhibition) throw Error('Missing expedition save store')
+// The local view follows red for playback. Both corners keep their own names in the log.
+if (arena) provide(battleLogPlayerName, ref<string>())
+if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
+const grillTaken = ref(false)
+const fastPlayback = ref(false)
+const skipping = ref(false)
+if (arena?.id === 's14' || arena?.id === 's20') {
+  const { playBundledEffect, stopEffects } = useSound()
+  watch(skipping, skip => {
+    if (skip) stopEffects()
+  })
+  provide(
+    skillDirectorKey,
+    arena.id === 's14'
+      ? catAct(arena.flipped, playBundledEffect, arena.encore)
+      : courtyardAct(arena.flipped, playBundledEffect, () => {
+          grillTaken.value = true
+        }),
+  )
+}
+if (arena?.id === 's7') {
+  const { playBundledEffect } = useSound()
+  provide(skillDirectorKey, traineeAct(arena.flipped, playBundledEffect))
+}
+if (arena?.id === 's15') {
+  const { playBundledEffect } = useSound()
+  provide(skillDirectorKey, relayAct(arena.flipped, playBundledEffect))
+  watch(
+    () => {
+      const id = (arena.flipped ? store.opponent : store.currentPlayer)?.activePet
+      return id && store.getPetById(id)?.speciesID
+    },
+    species => {
+      if (!skipping.value && species === 'pet_xiuxiu') playBundledEffect(bigDog, 0.85, fastPlayback.value ? 2 : 1)
+    },
+  )
+}
+const wager = arena?.ticket?.pick === 'prop' ? arena.propKey : undefined
+const threshold = computed(() => {
+  if (wager !== 'close') return
+  const limit = (id?: string) => {
+    const hp = id && store.getPetById(id)?.maxHp
+    return hp ? 500 / hp + '%' : undefined
+  }
+  return {
+    '--red-limit': limit(store.currentPlayer?.activePet),
+    '--blue-limit': limit(store.opponent?.activePet),
+  }
+})
+
+// Only advance the local presentation after the worker has emitted its final
+// message. A terminal snapshot cancels queued animations and uses normal settlement.
+watch(
+  () => skipping.value && store.battleEndReceived,
+  async skip => {
+    const worker = monitored.value
+    const player = store.currentPlayer
+    if (!skip || !worker || !player || store.isBattleEnd) return
+    try {
+      const state = await worker.getState(player.id, false)
+      if (active() && monitored.value === worker && store.battleInterface === worker && !store.isBattleEnd)
+        store.installBattleSnapshot(state)
+    } catch (error) {
+      if (monitored.value === worker && !store.isBattleEnd) fail(error)
+    }
+  },
+)
+const rules = departure.run.phase.kind === 'battle' ? encounterRules(content, departure.run) : undefined
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
 let releaseBattleUpdate: (() => void) | undefined
 const ally = encounter?.ally
@@ -119,6 +202,11 @@ watch(lossNotice, async notice => {
   if (notice?.isConnected) notice.showPopover?.()
 })
 function skipKnockout() {
+  if (arena) {
+    // Both teams can still be standing at the turn limit.
+    const alive = store.battleState?.players.filter(player => player.team?.some(pet => pet.currentHp > 0))
+    return skipping.value || !store.victor || alive?.length !== 1
+  }
   // An ally can fall while our own active pet is still standing.
   if (ally && !encounter?.allyRole) return store.victor !== store.playerId
   return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
@@ -127,6 +215,17 @@ const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
+// The exhibition replaces this component with the desk. Wait for the same
+// reveal as the normal result slot, even if settlement finishes before KO.
+const exhibitionResult = shallowRef<Journey>()
+if (!saves) {
+  watch(
+    () => screen.value?.showBattleEndUI && exhibitionResult.value,
+    result => {
+      if (result) emit('exhibitionResult', result)
+    },
+  )
+}
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
 const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
@@ -229,19 +328,26 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     releaseBattleUpdate = undefined
     // The worker's final state is in hand. Never offer to restart during or after the write.
     monitored.value = undefined
+    // An exhibition has no checkpoint, play clock or access to the player's slots.
+    if (!saves) {
+      exhibitionResult.value = updated
+      return
+    }
+    if (!('sequence' in previous)) throw Error('Missing expedition checkpoint')
     const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
-    if (previous.campaign.run?.phase.kind === 'battle') {
+    if (!arena && previous.campaign.run?.phase.kind === 'battle') {
+      farewell.value = battleSuccessScene(departure.run, updated.run)
       const unlocked = updated.profile.unlockedFusions?.find(
         key => !previous.campaign.profile.unlockedFusions?.includes(key),
       )
       if (unlocked) {
         eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
-      } else if (updated.run.visit?.id === 'thunder-rescue' && updated.run.visit.choice === 'lost') {
-        eventNotice.value = '雷伊为全队恢复了全部体力'
+      } else if (rules?.defeatNotice && updated.run.visit?.choice === 'lost') {
+        eventNotice.value = rules.defeatNotice
       } else if (challenge && updated.run.visit?.choice === 'lost') {
         eventNotice.value = challenge + '挑战未通过'
       } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
@@ -258,7 +364,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
         return {
           species,
           label: content.world?.name(species) ?? species,
-          detail: hatch.hidden ? hiddenSkillName(content, hatch.family, hatch.hidden) : undefined,
+          detail: hatchDetail(content, hatch),
         }
       })
     }
@@ -279,7 +385,7 @@ onMounted(async () => {
   releaseBattleUpdate = deferAppUpdate()
   let host: Awaited<ReturnType<typeof environment.create>> | undefined
   try {
-    host = await environment.create(journeyBattleInput(content, departure), lifetime.signal)
+    host = await environment.create(journeyBattleInput(content, departure), lifetime.signal, !!arena)
     const worker = host
     lifetime.signal.throwIfAborted()
     monitored.value = worker
@@ -350,15 +456,23 @@ onBeforeUnmount(() => {
   <DefineOutcome>
     <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
     <RoadVignette
-      v-else-if="farewell && save.campaign.run?.phase.kind === 'recruit'"
+      v-else-if="farewell"
       class="guide-farewell"
-      :scene="eventScene('trace-shadow', save.campaign.run.phase.target.species, '能源之潮')"
-      title="能源之潮"
-      text="最后一枚影钩落进水里。「奇怪。明明是我在给你带路，怎么走着走着，倒成了我跟着你？」它低头看了看你的影子。「里面还挺宽敞的。」"
+      :scene="
+        eventScene(
+          farewell.id,
+          save.campaign.run?.phase.kind === 'recruit' ? save.campaign.run.phase.target.species : undefined,
+          farewell.title,
+          departure.run.path?.at(-1),
+          'success',
+        )
+      "
+      :title="farewell.title"
+      :text="farewell.text"
       fullscreen
       interactive
     >
-      <button class="battle-control seer-glass-surface" @click="farewell = false">继续</button>
+      <button class="battle-control seer-glass-surface" @click="farewell = undefined">继续</button>
     </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
@@ -392,16 +506,28 @@ onBeforeUnmount(() => {
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
     :skip-knockout="skipKnockout"
+    :spectator-mode="!!arena"
+    :fast-playback="fastPlayback"
+    :class="{ 'arena-close': wager === 'close', 'arena-courtyard': arena?.id === 's20' }"
+    :style="threshold"
     :scene-background="sceneBackground"
     hide-skins
     skip-loading-screen
   >
     <template #skill-overlay="{ caster, skill, movie }">
-      <ThunderShout :run="departure.run" :caster="caster" :skill="skill" :movie="movie" />
+      <ArenaCast v-if="arena" :match="arena.id" :skill="skill" :blue="caster === store.opponent?.activePet" />
+      <EventSkillOverlay v-else :overlay="rules?.overlay" :caster="caster" :skill="skill" :movie="movie" />
+    </template>
+    <template v-if="arena" #spectator>
+      <ArenaSpectator :board="arena" v-model:fast="fastPlayback" :skipping="skipping" @skip="skipping = true" />
+    </template>
+    <template v-if="arena" #player-badge>
+      <span class="corner red">红</span>
     </template>
     <template #opponent-badge="{ pet }">
+      <span v-if="arena" class="corner blue">蓝</span>
       <span
-        v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
+        v-else-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
         class="capture-badge"
         title="已捕捉"
         role="img"
@@ -411,12 +537,20 @@ onBeforeUnmount(() => {
       </span>
     </template>
     <template #progress>
-      <div class="expedition-progress">
+      <div v-if="arena" class="expedition-progress">
+        <span>第 {{ arena.round }} 场</span>
+        <span v-if="arena.id === 's20'">限 4 回合</span>
+        <span v-else-if="wager === 'quick'">限 5 回合</span>
+        <span v-else-if="wager === 'fifth'">看第 5 回合</span>
+        <span v-else>限 8 回合</span>
+      </div>
+      <div v-else class="expedition-progress">
         <span v-if="friendlyName">{{ friendlyName }}</span>
         <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
-        <progress v-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+        <small v-if="departure.run.story === 'stargazer' && battleNumber === 60 && boss?.field">{{ boss.field }}</small>
+        <progress v-else-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
         <button class="chart-open" aria-label="属性克制表" aria-haspopup="dialog" @click="openChart">克制表</button>
         <Teleport to="body">
           <dialog ref="chart" class="battle-theme field-book" aria-label="属性克制表" @close="chartOpen = false">
@@ -454,13 +588,49 @@ onBeforeUnmount(() => {
   </Teleport>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" />
+    <StageObjective v-if="!arena" :run="departure.run" />
+  </Teleport>
+  <Teleport v-if="arena?.id === 's20' && ready && flightTarget && !showInterlude && !skipping" :to="flightTarget">
+    <CourtyardGrill :taken="grillTaken" :fast="fastPlayback" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 </template>
 <style scoped>
+.corner {
+  position: absolute;
+  bottom: 0;
+  padding: 2px 6px;
+  border: 1px solid #ffedbc;
+  border-radius: 6px;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+}
+.corner.red {
+  left: 0;
+  background: #ae292c;
+}
+.corner.blue {
+  right: 0;
+  background: #096ca9;
+}
+.arena-courtyard :deep(.battle-skill-callout) {
+  display: none;
+}
+.arena-close :deep(.battle-bars__row--hp .battle-bars__track)::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--red-limit);
+  width: 3px;
+  background: #fff3ad;
+  box-shadow: 0 0 3px #271307;
+}
+.arena-close :deep(.battle-bars--reverse .battle-bars__row--hp .battle-bars__track)::after {
+  left: auto;
+  right: var(--blue-limit);
+}
 .ally-loss {
   position: fixed;
   inset: max(14px, env(safe-area-inset-top)) 0 auto;

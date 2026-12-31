@@ -1,28 +1,28 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import { useStatusMarks } from './markVisibility'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import fighterChrome from '@/assets/battle/status/fighter-panel.svg'
 import bossChrome from '@/assets/battle/status/spt-panel.svg'
 import allyChrome from '@/assets/battle/status/ally-status.svg'
 import statusChrome from '@/assets/battle/status/status-chrome.svg'
+import { shieldLayers } from './shieldLayers'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
-import Mark from './Mark.vue'
-import Tooltip from '../SeerTooltip.vue'
-import BattlePetStats from './BattlePetStats.vue'
+import BattleStatusMarks from './BattleStatusMarks.vue'
+import BattlePetPortrait from './BattlePetPortrait.vue'
 import ModifiedValue from './ModifiedValue.vue'
 import type { PlayerMessage } from '@arcadia-eternity/const'
 import ElementIcon from './ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
 import { petIconProps, petName } from './commandDock'
-import i18next from 'i18next'
+import type { PetMessage } from '@arcadia-eternity/const'
 import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 
 const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
 
+const emit = defineEmits<{ stats: [id: PetMessage['id']] }>()
 const props = defineProps<{
   portrait?: boolean
   bossSegments?: number
@@ -32,22 +32,9 @@ const props = defineProps<{
 
 const activePet = computed(() => props.player.team?.find(pet => pet.id === props.player.activePet))
 const allyPanel = computed(() => props.portrait && props.side === 'left')
-const statusMarks = useStatusMarks()
-const status = computed(() => statusMarks(activePet.value?.marks ?? []))
-const emit = defineEmits<{ stats: [side: 'left' | 'right'] }>()
-const statsOpen = ref(false)
-watch([() => props.player.activePet, () => props.portrait], () => {
-  statsOpen.value = false
-})
-
-const markCapacity = 12
-const visibleMarkCount = computed(() => {
-  const count = status.value.marks.length
-  return !props.portrait && count > markCapacity ? markCapacity - 1 : count
-})
-const visibleMarks = computed(() => status.value.marks.slice(0, visibleMarkCount.value))
-const overflowMarks = computed(() => status.value.marks.slice(visibleMarkCount.value))
-
+const shields = computed(() =>
+  shieldLayers(activePet.value?.marks ?? [], id => gameDataStore.getMark(id)?.presentation?.shieldColor),
+)
 const portraitTint = computed(() => {
   const other = props.side === 'left' ? battleStore.opponent : battleStore.currentPlayer
   const foe = other && battleStore.getPetById(other.activePet)
@@ -65,47 +52,26 @@ const portraitTint = computed(() => {
       }"
     >
       <img
-        :src="
-          allyPanel
-            ? allyChrome
-            : bossSegments
-              ? side === 'right'
-                ? bossChrome
-                : fighterChrome
-              : statusChrome
-        "
+        :src="allyPanel ? allyChrome : bossSegments ? (side === 'right' ? bossChrome : fighterChrome) : statusChrome"
         class="battle-status__chrome"
         alt=""
       />
-      <Tooltip
-        v-model:show="statsOpen"
-        :disabled="portrait"
-        instant
-        content-class="pet-tip pet-stats-tip"
-        portal
-        :position="side === 'right' ? 'left' : 'right'"
+      <BattlePetPortrait
+        :key="activePet.id"
+        :pet="activePet"
+        :side="side"
+        :portrait="portrait"
         class="battle-status__portrait-anchor"
+        @stats="emit('stats', $event)"
       >
-        <template #trigger>
-          <button
-            type="button"
-            class="battle-status__portrait"
-            :aria-label="`${petName(activePet)} ${i18next.t('stats.title', { ns: 'webui' })}`"
-            :aria-expanded="statsOpen"
-            :aria-haspopup="portrait ? 'dialog' : undefined"
-            @click="portrait ? emit('stats', side) : (statsOpen = !statsOpen)"
-          >
-            <span class="battle-status__tint" :class="portraitTint"></span>
-            <PetIcon
-              v-bind="petIconProps(activePet, gameDataStore)"
-              class="battle-status__pet"
-              :reverse="side === 'right'"
-            />
-            <slot name="portrait-badge" :pet="activePet" />
-          </button>
-        </template>
-        <BattlePetStats :pet="activePet" :side="side" />
-      </Tooltip>
+        <span class="battle-status__tint" :class="portraitTint"></span>
+        <PetIcon
+          v-bind="petIconProps(activePet, gameDataStore)"
+          class="battle-status__pet"
+          :reverse="side === 'right'"
+        />
+        <slot name="portrait-badge" :pet="activePet" />
+      </BattlePetPortrait>
 
       <div class="battle-status__name">
         {{ petName(activePet) }}
@@ -119,7 +85,7 @@ const portraitTint = computed(() => {
           inline
         />
       </div>
-      <span class="battle-status__element flex">
+      <span class="battle-status__element flex" :class="{ dual: (activePet.elements?.length ?? 0) > 1 }">
         <ElementIcon v-for="kind in activePet.elements ?? [activePet.element]" :key="kind" :element="kind" :size="17" />
       </span>
 
@@ -127,7 +93,7 @@ const portraitTint = computed(() => {
         :ally-panel="allyPanel"
         :boss-segments="bossSegments"
         :boundaries="activePet.boundaries"
-        :shields="status.shields"
+        :shields="shields"
         :key="activePet.id"
         :current="activePet.currentHp"
         :max="activePet.maxHp"
@@ -140,21 +106,13 @@ const portraitTint = computed(() => {
         :max-rage-modifier-info="getNumericAttributeModifier(player.modifierState, 'maxRage')"
       />
 
-      <div v-if="visibleMarks.length" class="battle-status__marks">
-        <Mark v-for="mark in visibleMarks" :key="mark.id" :mark="mark" :replay="battleStore.isReplayMode" pet-mark />
-        <details v-if="overflowMarks.length" class="battle-status__more">
-          <summary :aria-label="`展开其余 ${overflowMarks.length} 个印记`">+{{ overflowMarks.length }}</summary>
-          <div>
-            <Mark
-              v-for="mark in overflowMarks"
-              :key="mark.id"
-              :mark="mark"
-              :replay="battleStore.isReplayMode"
-              pet-mark
-            />
-          </div>
-        </details>
-      </div>
+      <BattleStatusMarks
+        :key="activePet.id + '-marks'"
+        :marks="activePet.marks"
+        :side="side"
+        :columns="portrait ? 8 : 6"
+        :rows="portrait ? 1 : 2"
+      />
     </div>
   </div>
 </template>
@@ -176,26 +134,20 @@ const portraitTint = computed(() => {
   inset: 0;
   width: 100%;
 }
-.battle-status--right .battle-status__chrome,
-.battle-status--right .battle-status__element {
+.battle-status--right .battle-status__chrome {
   scale: -1 1;
 }
 .battle-status .battle-status__portrait-anchor {
   position: absolute;
   top: 7px;
   left: 6px;
+  width: 72px;
+  height: 72px;
   pointer-events: auto;
 }
 .battle-status--right .battle-status__portrait-anchor {
   left: auto;
   right: 6px;
-}
-.battle-status__portrait {
-  position: relative;
-  display: block;
-  width: 72px;
-  height: 72px;
-  cursor: pointer;
 }
 .battle-status__tint,
 .battle-status__pet {
@@ -248,57 +200,25 @@ const portraitTint = computed(() => {
 .battle-status--right .battle-status__element {
   left: auto;
   right: 139px;
+  flex-direction: row-reverse;
 }
-/* Marks hang below the panel in rows of six, mirrored on the right. */
+.battle-status__element.dual {
+  margin: -1px 4px 0;
+  padding: 1px 3px;
+  gap: 2px;
+  background: #0b111f;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #718798;
+}
 .battle-status__marks {
-  --mark-size: 27px;
-  position: absolute;
+  --mark-size: 30px;
+  --mark-gap: 4px 2px;
   top: 86px;
   left: 86px;
-  display: grid;
-  grid-template-columns: repeat(6, var(--mark-size));
-  grid-auto-rows: var(--mark-size);
-  gap: 7px 5px;
-  pointer-events: auto;
 }
 .battle-status--right .battle-status__marks {
   left: auto;
   right: 86px;
-  direction: rtl;
-}
-.battle-status__marks > * {
-  direction: ltr;
-}
-.battle-status__more {
-  position: relative;
-}
-.battle-status__more summary {
-  display: grid;
-  place-items: center;
-  width: var(--mark-size);
-  height: var(--mark-size);
-  background: var(--battle-panel-soft);
-  color: var(--battle-cyan);
-  cursor: pointer;
-  font-size: 12px;
-  list-style: none;
-}
-.battle-status--left .battle-status__more > div {
-  left: 0;
-  right: auto;
-}
-.battle-status__more > div {
-  position: absolute;
-  top: 32px;
-  right: 0;
-  width: 190px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px;
-  background: var(--battle-panel);
-  border: 1px solid var(--battle-line);
-  z-index: 100;
 }
 .battle-status__panel--boss {
   position: absolute;
@@ -311,7 +231,7 @@ const portraitTint = computed(() => {
 .battle-status__panel--boss .battle-status__chrome {
   scale: 1;
 }
-.battle-status__panel--boss .battle-status__portrait {
+.battle-status__panel--boss :deep(.battle-status__portrait-anchor) {
   width: 85px;
   height: 85px;
 }
@@ -335,11 +255,9 @@ const portraitTint = computed(() => {
   top: 25px;
   scale: 1.25;
 }
-.battle-status__panel--fighter .battle-status__portrait {
+.battle-status__panel--fighter :deep(.battle-status__portrait-anchor) {
   width: 60px;
   height: 60px;
-}
-.battle-status__panel--fighter .battle-status__portrait-anchor {
   top: 6px;
   left: 10px;
 }
@@ -360,16 +278,10 @@ const portraitTint = computed(() => {
   width: var(--status-width);
 }
 .battle-portrait .battle-status__marks {
-  --mark-size: 37px;
-  display: flex;
+  --mark-size: 39px;
+  --mark-gap: 3px;
+  --more-font: 15px;
   top: 73px;
-  width: 338px;
-  overflow-x: auto;
-  gap: 5px;
-  scrollbar-width: none;
-}
-.battle-portrait .battle-status__marks > * {
-  flex: none;
 }
 .battle-portrait .battle-status--left .battle-status__marks {
   top: 0;

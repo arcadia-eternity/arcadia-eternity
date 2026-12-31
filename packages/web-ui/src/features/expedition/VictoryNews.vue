@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { capsuleChoices, pulls, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
-import { skillName, rewardName, hiddenSkillName } from './labels'
+import { skillName, rewardName, hiddenSkillName, hatchDetail } from './labels'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { Top } from '@element-plus/icons-vue'
@@ -25,11 +25,13 @@ const news = computed(() => {
   if (!report) return rows
   if (report.trainerEgg) add(name(props.content.family(report.trainerEgg).starter) + '精元蛋 × 1', { asset: 'egg' })
   if (report.candyPerMember) add('终战队员各获糖果 × ' + report.candyPerMember)
+  for (const family of report.friendshipCandy ?? [])
+    add(name(props.content.family(family).starter) + '亲密度奖励 · 糖果 × 1')
   for (const [family, count] of Object.entries(report.eventCandy ?? {}))
     add(name(props.content.family(family).starter) + '糖果 × ' + count)
   for (const hatch of report.hatched) {
     const pet = name(props.content.family(hatch.family).starter)
-    add('孵化 ' + pet + (hatch.hidden ? ' · ' + hiddenSkillName(props.content, hatch.family, hatch.hidden) : ''), {
+    add(['孵化 ' + pet, hatchDetail(props.content, hatch)].filter(Boolean).join(' · '), {
       asset: 'egg',
     })
   }

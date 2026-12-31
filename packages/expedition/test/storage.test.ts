@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import { toyHistory, lampLocalStore, toyLocalStore, migrateToyGuest, toyGuest } from '../src/browser'
 import {
@@ -37,6 +37,107 @@ it('persists a single atomic account checkpoint across reloads and competing tab
   expect(() => restore(content, first.owner, toySave)).toThrow('Wrong save owner')
   expect(() => restore(content, toy.owner, current)).toThrow('Wrong save owner')
   expect(await first.read()).toEqual(current)
+})
+
+it.each([lampLocalStore, toyLocalStore])(
+  'binds a single sync snapshot to the expected local head across tabs',
+  async open => {
+    const db = new IDBFactory()
+    const first = open('alice', db)
+    const second = open('alice', db)
+    const initial = await commitCheckpoint(first, content, null, {
+      profile: newProfile('seed'),
+      attempts: 0,
+      run: null,
+    })
+    expect(await second.readSync()).toBeNull()
+    const results = await Promise.all([
+      first.compareAndSetSync(initial.sequence, null, 'first'),
+      second.compareAndSetSync(initial.sequence, null, 'second'),
+    ])
+    expect(results.filter(Boolean)).toHaveLength(1)
+    const winner = results[0] ? 'first' : 'second'
+    expect(await open('alice', db).readSync()).toBe(winner)
+    expect(await open('bob', db).readSync()).toBeNull()
+    const other = open === lampLocalStore ? toyLocalStore : lampLocalStore
+    expect(await other('alice', db).readSync()).toBeNull()
+    const latest = await commitCheckpoint(second, content, initial, { ...initial.campaign, attempts: 1 })
+    expect(await first.compareAndSetSync(initial.sequence, winner, 'late')).toBe(false)
+    expect(await first.readSync()).toBe(winner)
+    expect(await first.read()).toEqual(latest)
+    expect(await toyHistory(content, 'alice', db)).toEqual([])
+  },
+)
+
+it('updates a Toy checkpoint, its protected backup and binding in one conditional transaction', async () => {
+  const db = new IDBFactory()
+  const store = toyLocalStore('alice', db)
+  const tab = toyLocalStore('alice', db)
+  const initial = await commitCheckpoint(store, content, null, { profile: newProfile('seed'), attempts: 0, run: null })
+  const live = await commitCheckpoint(store, content, initial, { ...initial.campaign, attempts: 1 })
+  const apply = (expected: string | null) =>
+    commitCheckpoint(store, content, live, initial.campaign, null, 'rollback', { expected, next: 'paused' })
+  expect(await tab.compareAndSetSync(live.sequence, null, 'confirmed')).toBe(true)
+  await expect(apply(null)).rejects.toThrow('Stale')
+  const put = IDBObjectStore.prototype.put
+  const quota = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    value,
+    key,
+  ) {
+    if (value === 'paused') throw new DOMException('full', 'QuotaExceededError')
+    return put.call(this, value, key)
+  })
+  try {
+    await expect(apply('confirmed')).rejects.toMatchObject({ name: 'QuotaExceededError' })
+  } finally {
+    quota.mockRestore()
+  }
+  expect(await tab.read()).toEqual(live)
+  expect(await tab.readSync()).toBe('confirmed')
+  expect(await toyHistory(content, 'alice', db)).toEqual([])
+  const restored = await apply('confirmed')
+  await expect(apply('paused')).rejects.toThrow('Stale')
+  expect(await tab.read()).toEqual(restored)
+  expect(await tab.readSync()).toBe('paused')
+  expect(await toyHistory(content, 'alice', db)).toMatchObject([{ backup: 'rollback', save: live }])
+})
+
+it('requires an explicit CAS to repair a malformed binding without blocking local play', async () => {
+  const factory = new IDBFactory()
+  const store = lampLocalStore('alice', factory)
+  const initial = await commitCheckpoint(store, content, null, { profile: newProfile('seed'), attempts: 0, run: null })
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = factory.open('arcadia.expedition.lamp')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  const paused = JSON.stringify({ version: 2, rollback: true })
+  const corrupt = (value: unknown) =>
+    db.transaction('checkpoints', 'readwrite').objectStore('checkpoints').put(value, [0, 'sync', 'alice'])
+  try {
+    for (const broken of [null, undefined, { revision: 1 }]) {
+      corrupt(broken)
+      expect(await store.readSync()).toBe('')
+      expect(await store.compareAndSetSync(initial.sequence, null, paused)).toBe(false)
+      expect(await store.compareAndSetSync(initial.sequence, '', paused)).toBe(true)
+      expect(await store.compareAndSetSync(initial.sequence, '', 'late')).toBe(false)
+      expect(await store.readSync()).toBe(paused)
+    }
+    corrupt(42)
+  } finally {
+    db.close()
+  }
+  const next = await commitCheckpoint(store, content, initial, { ...initial.campaign, attempts: 1 })
+  expect(await store.read()).toEqual(next)
+  expect(await store.readSync()).toBe('')
+  const restore = (expected: string | null) =>
+    commitCheckpoint(store, content, next, initial.campaign, null, 'rollback', { expected, next: paused })
+  await expect(restore(null)).rejects.toThrow('Stale')
+  expect(await store.read()).toEqual(next)
+  const restored = await restore('')
+  expect(await store.read()).toEqual(restored)
+  expect(await store.readSync()).toBe(paused)
 })
 
 it('moves the legacy Toy slot to one empty account exactly once and rejects stale tabs on both sides', async () => {

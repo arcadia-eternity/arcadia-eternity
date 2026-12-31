@@ -37,6 +37,7 @@ export const forcedExpeditionEvent: InjectionKey<Readonly<ShallowRef<string | un
 
 interface Cheats {
   coins?: number
+  sandArenaInvited?: true
   capsules?: Partial<Run['capsules']>
   relics?: Run['modifiers']['relics']
   level?: number
@@ -121,6 +122,9 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
       const { run } = current
       const next = {
         ...current,
+        profile: options.sandArenaInvited
+          ? { ...current.profile, sandArenaInvited: options.sandArenaInvited }
+          : current.profile,
         run: {
           ...run,
           coins: options.coins ?? run.coins,

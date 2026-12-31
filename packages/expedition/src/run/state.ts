@@ -1,3 +1,4 @@
+import { arenaSchema } from './arenaSchema'
 import { auditStatistics, statistics, writtenStatistics } from '../run/statistics'
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
@@ -11,6 +12,7 @@ import { profileSchema, auditProfileSchema, writtenProfileSchema } from '../prof
 
 import { capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export { capsule, type Capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
+export const maxEventDepth = 32
 export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 // Stored data describes the encounter already in progress. The generation rules
@@ -148,8 +150,10 @@ function victoryReport(mode: SaveMode) {
       : savedCounts(voucher.options, count.positive()).partial(),
     trainerEgg: id.optional(),
     candyPerMember: count.positive().optional(),
+    newRibbons: list(id, 6).optional(),
     eventCandy: z.record(id, count.positive()).optional(),
-    hatched: list(object({ family: id, hidden: id.optional() }), capacity),
+    friendshipCandy: list(id, 6).optional(),
+    hatched: list(object({ family: id, hidden: id.optional(), nature: id.optional() }), capacity),
     growth: list(
       object({
         species: id,
@@ -192,6 +196,9 @@ function runFields(mode: SaveMode) {
     statistics: { read: statistics, write: writtenStatistics, audit: auditStatistics }[mode].optional(),
     serial: count,
     story: id,
+    // Missing on journeys drawn from the original two-story pool.
+    storyChoice: z.enum(['random', 'selected']).optional(),
+    starPair: z.int().min(0).max(5).optional(),
     path: (audit ? z.array(id).max(6) : z.array(id)).optional(),
     recruited: (audit ? unique : z.array(id)).optional(),
     starters: audit ? z.array(id).min(1).max(6) : z.array(id),
@@ -221,7 +228,7 @@ function runFields(mode: SaveMode) {
       guest: object({ species: id, draws: count }).optional(),
       campDreams: z.literal(true).optional(),
       wins: wins(55),
-      path: audit ? z.array(id).min(1).max(4) : z.array(id),
+      path: z.array(id).min(1).max(maxEventDepth),
     }).optional(),
     eventPace: object({
       gap: wins(58),
@@ -238,6 +245,7 @@ function runFields(mode: SaveMode) {
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
+    arena: arenaSchema.optional(),
     merchantVisitedAt: wins(56).optional(),
     visit: object({ wins: wins(56), id, choice: id, result: z.enum(['won', 'lost']).optional() }).optional(),
     missed: object({ wins: wins(56), species: id }).optional(),
@@ -334,8 +342,15 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (isWildDouble(e) && c.run.team.filter(m => m.hp > 0).length < 2) throw Error('Missing doubles partner')
   const participants = [...c.run.team, ...e.enemies, ...(e.loaners ?? []), ...(e.ally ? [e.ally] : [])]
   if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
-  const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run
-  return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
+  const run = { ...c.run }
+  // Spectating leaves the party at the same stop, including its chance to equip new moves.
+  if (!run.arena) {
+    delete run.report
+    delete run.unlock
+    delete run.otherUnlocks
+  }
+  run.phase = { kind: 'battle', encounter: e }
+  return { ...c, run }
 }
 export function journey(c: Campaign): Journey {
   if (!c.run) throw Error('No current expedition')

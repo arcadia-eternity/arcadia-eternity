@@ -1,6 +1,118 @@
-import { expect, test, type Locator } from 'playwright/test'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Locator, type Page } from 'playwright/test'
+import type { CloudRecord, CloudSlot } from '../src/features/expedition/cloud'
+import type { ExpeditionContent } from '@arcadia-eternity/expedition'
 import { openBattle, setupExpeditionBattle } from './helpers/expedition-battle'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
+
+for (const platform of ['lamp', 'toy'] as const) {
+  test(`${platform} keeps the pending expedition merge across tabs and a browser reload`, async ({
+    page,
+    context,
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000)
+    let remote: CloudRecord | null = null
+    const account = 'sync-account'
+    function publish(previous: CloudRecord | null, payload: string, extend: boolean) {
+      if (previous?.revision !== remote?.revision) throw Error('Stale cloud revision')
+      const ancestors =
+        platform === 'toy' && extend && previous
+          ? [createHash('sha256').update(previous.payload).digest('hex'), ...(previous.ancestors ?? [])]
+          : undefined
+      remote = { payload, revision: (previous?.revision ?? 0) + 1, updatedAt: Date.now(), ancestors }
+    }
+    async function open(tab: Page) {
+      // Only the remote slot is shared between browser contexts. Same-context tabs also share IndexedDB.
+      await tab.route('**/sync-test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+      await tab.exposeFunction('readCloud', () => remote)
+      await tab.exposeFunction('publishCloud', publish)
+      await tab.goto('/sync-test')
+      return connect(tab)
+    }
+    function connect(tab: Page) {
+      const api = '/@fs/' + fileURLToPath(new URL('../../expedition/src/', import.meta.url))
+      return tab.evaluateHandle(
+        async ({ platform, account, api }) => {
+          const sync = '/src/features/expedition/cloudSync.ts'
+          const { newProfile, readCheckpoint, commitCheckpoint }: typeof import('@arcadia-eternity/expedition') =
+            await import(api + 'index.ts')
+          const { lampLocalStore, toyLocalStore }: typeof import('@arcadia-eternity/expedition/browser') = await import(
+            api + 'browser.ts'
+          )
+          const { inspectSync }: typeof import('../src/features/expedition/cloudSync') = await import(sync)
+          const host = window as typeof window & {
+            readCloud(): Promise<CloudRecord | null>
+            publishCloud(record: CloudRecord | null, payload: string, extend: boolean): Promise<void>
+          }
+          const store = platform === 'toy' ? toyLocalStore(account) : lampLocalStore('local-player')
+          const content = { revision: 'sync-test' } as ExpeditionContent
+          if (!(await store.read()))
+            await commitCheckpoint(store, content, null, { profile: newProfile('test'), attempts: 0, run: null })
+          const load = async () => readCheckpoint(content, store.owner, await store.read()).save
+          async function inspect(user = account) {
+            const slot: CloudSlot = {
+              owner: { platform, account: user },
+              verifyLineage: platform === 'toy',
+              check() {},
+              read: () => (user === account ? host.readCloud() : Promise.resolve(null)),
+              write: (record, payload, _, extend) => host.publishCloud(record, payload, !!extend),
+            }
+            return inspectSync(content, store, await load(), slot)
+          }
+          async function discover(item: string) {
+            const local = await load()
+            const { profile } = local.campaign
+            return commitCheckpoint(store, content, local, {
+              ...local.campaign,
+              profile: { ...profile, itemDiscoveries: [...(profile.itemDiscoveries ?? []), item] },
+            })
+          }
+          return { inspect, discover }
+        },
+        { platform, account, api },
+      )
+    }
+
+    const first = await open(page)
+    await first.evaluate(device => device.discover('base'))
+    await first.evaluate(async device => (await device.inspect()).upload())
+    const peerPage = await browser.newPage({ baseURL })
+    const peer = await open(peerPage)
+    await peer.evaluate(async device => (await device.inspect()).download())
+    const otherTab = await open(await context.newPage())
+    const stale = await otherTab.evaluateHandle(device => device.inspect())
+    await first.evaluate(device => device.discover('local'))
+    await expect(stale.evaluate(preview => preview.upload())).rejects.toThrow('Stale expedition save')
+    if (platform === 'lamp')
+      expect(await otherTab.evaluate(async device => (await device.inspect('bob')).decision)).toBe('conflict')
+    else await expect(otherTab.evaluate(device => device.inspect('bob'))).rejects.toThrow('Wrong save owner')
+    await peer.evaluate(device => device.discover('remote'))
+    await peer.evaluate(async device => (await device.inspect()).upload())
+    await peerPage.close()
+    // The confirmed base must survive independently of legacy localStorage metadata.
+    await page.evaluate(() => localStorage.clear())
+    const branch = await first.evaluateHandle(device => device.inspect())
+    expect(await branch.evaluate(preview => preview.decision)).toBe('merge')
+    await branch.evaluate(preview => preview.merge())
+    expect(remote).toMatchObject({ revision: 2 })
+    await page.reload()
+    const reopened = await connect(page)
+    const pending = await reopened.evaluateHandle(device => device.inspect())
+    expect(await pending.evaluate(preview => preview.decision)).toBe('upload')
+    await pending.evaluate(preview => preview.upload())
+    const confirmed = await reopened.evaluateHandle(device => device.inspect())
+    expect(await confirmed.evaluate(preview => preview.decision)).toBe('idle')
+    expect(remote).toMatchObject({ revision: 3 })
+    expect(await confirmed.evaluate(preview => preview.remote?.campaign.profile.itemDiscoveries?.sort())).toEqual([
+      'base',
+      'local',
+      'remote',
+    ])
+  })
+}
 
 test('can select each starter and depart on phones without container queries', async ({ page }) => {
   test.setTimeout(90_000)
@@ -71,7 +183,8 @@ test('creates, resumes and abandons individual exploration saves', async ({ page
     await button('返回营地').click()
   }
   await expect(saves.getByRole('listitem')).toHaveCount(3)
-  await expect(page.locator('.voyage-home .partner-art')).toHaveCount(0)
+  // The exhibition pass has its own mascot, independent of the saved teams.
+  await expect(page.locator('.voyage-home .partner-art:not(.show-pass *)')).toHaveCount(0)
   await expect(button('组建队伍')).toHaveCount(0)
   await expect(button('精元扭蛋机')).toBeVisible()
 

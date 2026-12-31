@@ -1,33 +1,42 @@
 <script setup lang="ts">
 import { petIconProps, petName } from './commandDock'
 import { computed } from 'vue'
-import type { PlayerMessage } from '@arcadia-eternity/const'
+import type { PetMessage, PlayerMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
-import { useBattleStore } from '@/stores/battle'
 import PetIcon from '../PetIcon.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
 import ElementIcon from './ElementIcon.vue'
-import Mark from './Mark.vue'
-import { useStatusMarks } from './markVisibility'
+import BattleStatusMarks from './BattleStatusMarks.vue'
+import BattlePetPortrait from './BattlePetPortrait.vue'
 import { shieldAmount } from './shieldLayers'
 import mainHp from '@/assets/battle/status/doubles/main-hp.svg'
 import mainRage from '@/assets/battle/status/doubles/main-rage.svg'
 import partnerHp from '@/assets/battle/status/doubles/partner-hp.svg'
 import partnerRage from '@/assets/battle/status/doubles/partner-rage.svg'
 
-const props = defineProps<{ player: PlayerMessage; side: 'left' | 'right'; actor?: string; alliedPet?: string }>()
+const emit = defineEmits<{ stats: [id: PetMessage['id']] }>()
+const props = defineProps<{
+  player: PlayerMessage
+  side: 'left' | 'right'
+  actor?: string
+  alliedPet?: string
+  portrait?: boolean
+}>()
 const data = useGameDataStore()
-const battle = useBattleStore()
-const statusMarks = useStatusMarks()
 const fighters = computed(() =>
   (props.player.fieldPets ?? props.player.activePets)?.flatMap(entry => {
     const pet = props.player.team?.find(member => member.id === entry.id)
     if (!pet) return []
-    const { marks, shields } = statusMarks(pet.marks)
+    const shield = shieldAmount(pet.marks)
+    const elements = pet.elements ?? [pet.element]
     const defeated = !props.player.activePets?.some(active => active.id === entry.id)
-    return [{ pet, marks, shield: shieldAmount(shields), defeated, ...entry }]
+    return [{ pet, elements, shield, defeated, ...entry }]
   }),
 )
+function elementSize(index: number, dual: boolean) {
+  if (dual) return index ? 14 : 18
+  return index ? 15 : 22
+}
 function fill(value: number, max: number) {
   return { clipPath: `inset(0 ${100 - 100 * Math.min(1, Math.max(0, value / Math.max(1, max)))}% 0 0)` }
 }
@@ -35,7 +44,7 @@ function fill(value: number, max: number) {
 <template>
   <section class="doubles-status" :class="side" :data-battle-status="side">
     <div
-      v-for="({ pet, marks, shield, rage, maxRage, defeated }, index) in fighters"
+      v-for="({ pet, elements, shield, rage, maxRage, defeated }, index) in fighters"
       :key="pet.id"
       class="fighter"
       :class="{ partner: index === 1, defeated, acting: !defeated && actor === pet.id }"
@@ -46,7 +55,9 @@ function fill(value: number, max: number) {
         <img class="hp" :src="index ? partnerHp : mainHp" :style="fill(pet.currentHp, pet.maxHp)" alt="" />
         <img class="rage" :src="index ? partnerRage : mainRage" :style="fill(rage, maxRage)" alt="" />
       </div>
-      <PetIcon class="portrait" v-bind="petIconProps(pet, data)" />
+      <BattlePetPortrait class="portrait" :pet="pet" :side="side" :portrait="portrait" @stats="emit('stats', $event)">
+        <PetIcon class="portrait-image" v-bind="petIconProps(pet, data)" />
+      </BattlePetPortrait>
       <span v-if="$slots['portrait-badge']" class="portrait-badge">
         <slot name="portrait-badge" :pet="pet" />
       </span>
@@ -54,16 +65,24 @@ function fill(value: number, max: number) {
       <span v-else-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
       <span v-else class="level">Lv. {{ pet.level }}</span>
       <span class="name">{{ petName(pet) }}</span>
-      <span class="element flex"
-        ><ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="index ? 15 : 22"
-      /></span>
+      <span class="element" :class="{ dual: elements.length > 1 }">
+        <ElementIcon
+          v-for="kind in elements"
+          :key="kind"
+          :element="kind"
+          :size="elementSize(index, elements.length > 1)"
+        />
+      </span>
       <b class="hp-label">HP</b><b class="rage-label">怒</b>
       <BattleBarNumber class="hp-value" kind="hp" :value="`${pet.currentHp}/${pet.maxHp}`" />
       <BattleBarNumber class="rage-value" kind="rage" :value="`${rage}/${maxRage}`" />
-      <div class="effects seer-scroll">
-        <span v-if="shield" class="shield">盾 {{ shield }}</span>
-        <Mark v-for="mark in marks" :key="mark.id" :mark="mark" pet-mark :replay="battle.isReplayMode" />
-      </div>
+      <BattleStatusMarks
+        class="effects"
+        :marks="pet.marks"
+        :side="side"
+        :shield="shield"
+        :columns="(index ? 4 : 6) - (portrait ? 1 : 0)"
+      />
     </div>
   </section>
 </template>
@@ -144,9 +163,13 @@ function fill(value: number, max: number) {
   top: 6px;
   width: 72px;
   height: 65px;
-  object-fit: contain;
+  pointer-events: auto;
   overflow: hidden;
   border-radius: 6px;
+}
+.portrait-image {
+  width: 100%;
+  height: 100%;
 }
 .partner .portrait {
   left: 9px;
@@ -216,12 +239,29 @@ function fill(value: number, max: number) {
   box-shadow: 0 0 9px 2px #ffbd23;
 }
 .element {
-  left: 67px;
+  display: flex;
+  right: calc(100% - 89px);
   top: 50px;
 }
 .partner .element {
-  left: 54px;
+  right: calc(100% - 69px);
   top: 32px;
+}
+/* The inside edge of the portrait stays clear of both the level and the mark grid. */
+.element.dual {
+  right: auto;
+  left: 64px;
+  top: 29px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px;
+  background: #0b111fe6;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #718798;
+}
+.partner .element.dual {
+  left: 47px;
+  top: 10px;
 }
 .hp-label,
 .rage-label {
@@ -271,39 +311,19 @@ function fill(value: number, max: number) {
   top: 15px;
 }
 .effects {
-  --mark-size: 26px;
-  left: 95px;
+  --mark-size: 24px;
+  --mark-gap: 2px;
+  left: 94px;
   top: 55px;
-  display: flex;
-  max-height: 62px;
-  overflow-y: auto;
-  align-content: flex-start;
-  gap: 4px;
-  padding: 1px 0 3px;
-  flex-wrap: wrap;
-  width: 155px;
-  pointer-events: auto;
-  align-items: center;
 }
 .partner .effects {
-  --mark-size: 22px;
-  left: 72px;
+  --mark-size: 21px;
+  --more-font: 10px;
+  left: 73px;
   top: 31px;
-  width: 93px;
-  max-height: 55px;
 }
-.effects > [data-tooltip-parent] {
-  display: flex;
-}
-.right .effects {
-  flex-direction: row-reverse;
-}
-.shield {
-  background: #142745db;
-  color: #8ef3ff;
-  border-radius: 5px;
-  font-size: 11px;
-  padding: 1px 4px;
+.effects :deep(.battle-mark__stack) {
+  font-family: Arial, sans-serif;
 }
 .battle-portrait .doubles-status {
   display: grid;
@@ -379,24 +399,21 @@ function fill(value: number, max: number) {
   scale: 0.94;
 }
 .battle-portrait .effects {
-  --mark-size: 34px;
-  width: auto;
-  right: 4px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  padding: 3px 2px;
-}
-.battle-portrait .effects > * {
-  flex: none;
+  --mark-size: 28px;
 }
 .battle-portrait .partner .effects {
   --mark-size: 26px;
+  --more-font: 12px;
+  /* The shorter partner frame ends above the main fighter's last row. */
+  --panel-gap: 17px;
 }
-.battle-portrait .shield {
-  font-size: 13px;
-  line-height: 15px;
+.battle-portrait .effects :deep(.battle-mark__stack),
+.battle-portrait .effects :deep(.shield) {
+  font-size: 12px;
+  line-height: 14px;
+}
+.battle-shell:is([data-motion='simple'], [data-motion='reduced']) .doubles-status :is(.hp, .rage) {
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .hp,

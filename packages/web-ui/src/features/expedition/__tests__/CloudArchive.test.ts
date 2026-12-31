@@ -1,8 +1,13 @@
+import { Blob as NodeBlob } from 'node:buffer'
+import { gzipSync } from 'node:zlib'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { checkpointFor, newProfile, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import { toyGuest } from '@arcadia-eternity/expedition/browser'
+import { testDevice } from '../../../../../expedition/test/localStore'
 import CloudArchive from '../CloudArchive.vue'
+import type { CloudSlot } from '../cloud'
+import * as adapters from '../cloudAdapters'
 import { parseSaveFile } from '../saveFile'
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAccount: true }) }))
@@ -13,6 +18,7 @@ const local = checkpointFor(content, owner, 3, { profile: newProfile('test'), ru
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -20,7 +26,11 @@ afterEach(() => {
 async function openArchive(writeText?: (text: string) => Promise<void>, save = local) {
   vi.stubEnv('MODE', save.owner.platform === 'toy' ? 'expedition-toy' : 'test')
   vi.stubGlobal('navigator', { clipboard: writeText && { writeText } })
-  const store = { owner: save.owner, read: vi.fn(), compareAndSet: vi.fn() }
+  const device = testDevice(save.owner)()
+  for (let sequence = 0; sequence <= save.sequence; sequence++) {
+    await device.compareAndSet(sequence ? sequence - 1 : null, { ...save, sequence })
+  }
+  const store = { ...device, readSync: vi.fn(device.readSync), compareAndSet: vi.fn(device.compareAndSet) }
   const view = mount(CloudArchive, {
     props: { content, local: save, store, status: '', disabled: false },
     global: { stubs: { RouterLink: true } },
@@ -36,41 +46,64 @@ async function openArchive(writeText?: (text: string) => Promise<void>, save = l
   return { view, click, store }
 }
 
-it.each(['saved', 'stale', 'quota'])('pauses automatic sync before replacing a Lamp save (%s)', async outcome => {
-  const previous = JSON.stringify({ revision: 2 })
-  let binding = previous
-  vi.stubGlobal('localStorage', {
-    getItem: () => binding,
-    setItem: (_key: string, value: string) => {
-      if (outcome === 'quota') throw new Error('full')
-      binding = value
-    },
-  })
+it('allows a damaged cloud checkpoint to be replaced only after explicit upload confirmation', async () => {
+  vi.stubGlobal('Blob', NodeBlob)
+  const current = checkpointFor(content, { platform: 'lamp', account: 'local' }, 3, local.campaign)
+  const account = { platform: 'lamp', account: 'cloud' } as const
+  const damaged = { ...current, owner: account, sequence: 0, campaign: { ...current.campaign, profile: null } }
+  const payload = 'lamp1.' + gzipSync(JSON.stringify(damaged)).toString('base64')
+  const record = { revision: 4, updatedAt: 1, payload }
+  const write = vi.fn<CloudSlot['write']>().mockResolvedValue(undefined)
+  vi.spyOn(adapters, 'lampCloud').mockReturnValueOnce({ owner: account, check() {}, read: async () => record, write })
+
+  const { view, click, store } = await openArchive(undefined, current)
+  await vi.waitFor(() => expect(view.text()).not.toContain('同步中…'))
+  expect(view.text()).toContain('无法读取云端存档')
+  expect(view.findAll('button').find(button => button.text() === '恢复到本机')?.element.disabled).toBe(true)
+  await click('存入云端')
+  expect(view.text()).toContain('将覆盖云端')
+  expect(write).not.toHaveBeenCalled()
+  await click('确认上传')
+  await vi.waitFor(() => expect(view.text()).toContain('已存入云端'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(record, expect.stringMatching(/^lamp1\./), expect.any(Function), false)
+  expect(await store.read()).toEqual(current)
+})
+
+it.each(['saved', 'stale', 'quota', 'unavailable'])('pauses sync atomically with a Lamp import (%s)', async outcome => {
   const current = checkpointFor(content, { platform: 'lamp', account: 'test' }, 7, { ...local.campaign, attempts: 1 })
   const { view, click, store } = await openArchive(undefined, current)
+  const previous = await store.readSync()
+  store.readSync.mockClear()
   const input = view.get('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: [{ text: async () => JSON.stringify(local) }] })
   await input.trigger('change')
   await flushPromises()
-  let atWrite
-  store.compareAndSet.mockImplementation(async () => {
-    atWrite = JSON.parse(binding)
-    return outcome === 'saved'
-  })
+  if (outcome === 'stale') store.compareAndSet.mockResolvedValueOnce(false)
+  if (outcome === 'quota') store.compareAndSet.mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'))
+  if (outcome === 'unavailable') store.readSync.mockRejectedValueOnce(Error('unavailable'))
   await click('确认导入')
-  await flushPromises()
-  if (outcome === 'quota') {
+  await vi.waitFor(() => expect(view.text()).not.toContain('同步中…'))
+  expect(store.readSync).toHaveBeenCalled()
+  if (outcome === 'unavailable') {
     expect(store.compareAndSet).not.toHaveBeenCalled()
-    expect(view.text()).toContain('无法暂停自动同步')
   } else {
-    expect(atWrite).toMatchObject({ rollback: true })
-    expect(store.compareAndSet).toHaveBeenCalledWith(7, expect.objectContaining({ owner: current.owner }), 'download')
+    expect(store.compareAndSet).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ owner: current.owner, sequence: 8, campaign: local.campaign }),
+      'download',
+      { expected: previous, next: expect.any(String) },
+    )
+    expect(JSON.parse(store.compareAndSet.mock.calls[0][3]!.next)).toMatchObject({ version: 2, rollback: true })
   }
   if (outcome === 'saved') {
-    expect(JSON.parse(binding)).toMatchObject({ rollback: true })
+    expect(JSON.parse((await store.readSync())!)).toMatchObject({ version: 2, rollback: true })
+    expect(await store.read()).toMatchObject({ campaign: local.campaign, sequence: 8 })
+    expect(view.text()).toContain('自动同步已暂停')
     expect(view.emitted('restored')).toHaveLength(1)
   } else {
-    expect(binding).toBe(previous)
+    expect(await store.readSync()).toBe(previous)
+    expect(await store.read()).toEqual(current)
+    expect(view.text()).toMatch(/本机进度已变化|本机进度已保留/)
     expect(view.emitted('restored')).toBeUndefined()
   }
 })
@@ -126,4 +159,50 @@ it('does not expose a previous save when a clipboard request fails after reopeni
   await flushPromises()
   expect(view.find('textarea').exists()).toBe(false)
   expect(view.text()).not.toContain('已复制到剪贴板')
+})
+
+it('previews clipboard saves before replacing local progress', async () => {
+  const { view, click, store } = await openArchive()
+  const campaign = { ...local.campaign, attempts: 9 }
+  const readText = vi.fn().mockResolvedValue(JSON.stringify({ ...local, campaign }))
+  vi.stubGlobal('navigator', { clipboard: { readText } })
+  await click('从剪贴板导入')
+  await flushPromises()
+  expect(view.text()).toContain('将替换本机进度')
+  await click('取消')
+  expect(store.compareAndSet).not.toHaveBeenCalled()
+  await click('从剪贴板导入')
+  await flushPromises()
+  await click('确认导入')
+  await flushPromises()
+  expect(await store.read()).toMatchObject({ campaign, sequence: 4 })
+  expect(view.emitted('restored')).toHaveLength(1)
+})
+
+it('allows manual paste and correction when clipboard reading is denied', async () => {
+  const { view, click, store } = await openArchive()
+  vi.stubGlobal('navigator', { clipboard: { readText: vi.fn().mockRejectedValue(new Error()) } })
+  await click('从剪贴板导入')
+  await flushPromises()
+  const field = view.get('textarea')
+  await field.setValue('invalid')
+  await click('导入存档')
+  expect(view.text()).toContain('存档文本无效')
+  expect(store.compareAndSet).not.toHaveBeenCalled()
+  await field.setValue(JSON.stringify(local))
+  await click('导入存档')
+  expect(view.text()).toContain('确认导入')
+  expect(view.find('textarea').exists()).toBe(false)
+})
+
+it('ignores clipboard reads completed after reopening', async () => {
+  const { view, click } = await openArchive()
+  const pending = Promise.withResolvers<string>()
+  vi.stubGlobal('navigator', { clipboard: { readText: () => pending.promise } })
+  await click('从剪贴板导入')
+  await click('关闭')
+  await view.get('button[aria-label="云存档"]').trigger('click')
+  pending.resolve(JSON.stringify(local))
+  await flushPromises()
+  expect(view.text()).not.toContain('确认导入')
 })

@@ -1,3 +1,4 @@
+import { lakeTrial, gemDuo, pressure } from './challengePolicies'
 import { rally } from '../modifiers/definitions'
 import { upgrade } from './challenges'
 import { redBaitCatch } from './guestStories'
@@ -151,6 +152,7 @@ const prophecyArrival: RoadEvent = {
 
 const determination: RoadEvent = {
   id: 'determination',
+  battle: (_, stage) => (stage.challenge ? lakeTrial : pressure),
   timing: 'localAdventure',
   contracts: true,
   rare: true,
@@ -208,88 +210,77 @@ const determination: RoadEvent = {
   },
 }
 
+const championsRoster = ['pet_shahuangniao', 'pet_juchuimogu'] as const
 const champions: RoadEvent = {
   id: 'track-champions',
   timing: 'adventure',
   once: 'track-champions',
   contracts: true,
   rare: true,
+  doublesRoster: championsRoster,
+  battle: (_, stage) => (stage.pair ? gemDuo : undefined),
   recruits: [{ species: 'pet_mogu', source: '三八跑道线 · 双雄战' }],
   offer(ctx) {
-    const slots = ctx.openSlots
-    if (ctx.camp || ctx.region !== 'sand' || !slots.length) return
-    const { content, current, world } = ctx
-    const bird = 'pet_shahuangniao'
-    const hammer = 'pet_juchuimogu'
-    if (![bird, hammer, 'pet_mogu'].every(s => content.forSpecies(s))) return
-    const first: Stage = {
-      at: slots[0],
-      title: world.name(bird),
-      location: '三八跑道线',
-      roster: [bird],
-      detail: '击败沙皇鸟，夺下钥匙',
+    const {
+      content,
+      current: { run },
+    } = ctx
+    if (ctx.camp || ctx.region !== 'sand' || ctx.openSlots[0] !== run.wins || run.team.filter(m => m.hp > 0).length < 2)
+      return
+    if (![...championsRoster, 'pet_mogu'].every(s => content.forSpecies(s))) return
+    function doubles(key: string, label: string, detail: string, objective?: Stage['objective']): EventOption {
+      return {
+        key,
+        label,
+        detail,
+        lineup: { limit: 2, starters: 2, ...(objective?.kind === 'protect' && { fixedLead: objective.member }) },
+        bookLineup: ([first, second]) => ({
+          stages: [
+            {
+              at: run.wins,
+              title: '三八双雄',
+              location: '三八跑道线',
+              roster: [...championsRoster],
+              form: 'fixed',
+              pair: [first, second],
+              detail,
+              objective,
+              ...(key !== 'emblem' && { recruit: 'pet_mogu' }),
+            },
+          ],
+        }),
+        apply: c => c,
+      }
     }
-    const last: Stage = {
-      ...first,
-      title: world.name(hammer),
-      roster: [hammer],
-      recruit: 'pet_mogu',
-      detail: '击败巨锤莫古',
-    }
-    // Never push a trainer or a reserved encounter out of the way.
-    const partner =
-      slots[1] === slots[0] + 1
-        ? accept('partner', '双雄连战', first, { ...last, at: slots[1] })
-        : accept('partner', '双雄同场迎战', {
-            ...first,
-            title: '三八双雄',
-            roster: [bird, hammer],
-            recruit: 'pet_mogu',
-            detail: '一战中依次击败两名对手',
-          })
-    const options: EventOption[] = [partner]
+    const options = [doubles('partner', '双雄同场迎战', '双打 · 限两只，无替补')]
     const emblem = content.rewards.items.find(item => item.id === 'emblem')
-    const target = emblem?.targets(current.run)[0]
-    if (target && slots.length > 1) {
-      const [owner] = target.split('/')
-      const mark = target.slice(owner.length + 1)
-      const recipient = current.run.team.find(m => m.id === owner)!
+    const target = emblem?.targets(run)[0]
+    if (target) {
+      const [owner, mark] = target.split('/')
+      const recipient = run.team.find(m => m.id === owner)!
       options.push({
-        ...accept(
-          'emblem',
-          '替双雄守住出口',
-          {
-            ...last,
-            recruit: undefined,
-            objective: { kind: 'retreat', turns: 3 },
-            detail: '对巨锤莫古撑过 3 回合或取胜',
-          },
-          {
-            ...first,
-            at: slots[1],
-            detail: '击败沙皇鸟',
-          },
-        ),
-        detail: '两战 · 首战撑过 3 回合或取胜 · ' + recipient.name,
+        ...doubles('emblem', '替双雄守住出口', '双打 · 撑过 3 回合或取胜 · ' + recipient.name, {
+          kind: 'retreat',
+          turns: 3,
+        }),
         emblem: mark,
         apply: c => note(c, 'champion-mark/' + target),
       })
     }
-    const veteran = current.run.team.find(
+    const veteran = run.team.find(
       m => m.hp > 0 && ['pet_qiuding', 'pet_badu'].includes(content.forSpecies(m.species)?.starter ?? m.species),
     )
     if (veteran)
       options.push(
-        accept('relay', '让' + veteran.name + '带路，直奔牢门', {
-          ...last,
-          objective: { kind: 'protect', member: veteran.id },
-          detail: '只战巨锤莫古 · ' + veteran.name + '存活至胜利',
+        doubles('relay', '让' + veteran.name + '带路，直奔牢门', '双打 · ' + veteran.name + '存活至胜利', {
+          kind: 'protect',
+          member: veteran.id,
         }),
       )
     return {
       title: '三八双雄战',
-      location: first.location,
-      cast: [bird, hammer],
+      location: '三八跑道线',
+      cast: championsRoster,
       text:
         '沙皇鸟把一串旧钥匙丢在跑道上。巨锤莫古指着铁笼上凹进去的锤印。当年它俩一个抢钥匙，一个砸锁，把斗鸡场里的精灵全放了出来。' +
         (veteran ? veteran.name + '认出了表演赛用过的近道。' : ''),
@@ -297,7 +288,7 @@ const champions: RoadEvent = {
     }
   },
   reward(c, i, stage, content) {
-    if (i !== 1 || stage.recruit) return c
+    if (stage.recruit || (!stage.pair && i !== 1)) return c
     const emblem = content.rewards.items.find(item => item.id === 'emblem')
     const targets = emblem?.targets(c.run) ?? []
     const promised = c.run.storyFlags?.find(f => f.startsWith('champion-mark/'))?.slice('champion-mark/'.length)

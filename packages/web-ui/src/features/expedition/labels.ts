@@ -4,6 +4,7 @@ import { gameplayName } from '@/i18n/environment'
 import type { useGameDataStore } from '@/stores/gameData'
 import {
   acquisitionCandy,
+  friendshipPerCandy,
   clearCandyPerMember,
   capsuleChoices,
   capsuleSupply,
@@ -16,12 +17,28 @@ import {
   expeditionRelics,
   type Member,
   type ModifierView,
+  type starterRibbons,
 } from '@arcadia-eternity/expedition'
-export const candySources = `同一家族共享糖果。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
+
+export function ribbonLabel(ribbons: ReturnType<typeof starterRibbons>, family: string) {
+  const record = ribbons.get(family)
+  return record ? `出发通关 ${record.incomplete ? '至少 ' : ''}${record.count} 次` : '未获章'
+}
+
+export const candySources = `家族共享，每参战获胜 ${friendshipPerCandy} 次 +1。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
 
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
 }
+export function hatchDetail(content: ExpeditionContent, hatch: NonNullable<Run['report']>['hatched'][number]) {
+  return [
+    hatch.nature && gameplayName('nature', hatch.nature, content.index.getNature(hatch.nature).name),
+    hatch.hidden && hiddenSkillName(content, hatch.family, hatch.hidden),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function hiddenSkillName(content: ExpeditionContent, family: string, id: string) {
   const forms = content.hiddenForms(family, id)
   return forms && content.world

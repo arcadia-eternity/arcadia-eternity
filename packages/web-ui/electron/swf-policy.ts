@@ -77,6 +77,10 @@ export function validSwfRuntime(runtime: unknown): runtime is Record<string, Arr
 }
 export function validCommand(x: unknown): x is SwfCommand {
   if (!validEnvelope(x)) return false
+  if (x.type === 'resolution' || (x.type === 'load' && x.ratio !== undefined)) {
+    if (![0, 0.75, 1, 1.5].includes(x.ratio as number)) return false
+    if (x.type === 'resolution') return true
+  }
   if (x.type === 'load') {
     const bytes = x.bytes as Partial<Record<'container' | 'movie' | 'timeline' | 'moviePlacement', unknown>> | undefined
     if (!validBytes(bytes?.container) || !validBytes(bytes?.movie)) return false

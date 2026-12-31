@@ -3,12 +3,12 @@ import { isStaticMode } from '@/utils/env'
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { migrationWarning } from './migration'
-import { commitCheckpoint, expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
+import { expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
 import { toyHistory, toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { pauseForRollback, inspectSync, checkToyRestore } from './cloudSync'
+import { inspectSync, restoreLocal } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
 import { parseSaveFile, SaveFileError, serializeSaveFile, saveFileBlob, maxSaveFileBytes } from './saveFile'
 
@@ -24,6 +24,8 @@ const toy = import.meta.env.MODE === 'expedition-toy'
 const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const fileInput = ref<HTMLInputElement>()
+const pasteField = ref<HTMLTextAreaElement>()
+const pasteState = ref<'pending' | 'manual'>()
 const copyField = ref<HTMLTextAreaElement>()
 const copyState = shallowRef<'pending' | 'copied' | { text: string }>()
 const busy = ref(false)
@@ -32,16 +34,18 @@ const refresh = inject(recheckToyAccount, undefined)
 const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
 const action = ref<'upload' | 'download' | 'migrate' | 'merge'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSync>>>()
-const fileCandidate = shallowRef<Awaited<ReturnType<typeof readCheckpoint>>>()
+const importCandidate = shallowRef<Awaited<ReturnType<typeof readCheckpoint>>>()
 let controller: AbortController | undefined
 const history = shallowRef<Awaited<ReturnType<typeof toyHistory>>>()
 const selected = shallowRef<Awaited<ReturnType<typeof toyHistory>>[number]>()
+const importActive = computed(() => !!pasteState.value || !!importCandidate.value)
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
+  pasteState.value = undefined
   copyState.value = undefined
   history.value = undefined
   selected.value = undefined
-  fileCandidate.value = undefined
+  importCandidate.value = undefined
   controller?.abort()
   emit('manual', false)
   guest.value = undefined
@@ -143,44 +147,28 @@ async function confirm() {
   copyState.value = undefined
   busy.value = true
   try {
-    if (fileCandidate.value || selected.value) {
-      const candidate = fileCandidate.value ?? selected.value!
-      const importing = !!fileCandidate.value
+    if (importCandidate.value || selected.value) {
+      const candidate = importCandidate.value ?? selected.value!
+      const importing = !!importCandidate.value
       const { store, local, content } = props
       const localOnly = toy && store.owner.account === toyGuest
-      if (toy && !localOnly) {
-        await checkToyRestore(store, async () => {
-          const sdk = toySDK()
-          if (!sdk) throw Error('无法核对云端存档，本机进度已保留')
-          return toyCloud(sdk, signal)
-        })
+      const openToy = async () => {
+        const sdk = toySDK()
+        if (!sdk) throw Error('无法核对云端存档，本机进度已保留')
+        return toyCloud(sdk, signal)
       }
-      signal.throwIfAborted()
-      let undo: (() => void) | undefined
-      if (!localOnly) {
-        try {
-          undo = pauseForRollback(store)
-        } catch {
-          throw Error('无法暂停自动同步，本机进度已保留')
-        }
-      }
-      let saved: Checkpoint
-      try {
-        saved = await commitCheckpoint(
-          store,
-          content,
-          local,
-          candidate.save.campaign,
-          candidate.save.parked ?? null,
-          importing ? 'download' : 'rollback',
-        )
-      } catch (error) {
-        undo?.()
-        throw error
-      }
+      const saved = await restoreLocal(
+        store,
+        content,
+        local,
+        candidate.save,
+        importing ? 'download' : 'rollback',
+        toy && !localOnly ? openToy : undefined,
+        signal,
+      )
       signal.throwIfAborted()
       emit('restored', saved)
-      message.value = (importing ? '已导入存档文件' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
+      message.value = (importing ? '已导入存档' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
     } else if (action.value === 'migrate' && guest.value) {
       const sdk = toySDK()
       if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
@@ -211,7 +199,7 @@ async function confirm() {
       busy.value = false
       history.value = undefined
       selected.value = undefined
-      fileCandidate.value = undefined
+      importCandidate.value = undefined
       action.value = undefined
       slot.value = undefined
       guest.value = undefined
@@ -257,6 +245,43 @@ async function copyLocal() {
   }
 }
 
+function cancelPaste() {
+  pasteState.value = undefined
+  message.value = ''
+}
+
+function previewPaste(text: string) {
+  message.value = ''
+  try {
+    if (new Blob([text]).size > maxSaveFileBytes) throw new SaveFileError('存档超过 32 MiB，无法导入')
+    if (!text.trim()) throw new SaveFileError('请先复制存档文本')
+    importCandidate.value = parseSaveFile(props.content, text)
+    pasteState.value = undefined
+  } catch (error) {
+    message.value = error instanceof SaveFileError ? error.message : '存档文本无效'
+  }
+}
+
+async function importClipboard() {
+  const signal = controller?.signal
+  if (!signal || signal.aborted || busy.value || pasteState.value) return
+  copyState.value = undefined
+  message.value = ''
+  pasteState.value = 'pending'
+  try {
+    const text = await navigator.clipboard.readText()
+    if (!signal.aborted) {
+      pasteState.value = undefined
+      previewPaste(text)
+    }
+  } catch {
+    if (signal.aborted) return
+    pasteState.value = 'manual'
+    await nextTick()
+    pasteField.value?.focus()
+  }
+}
+
 function chooseImport() {
   if (!busy.value) fileInput.value?.click()
 }
@@ -270,11 +295,11 @@ async function importFile(event: Event) {
   copyState.value = undefined
   busy.value = true
   message.value = ''
-  fileCandidate.value = undefined
+  importCandidate.value = undefined
   try {
     if (file.size > maxSaveFileBytes) throw new SaveFileError('存档文件超过 32 MiB，无法导入')
     const text = await file.text()
-    if (!signal.aborted) fileCandidate.value = parseSaveFile(props.content, text)
+    if (!signal.aborted) importCandidate.value = parseSaveFile(props.content, text)
   } catch (error) {
     if (!signal.aborted) message.value = error instanceof SaveFileError ? error.message : '无法读取存档文件'
   } finally {
@@ -302,6 +327,13 @@ async function importFile(event: Event) {
       {{ auth.isAccount ? '我的账号' : '前往登录' }}
     </router-link>
     <p v-if="busy" role="status">同步中…</p>
+    <p v-else-if="pasteState === 'pending'" role="status">正在读取剪贴板…</p>
+    <footer v-else-if="pasteState === 'manual'" class="file-actions">
+      <textarea ref="pasteField" aria-label="存档文本" placeholder="请手动粘贴存档文本" rows="4" spellcheck="false" />
+      <span v-if="message" role="status">{{ message }}</span>
+      <button @click="cancelPaste">取消</button>
+      <button @click="previewPaste(pasteField?.value ?? '')">导入存档</button>
+    </footer>
     <template v-else-if="selected">
       <p>
         恢复到本机 v{{ selected.save.sequence }} 将替换当前进度并暂停自动同步。{{ migrationWarning(selected.losses) }}
@@ -311,14 +343,14 @@ async function importFile(event: Event) {
         <button class="seer-glass exp-action" @click="confirm">确认恢复</button>
       </footer>
     </template>
-    <template v-else-if="fileCandidate">
+    <template v-else-if="importCandidate">
       <p>
-        导入文件将替换本机进度、历史和探索存档{{
+        导入存档将替换本机进度、历史和探索存档{{
           toy && store.owner.account === toyGuest ? '' : '，并暂停自动同步'
-        }}。{{ migrationWarning(fileCandidate.losses) }}
+        }}。{{ migrationWarning(importCandidate.losses) }}
       </p>
       <footer>
-        <button class="seer-glass exp-action" @click="fileCandidate = undefined">取消</button>
+        <button class="seer-glass exp-action" @click="importCandidate = undefined">取消</button>
         <button class="seer-glass exp-action" @click="confirm">确认导入</button>
       </footer>
     </template>
@@ -353,9 +385,9 @@ async function importFile(event: Event) {
     <p v-else-if="message" role="status">{{ message }}</p>
     <template v-else-if="slot">
       <p v-if="slot.decision === 'conflict'">请选择要保留的存档</p>
-      <p v-else-if="slot.decision === 'unbound' || (!toy && !slot.remote)">首次上传后自动同步</p>
+      <p v-else-if="slot.decision === 'unbound' || (!toy && !slot.revision)">首次上传后自动同步</p>
       <section v-for="(row, i) in rows" :key="i">
-        <b>{{ i ? '云端' : '本机' }}{{ i && slot.remote ? ' v' + slot.revision : '' }}</b>
+        <b>{{ i ? '云端' : '本机' }}{{ i && slot.revision ? ' v' + slot.revision : '' }}</b>
         <template v-if="row">
           <span
             >{{ Object.keys(row.campaign.profile.collection).length }} 种 · {{ row.campaign.profile.eggs.length }} 个蛋
@@ -364,12 +396,12 @@ async function importFile(event: Event) {
           <span>{{ expeditionSlots(row).length }} 个探索存档</span>
           <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>
         </template>
-        <span v-else>暂无存档</span>
+        <span v-else>{{ slot.unreadable ? '无法读取云端存档' : '暂无存档' }}</span>
       </section>
       <p v-if="action === 'download'">
         将恢复云端的收藏、统计进度和探索存档，本机历史会保留。{{ migrationWarning(slot.losses) }}
       </p>
-      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、统计进度和探索存档。</p>
+      <p v-else-if="action === 'upload' && slot.revision">将覆盖云端的收藏、统计进度和探索存档。</p>
       <p v-else-if="action === 'merge'">合并后将自动同步到云端。</p>
       <footer v-if="action">
         <button class="seer-glass exp-action" @click="action = undefined">取消</button>
@@ -378,28 +410,42 @@ async function importFile(event: Event) {
         </button>
       </footer>
       <footer v-else>
-        <button class="seer-glass exp-action" v-if="slot.decision === 'merge'" @click="action = 'merge'">合并进度</button>
+        <button class="seer-glass exp-action" v-if="slot.decision === 'merge'" @click="action = 'merge'">
+          合并进度
+        </button>
         <button class="seer-glass exp-action" @click="action = 'upload'">存入云端</button>
         <button class="seer-glass exp-action" :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
       </footer>
     </template>
-    <button class="seer-glass exp-action" v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
+    <button class="seer-glass exp-action" v-if="guest && !importActive && !busy && !action" @click="action = 'migrate'">
+      迁移访客进度
+    </button>
     <button
-      v-if="toy && store.owner.account !== toyGuest && !history && !action && (!busy || !slot)"
+      v-if="toy && store.owner.account !== toyGuest && !importActive && !history && !action && (!busy || !slot)"
       class="close seer-glass exp-action"
       @click="versions"
     >
       本机历史
     </button>
-    <button v-if="!action && !selected && (!busy || !slot)" class="close seer-glass exp-action" @click="close">关闭</button>
-    <footer v-if="!busy && !selected && !fileCandidate && !action && !history" class="file-actions">
+    <button v-if="!action && !selected && (!busy || !slot)" class="close seer-glass exp-action" @click="close">
+      关闭
+    </button>
+    <footer v-if="!busy && !importActive && !selected && !action && !history" class="file-actions">
       <button class="seer-glass exp-action" @click="exportLocal">导出本机存档</button>
       <button class="seer-glass exp-action" @click="chooseImport">导入存档文件</button>
       <button class="seer-glass exp-action" :disabled="copyState === 'pending'" @click="copyLocal">复制本机存档</button>
+      <button class="seer-glass exp-action" @click="importClipboard">从剪贴板导入</button>
       <span v-if="copyState === 'copied'" role="status">本机存档已复制到剪贴板</span>
       <template v-else-if="typeof copyState === 'object'">
         <span role="status">请长按文本，手动复制存档</span>
-        <textarea class="seer-input seer-scroll" ref="copyField" aria-label="本机存档文本" :value="copyState.text" readonly rows="3" />
+        <textarea
+          class="seer-input seer-scroll"
+          ref="copyField"
+          aria-label="本机存档文本"
+          :value="copyState.text"
+          readonly
+          rows="3"
+        />
         <button class="seer-glass exp-action" @click="selectSave">全选</button>
       </template>
     </footer>

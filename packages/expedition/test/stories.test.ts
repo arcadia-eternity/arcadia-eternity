@@ -1,6 +1,6 @@
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { probabilityGems, resonanceGem } from '../src/standard/probability'
-import { breaks } from '../src/world/registry'
+import { breaks, compileWorld } from '../src/world/registry'
 import { expect, it, vi } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import {
@@ -35,6 +35,8 @@ import {
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
   createMember,
+  effectiveIvs,
+  experienceAt,
   fusionOptions,
   expeditionTeam,
   expeditionDisplay,
@@ -47,6 +49,7 @@ import {
   createHatchery,
   expeditionExtension as ext,
   journey,
+  encounterRules,
   journeyBattleInput,
   launch,
   marketWindow,
@@ -62,6 +65,7 @@ import {
   standardCampaign,
   starterOptions,
   type EventContext,
+  type EventOption,
   type Family,
   type Journey,
   type WorldDefinition,
@@ -71,10 +75,13 @@ import { visitingMerchant } from '../src/rewards/counters'
 import { guestReply } from '../src/standard/guestGifts'
 import { revivalEmblem } from '../src/standard/growthEvents'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
+import { grantThunderGem } from '../src/standard/thunderDuel'
+import { page as storyPage } from '../src/standard/series'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
-import { loadout } from '../src/world/roster'
+import { memberMaxHp } from '../src/run/member'
+import { advanceMember, loadout } from '../src/world/roster'
 import { adjustMoves } from '../src/world/slots'
 import { openSlots, promisedMember, reserve } from '../src/world/contracts'
 import { auditCampaign, config, data, groups, index } from './base'
@@ -239,6 +246,208 @@ function sample(
   }
   throw Error('No encounter in ' + id)
 }
+
+it('plays and restores 32 nested choices and rejects a 33rd branch', () => {
+  const id = 'deep-story'
+  function story(depth: number) {
+    let option: EventOption = { key: 'end', label: '结束', apply: state => state }
+    for (let n = depth; n > 0; n--) option = storyPage('next', '继续', String(n), [option])
+    return { id, offer: () => ({ title: '旅途', text: '出发', options: [option] }) }
+  }
+  const { c, game, choose, reload } = sample(id, 'grass', undefined, story(32))
+  let current = c
+  for (let n = 0; n < 32; n++) current = choose(current, 'next')
+  auditCampaign(game, current)
+  expect(roadWindow(game, reload(current)).event?.text).toBe('32')
+  expect(choose(current, 'end').run.eventPage).toBeUndefined()
+  const page = current.run.eventPage!
+  expect(() =>
+    reload({ ...current, run: { ...current.run, eventPage: { ...page, path: [...page.path, 'next'] } } }),
+  ).toThrow()
+  expect(() => roadWindow({ ...game, events: [story(33)] }, c, id)).toThrow('Invalid event branch')
+})
+
+const limit = 'evolution-limit'
+
+it('gates the experiment independently per stop, allows a forced preview and records a refusal once', () => {
+  const { game, c, choose, reload } = sample(limit, 'grass')
+  expect(roadWindow(game, reload(c)).event?.id).toBe(limit)
+  const ordinary = { ...game, events: [{ ...event(limit), oneIn: undefined }] }
+  const missed = Array.from({ length: 60 }, (_, i) => ({ ...c, run: { ...c.run, seed: 'skip-' + i } })).find(
+    j => roadWindow(ordinary, j).event && !roadWindow(game, j).event,
+  )!
+  expect(roadWindow(game, missed, limit).event?.id).toBe(limit)
+  expect(roadWindow(game, { ...c, run: { ...c.run, wins: breaks[1] } }, limit).event).toBeUndefined()
+  const end = choose(c, 'decline')
+  expect(end.run.team).toEqual(c.run.team)
+  expect(end.run.seenEvents).toContain(limit)
+  expect(roadWindow(game, { ...end, run: { ...end.run, wins: 5, visit: undefined } }, limit).event).toBeUndefined()
+})
+
+function runExperiment(
+  { game, choose, reload }: ReturnType<typeof sample>,
+  initial: Journey,
+  i: number,
+  path: string,
+  title: string,
+  power: string,
+  ask: boolean,
+) {
+  const m = initial.run.team[i]
+  let current = choose(initial, m.id)
+  let name = m.name
+  const prefixes: Record<string, string> = {
+    light: '星光',
+    shine: '星耀',
+    star: '星魂',
+    armor: '圣甲',
+    complete: '完全体',
+    king: '王',
+    spirit: '圣灵',
+    [path]: path,
+    [power]: power,
+    圣化: '圣化',
+    冥化: '冥化',
+  }
+  const order: string[] = []
+  for (;;) {
+    const event = roadWindow(game, current).event!
+    expect(event.cast).toEqual([m.species])
+    expect(event.text).toContain(name)
+    const keys = event.options.map(o => o.key)
+    if (keys.includes('thanks')) break
+    const key =
+      (ask && keys.find(k => k === 'question' || k === 'finished')) ||
+      keys.find(k => [path, title, power, 'continue'].includes(k)) ||
+      keys[0]
+    current = choose(current, key)
+    if (key === 'question' || key === 'finished') {
+      expect(roadWindow(game, current).event?.text).toContain(
+        key === 'question' ? '那是普通的觉醒。' : '完全体只是这一进化阶段的完全体。',
+      )
+      continue
+    }
+    if (key === 'continue') continue
+    order.push(key)
+    if (key === 'evolve') name = '远古' + name
+    else if (key === title) name += '·' + title
+    else if (key === 'awaken') name += '·觉醒'
+    else if (key === 'again') name += '·超'
+    else name = prefixes[key] + '·' + name
+  }
+  expect(order[0]).toBe('evolve')
+  expect(order.at(-1)).toBe('again')
+  expect(order).toHaveLength(14)
+  for (const chain of [
+    [path, path === '神化' ? '圣化' : '冥化'],
+    ['light', 'shine', 'star'],
+    ['awaken', power],
+    ['complete', 'king'],
+  ])
+    expect(order.filter(k => chain.includes(k))).toEqual(chain)
+  expect(roadWindow(game, reload(current)).event?.text).toMatch(/至少有两周的时间不会被淘汰了！」$/)
+  expect(current.run.team).toEqual(initial.run.team)
+  return { result: current, order, name }
+}
+
+it('interleaves experiment steps by seed and keeps the same plan through questions and reloads', () => {
+  const scenario = sample(limit, 'grass')
+  const { c, game } = scenario
+  const orders = new Set<string>()
+  const suffixes = new Set<string>()
+  for (let i = 0; i < 8; i++) {
+    const start = { ...c, run: { ...c.run, seed: 'experiment-' + i } }
+    const road = roadWindow(game, start, limit)
+    road.actions.execute(road.choose('team'))
+    const play = (ask: boolean) =>
+      runExperiment(scenario, road.actions.checkpoint.state, 0, '魔化', '创世之帝', '神迹', ask)
+    const { order, name } = play(true)
+    expect(play(false)).toMatchObject({ order, name })
+    orders.add(order.join('/'))
+    suffixes.add(name.split('·').slice(-3).join('·'))
+  }
+  expect(orders.size).toBeGreaterThan(1)
+  expect(suffixes.size).toBe(2)
+})
+
+it('replays the selected member and every experiment branch without applying intermediate rewards', () => {
+  const scenario = sample(limit, 'grass')
+  const { game, c, choose, reload } = scenario
+  const campaign = standardCampaign(game, 'profile')
+  const team = launch(
+    game,
+    campaign,
+    'selection',
+    ['dilan', 'xiuxiu'].map(id => starterOptions(game, campaign.profile, id).choice),
+  ).run.team
+  const start = reload({ ...c, run: { ...c.run, team } })
+  expect(start.run.team[0].evolutionLimit).toBeUndefined()
+  const select = choose(start, 'team')
+  for (const [i, path] of ['神化', '魔化'].entries()) {
+    for (const title of ['创世之帝', '混沌之皇', '万劫之尊', '永恒之主']) {
+      for (const power of ['神迹', '神遁']) {
+        const { result, name } = runExperiment(scenario, select, i, path, title, power, power === '神遁')
+        const done = choose(result, 'thanks')
+        expect(done.run.team[i]).toEqual({ ...start.run.team[i], name, evolutionLimit: true })
+        expect(done.run.team[1 - i]).toEqual(start.run.team[1 - i])
+        expect(done.profile.collection).toEqual(start.profile.collection)
+        expect(done.run.eventPage).toBeUndefined()
+        const after = roadWindow(game, done, limit)
+        expect(after.actions.canExecute(after.choose('thanks'))).toBe(false)
+      }
+    }
+  }
+})
+
+it('keeps the experiment through growth, host stat calculation, settlement and checkpoint audits', async () => {
+  const scenario = sample(limit, 'grass')
+  const { game, c, choose, reload, win } = scenario
+  const m = c.run.team[0]
+  m.ivs = { ...individualValueSpread(31), atk: 18 }
+  m.name = '树·'.repeat(128)
+  const { result } = runExperiment(scenario, choose(c, 'team'), 0, '魔化', '万劫之尊', '神迹', true)
+  auditCampaign(game, result)
+  const done = choose(result, 'thanks')
+  const member = done.run.team[0]
+  expect(member.name).toContain(m.name)
+  const expected = { ...individualValueSpread(32), atk: 19 }
+  expect(effectiveIvs(member)).toEqual(expected)
+  const fruit = game.rewards.item('training.iv.supreme')
+  const trained = fruit.apply(done, member.id + '/atk', game.rewards.benefits(done.run), game)
+  expect(effectiveIvs(trained.run.team[0]).atk).toBe(32)
+  expect(trained.profile.collection.dilan.best.atk).toBe(31)
+  expect(fruit.targets(trained.run)).not.toContain(member.id + '/atk')
+  const growth = {
+    ...game,
+    world: compileWorld(
+      game.index,
+      game.forSpecies,
+      { ...world, growth: [{ from: 'pet_dilan', to: 'pet_didilan', level: 16 }] },
+      game.world!.name,
+    ),
+  }
+  const evolved = advanceMember(growth, { ...member, level: 15 }, experienceAt(16))
+  const evolvedName = member.name.replace(m.name, growth.world.name('pet_didilan'))
+  expect(evolvedName).not.toBe(member.name)
+  expect(evolved).toMatchObject({ name: evolvedName, species: 'pet_didilan', level: 16, evolutionLimit: true })
+  expect(effectiveIvs(evolved)).toEqual(expected)
+  expect(advanceMember(growth, evolved, experienceAt(17)).name).toBe(evolvedName)
+  const next = roadWindow(game, done)
+  next.actions.execute(next.proceed(next.offers[0].key))
+  const entered = reload(next.actions.checkpoint.state)
+  const pet = createHostBattle(catalog, journeyBattleInput(game, entered)).playerA.team[0]
+  expect(pet.name).toBe(member.name)
+  expect(pet.ivs).toEqual(expected)
+  expect(pet.stat.maxHp).toBe(memberMaxHp(game.index, member))
+  expect(pet.stat.maxHp).toBe(memberMaxHp(game.index, m) + 1)
+  const won = reload(await win(entered))
+  expect(won.run.team[0]).toMatchObject({ name: member.name, evolutionLimit: true, ivs: m.ivs })
+  expect(won.profile.collection.dilan.best).toEqual(c.profile.collection.dilan.best)
+  auditCampaign(game, won)
+  const fresh = launch(game, { ...won, run: null }, 'next-trip', [starterOptions(game, won.profile, 'dilan').choice])
+  expect(fresh.run.team[0].name).not.toBe(member.name)
+  expect(effectiveIvs(fresh.run.team[0])).toEqual(won.profile.collection.dilan.best)
+})
 
 it('varies the pursuit gap across seeds and repeats the same booking on reload', () => {
   const { c } = sample('grass-defense', 'grass')
@@ -1121,7 +1330,10 @@ it('splits the stone door loot only once across two restored pages and permits a
 
 it('uses the uniform to release the captive without repeating a fight', () => {
   const { c, choose } = sample('grass-defense', 'grass')
-  const free = choose({ ...c, run: { ...c.run, storyFlags: ['uniform'] } }, 'free')
+  const page = choose({ ...c, run: { ...c.run, storyFlags: ['uniform'] } }, 'free')
+  expect(page.run.storyFlags).toContain('uniform')
+  expect(page.run.wins).toBe(c.run.wins)
+  const free = choose(page, 'free')
   expect(free.run.team.at(-1)?.species).toBe('pet_fengyong')
   expect(free.run.storyFlags).not.toContain('uniform')
   expect(free.run.phase.kind).toBe('road')
@@ -1463,7 +1675,7 @@ it('stakes the first die result only when rerolling and settles each pair once a
   )
 })
 
-async function observeRay(game: typeof content, start: Journey, turns: number, survival = false) {
+async function observeDuel(game: typeof content, start: Journey, turns: number, survival = false) {
   const input = journeyBattleInput(game, start)
   const player = input.players[0] as { team: { id: string }[] }
   const lead = player.team[0]
@@ -1478,33 +1690,55 @@ async function observeRay(game: typeof content, start: Journey, turns: number, s
     ],
   })
   const system = new LocalBattleSystem(battle, catalog)
-  const casts: number[] = []
+  const moves: { turn: number; skill: string }[] = []
   const hits: number[] = []
   system.BattleEvent(
     m => {
-      if (
-        m.type === BattleMessageType.SkillUse &&
-        m.data.user === battle.playerB.activePet.id &&
-        m.data.baseSkill === 'skill_leishentianmingshan'
-      )
-        casts.push(battle.currentTurn)
+      if (m.type === BattleMessageType.SkillUse && m.data.user === battle.playerB.activePet.id)
+        moves.push({ turn: battle.currentTurn, skill: m.data.baseSkill })
       if (m.type === BattleMessageType.Damage && m.data.target === lead.id) hits.push(m.data.damage)
     },
     { showAll: true },
   )
   try {
     await system.ready()
-    expect(battle.playerB.currentRage).toBe(0)
+    const opening = battle.playerB.currentRage
     for (let turn = 0; turn < turns; turn++) {
       const pending = await system.waitForPendingDecision()
       await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
       await system.waitForPendingDecision()
     }
-    return { casts, hits, hp: battle.playerA.activePet.currentHp }
+    return { opening, moves, hits, hp: battle.playerA.activePet.currentHp }
   } finally {
     await system.cleanup()
   }
 }
+
+async function observeRay(game: typeof content, start: Journey, turns: number, survival = false) {
+  const { opening, moves, ...result } = await observeDuel(game, start, turns, survival)
+  expect(opening).toBe(0)
+  return { ...result, casts: moves.flatMap(({ turn, skill }) => (skill === 'skill_leishentianmingshan' ? [turn] : [])) }
+}
+
+it('builds rage for Kaiser’s finisher and follows up on the burn', async () => {
+  const { c, choose, game } = sample('kaiser', 'fire')
+  const moves = (await observeDuel(game, choose(c, 'duel'), 10)).moves.map(m => m.skill)
+  expect(moves).toContain('skill_yandidezizun')
+  expect(moves).toContain('skill_yandihuangyanshan')
+  expect(moves[moves.indexOf('skill_yandihuangyanshan') + 1]).toBe('skill_feihongjiaoyanzhen')
+})
+
+it('binds the duel to the event definition independently of its id', async () => {
+  const renamed = { ...event('ray'), id: 'custom-duel' }
+  const { c, choose, game } = sample(renamed.id, 'water', undefined, renamed)
+  const start = choose(c, 'duel')
+  expect((await observeRay(game, start, 4)).casts).toEqual([1, 4])
+  expect(encounterRules(game, start.run)?.overlay?.skill).toBe('skill_leishentianmingshan')
+  const ordinary = sample('ray', 'water', undefined, { ...event('ray'), battle: undefined })
+  const plain = ordinary.choose(ordinary.c, 'duel')
+  expect(encounterRules(ordinary.game, plain.run)).toEqual({ policy: 'offensive' })
+  expect(Object.values(journeyBattleInput(ordinary.game, plain).controllers ?? {})).toEqual(['offensive'])
+})
 
 it('casts on turns one and four in the challenge and leaves ordinary Ray unchanged', async () => {
   const { c, choose, game } = sample('ray', 'water')
@@ -1516,6 +1750,38 @@ it('casts on turns one and four in the challenge and leaves ordinary Ray unchang
   expect(Object.values(normal.controllers ?? {})).toEqual(['offensive'])
   expect(normal.options?.opening?.players?.[(normal.players[1] as { id: string }).id]?.rage).toBeUndefined()
 })
+it.each([1, 3])('respects the %i-turn flash interval when committing against a replacement', async interval => {
+  const { c, choose, game } = sample('ray', 'water')
+  c.run.team.push(healthyReserve(game, c))
+  const start = choose(c, 'duel')
+  const input = journeyBattleInput(game, start)
+  if (start.run.phase.kind !== 'battle') throw Error('Missing duel')
+  const ray = start.run.phase.encounter.enemies[0]
+  const marks = input.options!.opening!.pets![ray.id].marks!
+  marks.find(m => m.baseId === 'expedition/thunder-duel')!.stack = interval
+  const battle = createHostBattle(catalog, { ...input, options: { ...input.options, simultaneousSwitchSkills: true } })
+  const system = new LocalBattleSystem(battle, catalog)
+  const moves: string[] = []
+  system.BattleEvent(m => {
+    if (m.type === BattleMessageType.SkillUse && m.data.user === ray.id) moves.push(m.data.baseSkill)
+  })
+  try {
+    await system.ready()
+    const opening = await system.waitForPendingDecision()
+    await system.submitAction(opening.selections[0].find(a => a.type === 'use-skill')!)
+    const pending = await system.waitForPendingDecision()
+    const locked = battle.playerB.selection
+    if (locked?.type !== 'switch-skill' || !locked.skill) throw Error('Missing joint decision')
+    const move = battle.getSkillByID(locked.skill).baseId
+    expect(move === 'skill_leishentianmingshan').toBe(interval === 1)
+    await system.submitAction(pending.selections[0].find(a => a.type === 'switch-skill')!)
+    await system.waitForPendingDecision()
+    expect(moves).toEqual(['skill_leishentianmingshan', move])
+  } finally {
+    await system.cleanup()
+  }
+})
+
 it('hits Ground for 99999 with the scripted flash while still allowing survival', async () => {
   const { c, choose, game } = sample('ray', 'water')
   const start = choose(c, 'duel')
@@ -1541,6 +1807,41 @@ it('lets survival intercept the opening thunder flash', async () => {
   const start = choose(c, 'duel')
   start.run.team[0].partnerGems = { survival: 1 }
   expect(await observeRay(game, start, 1, true)).toMatchObject({ casts: [1], hp: 1 })
+})
+
+it.each([
+  ['ray', 'water', 'duel'],
+  ['ray', 'water', 'rush'],
+  ['kaiser', 'fire', 'duel'],
+  ['kaiser', 'fire', 'lead'],
+])('returns to the same road slot after losing %s via %s (%s)', async (id, region, choice) => {
+  const { c, game, choose, reload } = sample(id, region)
+  c.run.team[0].hp = 0.5
+  c.run.modifiers.rally = true
+  if (choice === 'lead') c.run.team.push(healthyReserve(game, c))
+  const start = choose(c, choice === 'lead' ? 'lead-' + c.run.team[1].id : choice)
+  const battle = createHostBattle(catalog, journeyBattleInput(game, start))
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, system)
+  try {
+    await system.ready()
+    const pending = await system.waitForPendingDecision()
+    if (id === 'ray') await system.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+    else await system.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.profile).toEqual(start.profile)
+    expect(lost.run.team).toEqual(start.run.team)
+    expect(lost.run.modifiers).toEqual(c.run.modifiers)
+    expect(lost.run.wins).toBe(c.run.wins)
+    expect(lost.run.phase.kind).toBe('road')
+    expect(lost.run.contract).toBeUndefined()
+    const road = roadWindow(game, lost)
+    expect(road.event).toBeUndefined()
+    expect(road.offers.length).toBeGreaterThan(0)
+  } finally {
+    observer.dispose()
+    await system.cleanup()
+  }
 })
 
 it('trades opening rage for one battle of speed against Ray', async () => {
@@ -1944,6 +2245,18 @@ it.each([
   expect(choose(arrived, 'accept').run.phase.kind).toBe('battle')
 })
 
+it('keeps the rival opening when a wild event also enables capsules', () => {
+  const { c, game, choose } = guestVisit('ground', '酒鬼胖胖')
+  const wait = choose(c, 'wait')
+  const wins = wait.run.contract!.stages[0].at
+  const fight = choose({ ...wait, run: { ...wait.run, wins } }, 'accept')
+  const events = game.events.map(event => ({ ...event, battle: () => ({ openingRage: 7 }) }))
+  const input = journeyBattleInput({ ...game, events }, fight)
+  const rival = Object.keys(input.controllers!)[0]
+  expect(input.actions).toBeDefined()
+  expect(input.options?.opening?.players?.[rival]?.rage).toBe(7)
+})
+
 it('keeps the angry monkey’s promise and grants only the chosen training effect', () => {
   const { c, choose } = guestVisit('bug', '愤怒的小猴')
   const promise = choose(c, 'promise')
@@ -2157,43 +2470,136 @@ function inRegion(id: string, region: string) {
   return { ...original, offer: (ctx: EventContext) => original.offer({ ...ctx, region }) }
 }
 
-it('resumes the double bill against the hammer immediately after the bird and recruits Mogu', async () => {
+function championsDuo() {
   const id = 'track-champions'
-  const { c, game, choose, win, reload } = sample(
-    id,
-    'grass',
-    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
-    inRegion(id, 'sand'),
-  )
-  expect(roadWindow(game, c).event).toMatchObject({
-    location: '三八跑道线',
-    cast: ['pet_shahuangniao', 'pet_juchuimogu'],
+  return sample(id, 'grass', undefined, inRegion(id, 'sand'), c => {
+    c.run.team.push({ ...healthyReserve(content, c), level: 100 })
   })
-  const first = choose(c, 'partner')
-  expect(first.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_shahuangniao' }] } })
-  const market = marketWindow(game, await win(first))
-  market.actions.execute(market.pass())
-  const road = roadWindow(game, reload(market.actions.checkpoint.state))
-  expect(road.event).toBeUndefined()
-  road.actions.execute(road.proceed(road.offers[0].key))
-  const second = reload(road.actions.checkpoint.state)
-  expect(second.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_juchuimogu' }] } })
-  const capture = captureWindow(game, await win(second))
+}
+
+it('offers the champions only to a living pair and never schedules a second fight', () => {
+  const ctx = clueContext('sand')
+  const champions = event('track-champions')
+  expect(champions.offer(ctx)).toBeUndefined()
+  const partner = healthyReserve(content, ctx.current)
+  ctx.current.run.team.push(partner)
+  for (const slots of [[ctx.current.run.wins], [ctx.current.run.wins, ctx.current.run.wins + 1]]) {
+    const options = champions.offer({ ...ctx, openSlots: slots })!.options
+    for (const option of options.filter(o => o.key !== 'pass')) {
+      expect(option.lineup).toMatchObject({ limit: 2, starters: 2 })
+      expect(option.bookLineup!(ctx.current.run.team.map(m => m.id)).stages).toMatchObject([
+        { at: ctx.current.run.wins, roster: ['pet_shahuangniao', 'pet_juchuimogu'] },
+      ])
+    }
+  }
+  partner.hp = 0
+  expect(champions.offer(ctx)).toBeUndefined()
+})
+
+it('fights the champions together and recruits Mogu after one victory', async () => {
+  const { c, game, choose, win, reload } = championsDuo()
+  const pair = c.run.team.map(m => m.id).reverse()
+  const start = choose(c, 'partner', pair)
+  const input = journeyBattleInput(game, start)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.players[0]).toMatchObject({ team: pair.map(id => ({ id })) })
+  expect(journeyBattleInput(game, reload(start))).toEqual(input)
+  const capture = captureWindow(game, await win(start))
   capture.actions.execute(capture.recruit('append'))
   expect(reload(capture.actions.checkpoint.state).run.team.at(-1)?.species).toBe('pet_mogu')
 })
 
-it('keeps booked slots clear and schedules the exit guard before the bird', () => {
-  const ctx = clueContext('sand')
-  const at = ctx.current.run.wins
-  const options = event('track-champions').offer({ ...ctx, openSlots: [at, at + 2] })!.options
-  expect(options.find(o => o.key === 'partner')?.contract?.stages).toMatchObject([
-    { at, roster: ['pet_shahuangniao', 'pet_juchuimogu'] },
-  ])
-  expect(options.find(o => o.key === 'emblem')?.contract?.stages).toMatchObject([
-    { at, roster: ['pet_juchuimogu'] },
-    { at: at + 2, roster: ['pet_shahuangniao'] },
-  ])
+it('requires the veteran in the relay and returns the party to the road on surrender', async () => {
+  const { c, game, choose, reload } = championsDuo()
+  const veteran = createMember(game, 'veteran', {
+    species: 'pet_qiuding',
+    name: '丘丁',
+    nature: 'Hardy',
+    level: 60,
+    skills: ['skill_zhuangji'],
+    ivs: individualValueSpread(31),
+  })
+  c.run.team.push(veteran)
+  c.profile = collect(game, c.profile, { ...veteran, family: game.forSpecies(veteran.species)!.id }, 'capture')
+  const road = roadWindow(game, c)
+  expect(
+    road.actions.canExecute(
+      road.choose(
+        'relay',
+        c.run.team.slice(0, 2).map(m => m.id),
+      ),
+    ),
+  ).toBe(false)
+  const start = choose(c, 'relay', [veteran.id, c.run.team[1].id])
+  const input = journeyBattleInput(game, start)
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, host)
+  try {
+    await host.ready()
+    const pending = await host.waitForPendingDecision()
+    await host.submitAction(pending.selections[0].find(a => a.type === 'surrender')!)
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.run.team).toEqual(c.run.team)
+    expect(lost.run.phase.kind).toBe('road')
+    expect(lost.run.wins).toBe(c.run.wins)
+    expect(lost.run.contract).toBeUndefined()
+    expect(roadWindow(game, lost).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})
+
+it.each(['twins', 'fangs', 'gems'] as const)('chains the two %s moves on the same front opponent', async kind => {
+  const { game, start } = (() => {
+    if (kind !== 'gems') {
+      const { game, choose, page, option, pair } = twinGate()
+      return { game, start: choose(page, option.key, kind === 'twins' ? [...pair].reverse() : pair) }
+    }
+    const { game, choose, c } = championsDuo()
+    return { game, start: choose(c, 'partner') }
+  })()
+  const input = journeyBattleInput(game, start)
+  const player = input.players[0] as { team: { id: string }[] }
+  const battle = createHostBattle(catalog, {
+    ...input,
+    players: [
+      { ...player, team: player.team.map(p => ({ ...p, maxHp: 300, skills: ['skill_leishentianmingshan'] })) },
+      input.players[1],
+    ],
+  })
+  const system = new LocalBattleSystem(battle, catalog)
+  const moves: string[] = []
+  const hits: number[] = []
+  system.BattleEvent(
+    m => {
+      if (m.type === BattleMessageType.SkillUse && battle.playerB.team.some(p => p.id === m.data.user))
+        moves.push(m.data.baseSkill)
+      if (m.type === BattleMessageType.Damage && m.data.target === player.team[0].id) hits.push(m.data.damage)
+    },
+    { showAll: true },
+  )
+  try {
+    await system.ready()
+    for (let i = 0; i < 2; i++) {
+      const pending = await system.waitForPendingDecision()
+      await system.submitAction(pending.selections[0].find(a => a.type === 'do-nothing')!)
+    }
+    await system.waitForPendingDecision()
+    expect(moves.sort()).toEqual(
+      kind === 'twins'
+        ? ['skill_jiguang', 'skill_jueying']
+        : kind === 'fangs'
+          ? ['skill_baiyapo', 'skill_heiyapo']
+          : ['skill_hongbaoshizhiguang', 'skill_lanbaoshizhili'],
+    )
+    expect(hits).toHaveLength(2)
+    if (kind === 'fangs') expect(hits[1]).toBeGreaterThan(hits[0])
+    else expect(hits[1]).toBeGreaterThanOrEqual(200)
+  } finally {
+    await system.cleanup()
+  }
 })
 
 it('trades a longer first stand for five extra turns in the optional final', () => {
@@ -2266,21 +2672,43 @@ it.each([
   expect(choice.apply(ctx.current).run.team).not.toEqual(run.team)
 })
 
-it('keeps the promised emblem across both guard battles', async () => {
-  const id = 'track-champions'
-  const { c, game, choose, win, reload } = sample(
-    id,
-    'grass',
-    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
-    inRegion(id, 'sand'),
-  )
+it('keeps the promised emblem across the doubles guard battle', async () => {
+  const { c, game, choose, win } = championsDuo()
   const guarded = choose(c, 'emblem')
-  const market = marketWindow(game, await win(guarded))
-  market.actions.execute(market.pass())
-  const road = roadWindow(game, reload(market.actions.checkpoint.state))
-  road.actions.execute(road.proceed(road.offers[0].key))
-  const end = await win(reload(road.actions.checkpoint.state))
+  const end = await win(guarded)
   expect(end.run.team[0].emblem).toBe(roadWindow(game, c).event!.options.find(o => o.key === 'emblem')!.emblem)
+})
+
+it('draws one usable legendary gem reproducibly, prioritizing the survivor and new gems', () => {
+  const { c, game } = sample('ray', 'water')
+  const first = c.run.team[0]
+  const reserve = healthyReserve(game, c)
+  c.run.team.push(reserve)
+  first.skills = ['skill_paida']
+  first.partnerGems = { survival: 1 }
+  reserve.skills = ['skill_huoqiulianshe']
+  c.profile = discoverHeldItems(c.profile, c.run)
+  const draws = new Set<string>()
+  for (let seed = 0; seed < 32; seed++) {
+    const before = { ...c, run: { ...c.run, seed: String(seed) } }
+    const after = grantThunderGem(game, before, first.id)
+    expect(grantThunderGem(game, before, first.id)).toEqual(after)
+    const items = after.profile.itemDiscoveries!.filter(k => !before.profile.itemDiscoveries?.includes(k))
+    expect(items).toHaveLength(1)
+    const [key] = items
+    expect(game.rewards.item(key).rarity).toBe('legendary')
+    expect(after.run.team[0]).toEqual(first)
+    expect(after.run.team[1]).not.toEqual(reserve)
+    draws.add(key)
+  }
+  expect(draws).toEqual(new Set(['partner.barrage', 'aim.salvo', 'aim.steady']))
+  first.skills = [...reserve.skills]
+  const preferred = grantThunderGem(game, c, first.id)
+  expect(preferred.run.team[0]).not.toEqual(first)
+  expect(preferred.run.team[1]).toEqual(reserve)
+  first.skills = ['skill_paida']
+  reserve.skills = ['skill_paida']
+  expect(grantThunderGem(game, c, first.id).run.team[0].partnerGems?.survival).toBe(2)
 })
 
 it('breaks the summoner and offers Ray on the very next slot after recruiting the beetle', async () => {
@@ -2298,6 +2726,7 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
   expect(choose(wire, 'escape').run.contract?.stages[0].objective).toEqual({ kind: 'retreat', turns: 3 })
   const fight = choose(wire, 'break')
   expect(fight.run.contract?.stages[0].objective).toBeUndefined()
+  expect(encounterRules(game, fight.run)).toEqual({ policy: 'offensive' })
   const capture = captureWindow(game, await win(fight))
   capture.actions.execute(capture.recruit('append'))
   const market = marketWindow(game, reload(capture.actions.checkpoint.state))
@@ -2318,33 +2747,58 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
   expect(won.run.team.map(m => m.hp)).toEqual([1, 1])
   expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_leiyi' } })
 
-  const lost = withBattleEffects(choose(duel, 'accept'))
-  lost.run.team[1].hp = 0
-  lost.run.team[0].hp = 0.1
-  const input = journeyBattleInput(game, lost)
-  const player = input.players[0] as { team: { id: string }[] }
-  const battle = createHostBattle(catalog, {
-    ...input,
-    players: [{ ...player, team: [{ ...player.team[0], skills: ['skill_jiasu'] }, player.team[1]] }, input.players[1]],
-  })
-  const system = new LocalBattleSystem(battle, catalog)
-  const observer = observeBattle(game, lost.run, system)
-  try {
-    await system.ready()
-    const pending = await system.waitForPendingDecision()
-    await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
-    const after = reload((await observer.settle(lost)).campaign)
-    expect(after.profile).toEqual(lost.profile)
-    expect(after.run.team.map(m => m.hp)).toEqual([1, 1])
-    expect(after.run.phase.kind).toBe('road')
-    expect(after.run.wins).toBe(lost.run.wins)
-    expect(after.run.modifiers).toEqual(lost.run.modifiers)
-    expect(after.run.contract).toBeUndefined()
-    expect(roadWindow(game, after).event).toBeUndefined()
-    expect(roadWindow(game, after).offers.length).toBeGreaterThan(0)
-  } finally {
-    observer.dispose()
-    await system.cleanup()
+  expect(won.run.team[0].partnerGems?.survival).toBeUndefined()
+  const absorbed = choose(duel, 'accept')
+  absorbed.run.team[0].skills = ['skill_xishoucao', 'skill_suishituji']
+  absorbed.run.team[0].hp = 0.5
+  absorbed.run.team[1].skills = ['skill_paida']
+  const countered = await win(absorbed, ['skill_xishoucao', 'skill_suishituji'])
+  expect(countered.run.team[0].partnerGems?.survival).toBe(1)
+  expect(countered.profile.itemDiscoveries).toContain('partner.survival')
+  expect(countered.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_leiyi' } })
+
+  for (const stacks of [0, 2]) {
+    const lost = withBattleEffects(choose(duel, 'accept'))
+    if (stacks) {
+      lost.run.team[0].partnerGems = { survival: stacks }
+      lost.profile = discoverHeldItems(lost.profile, lost.run)
+    }
+    lost.run.team[1].hp = 0
+    lost.run.team[1].skills = ['skill_paida']
+    lost.run.team[0].skills = ['skill_paida']
+    lost.run.team[0].hp = 0.1
+    const input = journeyBattleInput(game, lost)
+    const player = input.players[0] as { team: { id: string }[] }
+    const battle = createHostBattle(catalog, {
+      ...input,
+      players: [
+        { ...player, team: [{ ...player.team[0], skills: ['skill_jiasu'] }, player.team[1]] },
+        input.players[1],
+      ],
+    })
+    const system = new LocalBattleSystem(battle, catalog)
+    const observer = observeBattle(game, lost.run, system)
+    try {
+      await system.ready()
+      for (let turn = 0; turn <= stacks; turn++) {
+        const pending = await system.waitForPendingDecision()
+        await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
+      }
+      const after = reload((await observer.settle(lost)).campaign)
+      expect(after.run.team[0].partnerGems?.survival).toBe(stacks ? stacks + 1 : undefined)
+      expect(after.run.team[1].partnerGems?.survival).toBeUndefined()
+      expect(after.profile).toEqual(lost.profile)
+      expect(after.run.team.map(m => m.hp)).toEqual([1, 1])
+      expect(after.run.phase.kind).toBe('road')
+      expect(after.run.wins).toBe(lost.run.wins)
+      expect(after.run.modifiers).toEqual(lost.run.modifiers)
+      expect(after.run.contract).toBeUndefined()
+      expect(roadWindow(game, after).event).toBeUndefined()
+      expect(roadWindow(game, after).offers.length).toBeGreaterThan(0)
+    } finally {
+      observer.dispose()
+      await system.cleanup()
+    }
   }
 })
 
@@ -2765,7 +3219,9 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
         expect(team.filter(m => m.currentHp > 0)).toHaveLength(6)
       }
       const settled = reload((await observer.settle(entered)).campaign)
-      expect(settled.profile).toEqual(c.profile)
+      const expectedProfile = structuredClone(c.profile)
+      if (outcome === 'victory') expectedProfile.collection[game.forSpecies(original.species)!.id].friendship = 1
+      expect(settled.profile).toEqual(expectedProfile)
       expect(settled.run.modifiers).toMatchObject(pendingEffects)
       expect(settled.run).toEqual({
         ...entered.run,
@@ -3586,4 +4042,137 @@ it('限定出战的护送战分开派出合体成员，战后保留原配置', a
     observer.dispose()
     await system.cleanup()
   }
+})
+
+it.each([
+  ['grass-defense', 'grass', 'rescue'],
+  ['water-source', 'water', 'mouth'],
+  ['salun-checkpoint', 'fire', 'fight'],
+])('only records the officer after winning %s', async (id, region, key) => {
+  const { c, choose, win } = sample(id, region)
+  const fight = choose(c, key)
+  expect(fight.run.storyFlags).toBeUndefined()
+  const won = await win(fight)
+  expect(won.run.storyFlags).toContain('officer/' + (won.run.wins + 2))
+  expect(event('officer-return').milestone!(won.run, won.profile)).toBe(false)
+})
+
+it.each([
+  ['grass-defense', 'grass', 'guard', 'pet_dayandujiao'],
+  ['water-source', 'water', 'bell', 'pet_azi'],
+  ['water-source', 'water', 'tide', 'pet_azi'],
+])('resolves %s / %s / %s separately from the grudge', async (id, region, key, species) => {
+  const { c, choose, win, game } = sample(id, region)
+  const fight = choose(c, key)
+  expect(encounterRules(game, fight.run).continueOnDefeat).toBe(true)
+  const won = await win(fight)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species } })
+  expect(won.run.storyFlags).toBeUndefined()
+  if (key === 'bell') expect(won.run.coins).toBeGreaterThanOrEqual(c.run.coins + 200)
+})
+
+it('separates the alliance diversion from a successful defense without recruitment', async () => {
+  const { c, choose, win, game } = sample('anti-salun', 'grass', undefined, inRegion('anti-salun', 'psychic'))
+  const diversion = choose(c, 'scatter')
+  expect(roadWindow(game, diversion).event?.text).toContain('绕几圈')
+  expect(choose(diversion, 'scatter').run.storyFlags ?? []).not.toContain('convoy')
+  const won = await win(choose(c, 'cover'))
+  expect(won.run.phase.kind).not.toBe('recruit')
+  expect(won.run.storyFlags).toContain('convoy')
+  expect(won.run.coins).toBeGreaterThanOrEqual(c.run.coins + 300)
+})
+
+it('offers a single rematch after the delay, preserves the road on defeat and recruits the rookie on victory', async () => {
+  const { c, choose, win, game, reload } = sample('officer-return', 'fire', undefined, undefined, c => {
+    c.run.storyFlags = ['officer/22']
+  })
+  const early = { ...c, run: { ...c.run, storyFlags: ['officer/' + (c.run.wins + 1)] } }
+  expect(roadWindow(game, early).event).toBeUndefined()
+  expect(roadWindow(game, choose(c, 'pass')).event).toBeUndefined()
+  const start = choose(c, 'fight')
+  const input = journeyBattleInput(game, start)
+  expect(input.players[1]).toMatchObject({ team: [{ species: 'pet_wuzhuangxiluo', emblem: 'mark_emblem_daodan' }] })
+  expect(input.players[1]).not.toMatchObject({ team: [{ skills: expect.arrayContaining(['skill_mojiehebaodan']) }] })
+  const won = await win(start)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_xiluo' } })
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, host)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    await host.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.run).toMatchObject({ wins: c.run.wins, team: c.run.team, phase: { kind: 'road' } })
+    expect(lost.profile.collection.xiluo).toBeUndefined()
+    expect(roadWindow(game, lost).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})
+
+it('uses an ice sentry or a uniform to enter the factory, and a patrol timetable to shorten the escort', () => {
+  const { c } = sample('grass-defense', 'grass')
+  const offer = (state: Journey, id: string, region: string) =>
+    event(id).offer({
+      current: state,
+      content,
+      world: content.world!,
+      region,
+      chapter: 0,
+      camp: false,
+      openSlots: [state.run.wins],
+      rng: new GameRng('sentry'),
+    })!
+  c.run.coins = 100
+  const ice = offer(c, 'frozen-sentry', 'ice')
+  const help = ice.options.find(o => o.key === 'radio')!.next!.options.find(o => o.key === 'help')!
+  const friend = help.next!.options[0].apply(c)
+  expect(friend.run.coins).toBe(0)
+  expect(friend.run.storyFlags).toContain('sentry-helped')
+  const coat = ice.options.find(o => o.key === 'coat')!.next!.options[0].apply(c)
+  const factory = (state: Journey) => offer(state, 'salun-factory', 'psychic').options
+  expect(factory(c).map(o => o.key)).toEqual(['switch', 'data'])
+  expect(factory(c)[0].contract!.stages[0].recruit).toBe('pet_zhongjiadujiao')
+  const release = factory(coat)
+    .find(o => o.key === 'disguise')!
+    .next!.options[0].apply(coat)
+  expect(release.run.storyFlags).not.toContain('uniform')
+  expect(release.run.team.at(-1)?.species).toBe('pet_zhongjiadujiao')
+  const rescued = factory(friend)
+    .find(o => o.key === 'sentry')!
+    .next!.options[0].next!.options[0].apply(friend)
+  expect(rescued.run.team.at(-1)?.species).toBe('pet_zhongjiadujiao')
+  const mission = (state: Journey) => offer(state, 'anti-salun', 'psychic').options[0].contract!.stages[0].objective
+  expect(mission(c)).toEqual({ kind: 'retreat', turns: 4 })
+  const scouted = offer(c, 'grass-defense', 'grass')
+    .options.find(o => o.key === 'pass')!
+    .next!.options[0].apply(c)
+  expect(mission(scouted)).toEqual({ kind: 'retreat', turns: 2 })
+})
+
+it.each([46, 60])('武装昔洛 Lv.%i 使用通用策略，保留萨伦军火，必杀按等级开放', async level => {
+  const { game, c } = sample('officer-return', 'fire', undefined, undefined, c => {
+    c.run.storyFlags = ['officer/22']
+  })
+  const tuned = {
+    ...game,
+    world: compileWorld(
+      game.index,
+      game.forSpecies,
+      { ...world, chapters: world.chapters.map(ch => ({ ...ch, first: level, last: level, challenge: level })) },
+      game.world!.name,
+    ),
+  }
+  const road = roadWindow(tuned, c)
+  road.actions.execute(road.choose('fight'))
+  const start = road.actions.checkpoint.state
+  const rival = journeyBattleInput(tuned, start).players[1] as { team: { skills: string[] }[] }
+  expect(rival.team[0].skills.includes('skill_mojiehebaodan')).toBe(level >= 60)
+  expect(rival.team[0].skills).toContain('skill_salunjunhuo')
+  expect(encounterRules(tuned, start.run).policy).toBe(encounterRules({ events: [] }, start.run).policy)
+  const { moves } = await observeDuel(tuned, start, 3)
+  expect(moves.length).toBeGreaterThan(0)
+  for (const move of moves) expect(rival.team[0].skills).toContain(move.skill)
 })

@@ -90,6 +90,20 @@ afterEach(() => {
 })
 
 describe('fixed peer environment acquisition', () => {
+  it.each([
+    { protocolVersion: PROTOCOL_VERSION - 1, message: '请等待服务器更新' },
+    { protocolVersion: PROTOCOL_VERSION + 1, message: '请更新客户端' },
+  ])(
+    'rejects peer protocol $protocolVersion before fetching any executable materials',
+    async ({ protocolVersion, message }) => {
+      const { descriptor, materials } = await fixture()
+      const request = transport({ ...materials, protocolVersion })
+      const room = { ...descriptor, protocolVersion } as ServerEnvironmentDescriptor
+      await expect(preparePeerEnvironment(server, room, request as typeof fetch)).rejects.toThrow(message)
+      expect(request).not.toHaveBeenCalled()
+    },
+  )
+
   it('captures executable materials and exact revision before acknowledging readiness', async () => {
     const { descriptor, materials } = await fixture()
     const request = transport(materials)
@@ -268,6 +282,7 @@ describe('fixed peer environment acquisition', () => {
   })
 
   const identityChanges: [string, (materials: Awaited<ReturnType<typeof fixture>>['materials']) => void][] = [
+    ['protocol version', value => (value.protocolVersion = PROTOCOL_VERSION - 1)],
     ['environment instance', value => (value.environmentId = 'c'.repeat(64))],
     ['resource revision', value => (value.resourceRevision = 'c'.repeat(64))],
     ['captured execution revision', value => (value.environment.revision = 'another-capture')],

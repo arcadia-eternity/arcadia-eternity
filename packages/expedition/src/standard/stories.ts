@@ -1,3 +1,4 @@
+import { starPairs, starSkills } from './starRoster'
 import type { Site } from './habitats'
 
 export const guardians: readonly Site[] = [
@@ -64,5 +65,21 @@ export const stories: readonly Scenario[] = [
     guardCount: 3,
     final: [496, '忏悔殿宗'],
     moves: ['skill_shenpan_jiangtefang', 'skill_kuangbaozhiyi', 'skill_aomanzhiyi', 'skill_mingwangmieshi'],
+  },
+  {
+    id: 'stargazer',
+    background: 'bg:universe',
+    title: '星神降临',
+    hint: '通讯器收到了一段来自赛尔号Ⅱ的求救信号。',
+    warning: '星移压低五项能力，星尘裁决会追加幻盾记录的最近一击。',
+    rare: starPairs.flatMap(([shadow, saint]): Site[] => [
+      [shadow, '星海陨影'],
+      [saint, '翘曲点'],
+    ]),
+    guards: starPairs.map(([shadow]) => [shadow, '六芒星阵'] as const),
+    guardSite: '六芒星阵',
+    guardCount: 6,
+    final: [503, '浩瀚星空之主宰'],
+    moves: starSkills('xingchenhuandun', 'xingchencaijue', 'xingchen', 'xingwen', 'xigemakong'),
   },
 ]

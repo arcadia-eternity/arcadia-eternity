@@ -4,11 +4,11 @@ import { standardCampaign } from './standard/departure'
 export { nectarDurations, nectarNames, wildDoubleChance, type Nectar } from './run/nectar'
 
 /** Lamp web and desktop only. Never use a player label or email as the account key. */
-export function lampLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
+export function lampLocalStore(account: string, factory: IDBFactory = indexedDB) {
   return localStore('lamp', account, factory)
 }
 
-export function toyLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
+export function toyLocalStore(account: string, factory: IDBFactory = indexedDB) {
   return localStore('toy', account, factory)
 }
 
@@ -28,21 +28,41 @@ function open(platform: 'lamp' | 'toy', factory: IDBFactory): Promise<IDBDatabas
     }
   })
 }
-function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFactory): SaveStore {
+function matchesSequence(value: unknown, expected: number | null) {
+  return expected === null
+    ? value === undefined
+    : !!value && typeof value === 'object' && 'sequence' in value && value.sequence === expected
+}
+
+function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFactory): Required<SaveStore> {
   if (!account.trim() || account !== account.trim()) throw Error('Missing local account key')
   const owner = Object.freeze({ platform, account })
-  async function access<T>(mode: IDBTransactionMode, apply: (value: unknown, store: IDBObjectStore) => T) {
+  // Numeric prefix keeps this key outside every [account, ...] history range.
+  const syncKey = [0, 'sync', account]
+  async function access<T>(
+    mode: IDBTransactionMode,
+    target: 'save' | 'sync' | 'both',
+    apply: (value: unknown, store: IDBObjectStore, binding: string | null) => T,
+  ) {
     const db = await open(platform, factory)
     try {
       return await new Promise<T>((resolve, reject) => {
         const tx = db.transaction('checkpoints', mode)
         const store = tx.objectStore('checkpoints')
-        const request = store.get(account)
+        const request = target === 'sync' ? undefined : store.get(account)
+        // getAll distinguishes a missing binding from an invalid stored undefined.
+        // IndexedDB processes both reads in order before the final callback.
+        const sync = target === 'save' ? undefined : store.getAll(syncKey, 1)
+        const last = sync ?? request!
         let result: T
         let failure: unknown
-        request.onsuccess = () => {
+        last.onsuccess = () => {
           try {
-            result = apply(request.result, store)
+            const rows = sync?.result
+            // Only a missing key is unbound. Invalid JSON forces a manual choice,
+            // and lets that choice replace a corrupt record through the same CAS.
+            const binding = !rows?.length ? null : typeof rows[0] === 'string' ? rows[0] : ''
+            result = apply(request?.result, store, binding)
           } catch (error) {
             failure = error
             tx.abort()
@@ -57,8 +77,15 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
   }
   return {
     owner,
-    read: () => access('readonly', v => v ?? null),
-    async compareAndSet(expected, next: Checkpoint, backup) {
+    read: () => access('readonly', 'save', v => v ?? null),
+    readSync: () => access('readonly', 'sync', (_v, _store, binding) => binding),
+    compareAndSetSync: (sequence, expected, next) =>
+      access('readwrite', 'both', (v, store, binding) => {
+        if (!matchesSequence(v, sequence) || binding !== expected) return false
+        store.put(next, syncKey)
+        return true
+      }),
+    async compareAndSet(expected, next: Checkpoint, backup, update) {
       if (
         next.owner.platform !== owner.platform ||
         next.owner.account !== account ||
@@ -66,14 +93,10 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
       )
         throw Error('Invalid local checkpoint')
       const snapshot = structuredClone(next)
+      const sync = update && { ...update }
       const write = (archive: boolean) =>
-        access('readwrite', (v, store) => {
-          if (
-            v === undefined
-              ? expected !== null
-              : !v || typeof v !== 'object' || !('sequence' in v) || v.sequence !== expected
-          )
-            return false
+        access('readwrite', sync ? 'both' : 'save', (v, store, binding) => {
+          if (!matchesSequence(v, expected) || (sync && binding !== sync.expected)) return false
           if (archive && expected !== null && expected > 0) {
             // Array keys cannot collide with existing string account keys.
             const group = backup ? 'protected' : 'recent'
@@ -86,6 +109,7 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
             store.put({ raw: v, time: Date.now(), backup }, [...prefix, expected])
           }
           store.put(snapshot, account)
+          if (sync) store.put(sync.next, syncKey)
           return true
         })
       const archive = platform === 'toy' && account !== toyGuest

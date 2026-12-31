@@ -28,6 +28,7 @@ import {
   observeBattle,
   runSchema,
   standardLength,
+  starterRibbons,
   restore,
   type Journey,
   type Checkpoint,
@@ -167,9 +168,25 @@ it('pays candy to the final party including fainted recruits, keeping ribbons ti
   expect(campaign.profile.collection.qilu.candy).toBe(2)
   expect(campaign.profile.collection.xiuxiu.candy).toBe(c.profile.collection.xiuxiu.candy)
   expect(campaign.profile.ribbons).toEqual(['dilan', 'xiuxiu'])
+  expect(campaign.run.report?.newRibbons).toEqual(['dilan', 'xiuxiu'])
+  expect([...starterRibbons(campaign.profile)]).toEqual([
+    ['dilan', { count: 1 }],
+    ['xiuxiu', { count: 1 }],
+  ])
   expect(campaign.profile.tickets.plus).toBe(2)
   const saved = checkpointFor(content, scope, 1, campaign)
-  expect(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile).toEqual(campaign.profile)
+  const restored = restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign
+  expect(restored.profile).toEqual(campaign.profile)
+  expect(restored.run?.report?.newRibbons).toEqual(['dilan', 'xiuxiu'])
+  const replay = twoMembers()
+  replay.run.serial = replay.attempts
+  replay.attempts++
+  replay.run.wins = standardLength - 1
+  replay.profile = campaign.profile
+  const again = await finish(enterBattle(replay, { kind: 'final', id: 'final', enemies: opponent.encounter.enemies }))
+  expect(again.campaign.run.report?.newRibbons).toBeUndefined()
+  expect(again.campaign.profile.tickets.plus).toBe(2)
+  expect(starterRibbons(again.campaign.profile).get('xiuxiu')).toEqual({ count: 2 })
 })
 it('reports hatches once through capture, reload and the market, and clears the report on departure', async () => {
   const c = wild(fresh())
@@ -181,7 +198,7 @@ it('reports hatches once through capture, reload and the market, and clears the 
     income: 100,
     tickets: {},
     growth: [],
-    hatched: [{ family: 'dilan', hidden: hatched[0].hidden }],
+    hatched: [{ family: 'dilan', hidden: hatched[0].hidden, nature: hatched[0].nature }],
   })
   const window = captureWindow(content, campaign)
   window.actions.execute(window.pass())
@@ -510,7 +527,7 @@ it('settles consecutive native battles with a durable reward window and independ
     Math.floor((110 * (100 + content.rewards.benefits(next.run).incomePercent)) / 100),
   )
   expect(campaign.run.team[0].id).toBe(c.run.team[0].id)
-  expect(campaign.profile.collection.dilan).toEqual(c.profile.collection.dilan)
+  expect(campaign.profile.collection.dilan).toEqual({ ...c.profile.collection.dilan, friendship: 2 })
 })
 it('expands after the first chapter and keeps a card and its targets through a paid reroll', () => {
   const c = fresh('keep-and-reroll')
@@ -1297,4 +1314,19 @@ it('settles a temporary fusion to its original members and credits its initiator
     watch.dispose()
     await system.cleanup()
   }
+})
+
+it('pays once at 15 victories, including switched participants but excluding reserves', async () => {
+  const c = wild(twoMembers())
+  c.profile.collection.dilan.friendship = 14
+  const solo = (await finish(c)).campaign
+  expect(solo.profile.collection.dilan).toMatchObject({ friendship: 15, candy: 1 })
+  expect(solo.run.report?.friendshipCandy).toEqual(['dilan'])
+  expect(solo.profile.collection.xiuxiu.friendship).toBeUndefined()
+  const switched = (await finish(c, false, c.run.team[1].id)).campaign
+  expect(switched.profile.collection.dilan).toMatchObject({ friendship: 15, candy: 1 })
+  expect(switched.profile.collection.xiuxiu).toMatchObject({ friendship: 1, candy: 1 })
+  const restored = restore(content, scope, checkpointFor(content, scope, 1, switched)).campaign
+  expect(restored.profile.collection).toEqual(switched.profile.collection)
+  expect(c.profile.collection.dilan.friendship).toBe(14)
 })

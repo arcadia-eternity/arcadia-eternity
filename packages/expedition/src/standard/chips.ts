@@ -1,4 +1,5 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import { evolvedName } from '../run/member'
 import type { Journey, Member } from '../run/state'
 import type { ExpeditionContent } from '../content'
 import type { Reward } from '../rewards/catalog'
@@ -106,7 +107,7 @@ function change(
   const evolved: Member = {
     ...m,
     species: chip.to,
-    name: nameOf(chip.to),
+    name: evolvedName(m, nameOf(chip.to)),
     skills,
     forgotten,
     unequipped,
@@ -159,7 +160,7 @@ export function chipRewards(index: ContentIndex, nameOf: (species: string) => st
     chip,
     id: 'chip.' + chip.to,
     category: 'chip',
-    favored: run => run.wins <= 56 && !!regions.get(chip.to)?.includes(run.path?.at(-1) ?? ''),
+    variantWeight: run => (run.wins <= 56 && regions.get(chip.to)?.includes(run.path?.at(-1) ?? '') ? 2 : 1),
     rarity: chip.level === 41 ? 'epic' : 'rare',
     title: chip.stone + '之芯 · ' + nameOf(chip.to),
     detail: chip.to === 'pet_yite' ? '恢复原形 · 保留培养与招式改造' : '立即进化',

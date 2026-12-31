@@ -140,7 +140,8 @@ export async function verifyPhantom(host: SandboxContent, content: ExpeditionCon
       await ordinary.play('anyingzhuizong')
       await ordinary.play('jingxianghongmo')
       assert.equal(ordinary.hooks(), 2)
-      assert.equal(ordinary.target.marks.find(m => m.baseId === ns + 'mark_anyingzhuizong')?.stack, 6)
+      assert(!ordinary.target.marks.some(m => m.baseId === ns + 'mark_anyingzhuizong'))
+      assert.equal(ordinary.self.marks.find(m => m.baseId === ns + 'mark_anyingzhuizong')?.stack, 6)
     } finally {
       await ordinary.system.cleanup()
     }

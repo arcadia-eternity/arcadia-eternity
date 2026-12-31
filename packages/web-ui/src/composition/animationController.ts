@@ -1,6 +1,5 @@
 import type { playerId } from '@arcadia-eternity/const'
 import { Category, type BattleMessageType } from '@arcadia-eternity/const'
-import type { Delta } from 'jsondiffpatch'
 import { waitForAnimationOperation } from './animationTask'
 import { AnimationStateMachine, AnimationState } from './animationStateMachine'
 import { AnimationTimeoutManager, type TimeoutConfig, type PetSpriteRef, type TimeoutResult } from './animationTimeout'
@@ -26,7 +25,6 @@ export class AnimationController {
   readonly healthMonitor: AnimationHealthMonitor
 
   private onReconnectListeners = new Set<(event: ReconnectEvent) => void>()
-  private store: BattleStoreLike
   private disposed = false
   private readonly shutdown = new AbortController()
   private taskCounter = 0
@@ -37,7 +35,6 @@ export class AnimationController {
   private disconnectListener: (() => void) | undefined
 
   constructor(store: BattleStoreLike) {
-    this.store = store
     this.stateMachine = new AnimationStateMachine()
     this.timeoutManager = new AnimationTimeoutManager()
     this.gsapManager = new AnimationGsapManager()
@@ -150,6 +147,15 @@ export class AnimationController {
     return this.timeoutManager.waitForCondition(source, this.stateMachine, config)
   }
 
+  // A local seek or a terminal spectator snapshot also supersedes the running
+  // animation. A reconnect already owns its own recovery state.
+  onSnapshotApplied(): void {
+    if (!this.activeTask) return
+    this.stateMachine.transition(AnimationState.RECOVERING, 'snapshot-applied')
+    this.gsapManager.killAll()
+    this.stateMachine.onRecoveryComplete()
+  }
+
   onDisconnect(): void {
     if (this.disposed) return
     this.connectionGeneration++
@@ -242,62 +248,6 @@ export class AnimationController {
 
   markBacklogCleared(): void {
     this.stateMachine.onCatchupComplete()
-  }
-
-  checkDeltaForTransform(delta: Delta, activePetId: string): boolean {
-    if (!delta || typeof delta !== 'object') return false
-
-    const players = (delta as Record<string, unknown>).players
-    if (!players || typeof players !== 'object') return false
-
-    if (Array.isArray(players)) {
-      return false
-    }
-
-    const playerEntries = Object.entries(players as Record<string, unknown>)
-    for (const [, playerData] of playerEntries) {
-      if (!playerData || typeof playerData !== 'object') continue
-      const team = (playerData as Record<string, unknown>).team
-      if (!team || typeof team !== 'object') continue
-
-      const teamEntries = Object.entries(team as Record<string, unknown>)
-      for (const [, petData] of teamEntries) {
-        if (!petData || typeof petData !== 'object') continue
-        const petId = (petData as Record<string, unknown>).id
-        const speciesID = (petData as Record<string, unknown>).speciesID
-
-        if (Array.isArray(speciesID) && speciesID.length === 2 && speciesID[0] !== speciesID[1]) {
-          if (typeof petId === 'string' && petId === activePetId) {
-            this.stateMachine.markTransform(activePetId)
-            return true
-          }
-        }
-
-        if (typeof speciesID === 'string' && typeof petId === 'string' && petId === activePetId) {
-          const petInState = this.findPetInState(petId)
-          if (petInState && petInState !== speciesID) {
-            this.stateMachine.markTransform(activePetId)
-            return true
-          }
-        }
-      }
-    }
-
-    return false
-  }
-
-  private findPetInState(petId: string): string | null {
-    const players = (this.store.battleState as Record<string, unknown>)?.players
-    if (!players || !Array.isArray(players)) return null
-    for (const player of players) {
-      const team = (player as Record<string, unknown>)?.team
-      if (!team || !Array.isArray(team)) continue
-      for (const pet of team) {
-        const p = pet as Record<string, unknown>
-        if (p.id === petId) return (p.speciesID as string) ?? null
-      }
-    }
-    return null
   }
 
   private buildTimeoutConfig(category: Category, hasTransform: boolean): TimeoutConfig {

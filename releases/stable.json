@@ -1,20 +1,20 @@
 {
   "schemaVersion": 2,
   "stable": {
-    "revision": 9,
-    "engine": "^7.1.0",
+    "revision": 10,
+    "engine": "^7.2.0",
     "base": {
-      "version": "7.5.0"
+      "version": "7.6.0"
     },
     "environments": {
       "builtin-server": {
-        "version": "7.4.7"
+        "version": "7.4.8"
       },
       "training-120": {
-        "version": "7.4.7"
+        "version": "7.4.8"
       },
       "random-battle": {
-        "version": "7.4.7"
+        "version": "7.4.8"
       }
     }
   }

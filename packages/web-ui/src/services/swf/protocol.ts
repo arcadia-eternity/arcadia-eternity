@@ -42,8 +42,9 @@ export type SwfEvent = SwfEnvelope &
   )
 export type SwfCommand = SwfEnvelope &
   (
-    | { type: 'load'; bytes: SwfBytes; runtime?: Record<string, ArrayBuffer> }
+    | { type: 'load'; ratio?: number; bytes: SwfBytes; runtime?: Record<string, ArrayBuffer> }
     | { type: 'play'; state: string; effect?: ArrayBuffer; clip?: string }
+    | { type: 'resolution'; ratio: number }
     | { type: 'configure'; bounds: SwfBounds }
     | { type: 'stop' | 'dispose' }
   )

@@ -1,4 +1,5 @@
 import {
+  award,
   collect,
   commitCheckpoint,
   standardCampaign,
@@ -84,6 +85,9 @@ export async function fullCollection() {
         'capture',
       )
     }
+    for (const starters of [['dilan', 'xiuxiu'], ['dilan']]) {
+      campaign.profile = award(campaign.profile, { kind: 'clear', starters, team: starters })
+    }
     await commitCheckpoint(store, content, null, campaign)
     return Object.keys(campaign.profile.collection).length
   } finally {
@@ -92,13 +96,14 @@ export async function fullCollection() {
 }
 
 // Fixed checkpoint for presenting the finale without playing through the campaign.
-export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = 'joseph') {
+export async function stageFinale(scanner = false, story: 'joseph' | 'satan' | 'stargazer' = 'joseph', wins = 59) {
   const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    const seed = story === 'satan' ? 'voyage-1' : 'voyage-0'
+    const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+    const seed = { joseph: 'voyage-0', satan: 'voyage-2', stargazer: 'voyage-1' }[story]
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,
@@ -107,11 +112,11 @@ export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = '
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
     if (scanner) c.run = content.rewards.grantRelic(c.run, 'scanner')
-    while (c.run.wins < 59) {
+    while (c.run.wins < wins) {
       const road = roadWindow(content, c)
       c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
     }
-    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, jumpToRoad(content, c, wins))
   } finally {
     await env.close()
   }

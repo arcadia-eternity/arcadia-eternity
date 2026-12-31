@@ -39,13 +39,6 @@
         "config": [],
       },
     },
-    "packages/pack-loader": {
-      "entry": ["scripts/pack-phantom.mjs"],
-    },
-    "packages/expedition": {
-      // pack-phantom compiles these entry points by directory.
-      "entry": ["content/phantom/effects/*.effect.ts"],
-    },
     "packages/content-dev": {
       "entry": [
         "src/cli.ts",

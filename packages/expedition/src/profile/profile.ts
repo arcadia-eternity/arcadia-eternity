@@ -8,14 +8,18 @@ import { auditTeam, ivs, savedStats, team, standardLength, writtenTeam } from '.
 export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
 const lastStarter = z.looseObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) })
+// Stable ruleset IDs, independent of story, medal art and display order.
+const starterClears = z.record(id, z.object({ count: count.positive(), incomplete: z.literal(true).optional() }))
 const entry = z.looseObject({
   origin: id.optional(),
   lastStarter: lastStarter.optional(),
+  starterClears: starterClears.optional(),
   genders: z.array(z.enum(Gender)).optional(),
   best: savedStats,
   natures: z.array(id),
   hidden: z.array(id),
   candy: count,
+  friendship: count.optional(),
   discounts: count,
   hatched: count,
   captured: count,
@@ -68,6 +72,7 @@ export const profileSchema = z.looseObject({
   itemDiscoveries: z.array(id).optional(),
   unlockedFusions: z.array(id).optional(),
   yiteBrawlWins: count.optional(),
+  sandArenaInvited: z.literal(true).optional(),
   originalTrialProgress: z.record(id, z.record(id, count)).optional(),
   discoveries: z.array(discovery).optional(),
   tickets: savedCounts(voucher.options),

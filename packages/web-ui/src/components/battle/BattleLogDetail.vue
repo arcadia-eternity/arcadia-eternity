@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SeerButton from '@/components/SeerButton.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef } from 'vue'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import BattleGlyph from './BattleGlyph.vue'
 import { useBattleLogFormatter, type FormattedBattleMessage } from '@/composition/useBattleLogFormatter'
@@ -120,8 +120,10 @@ function jumpTo(id: string) {
   listRef.value?.querySelector(`#${id}`)?.scrollIntoView({ block: 'start' })
 }
 
-function formatData(entry: FormattedBattleMessage) {
-  return JSON.stringify(entry.data, null, 2)
+const expanded = shallowReactive(new WeakMap<FormattedBattleMessage, string>())
+function toggleEntry(event: Event, entry: FormattedBattleMessage) {
+  if ((event.currentTarget as HTMLDetailsElement).open) expanded.set(entry, JSON.stringify(entry.data, null, 2))
+  else expanded.delete(entry)
 }
 
 const copied = ref(false)
@@ -212,7 +214,9 @@ onBeforeUnmount(() => {
             <h3><span class="seer-ticks" aria-hidden="true"></span>{{ turnLabel(group.turn) }}</h3>
             <details
               v-for="(entry, index) in group.entries"
-              :key="entry.receivedAt + index"
+              :key="entry.sequenceId ?? entry.receivedAt + index"
+              :open="expanded.has(entry)"
+              @toggle="toggleEntry($event, entry)"
               class="battle-log-detail__entry"
               :data-log-type="entry.type"
             >
@@ -221,7 +225,7 @@ onBeforeUnmount(() => {
                 <span class="battle-log-detail__content">{{ entry.content }}</span>
                 <time>{{ entry.timestamp }}</time>
               </summary>
-              <pre>{{ formatData(entry) }}</pre>
+              <pre v-if="expanded.has(entry)">{{ expanded.get(entry) }}</pre>
             </details>
           </section>
         </div>

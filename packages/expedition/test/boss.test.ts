@@ -48,6 +48,26 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
+it('applies finale rules only to the matching story encounter and keeps ordinary leaders at two segments', () => {
+  const c = setup()
+  if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
+  const { encounter } = c.run.phase
+  const [foe] = encounter.enemies
+  const input = journeyBattleInput(content, c)
+  const rival = Object.keys(input.controllers!)[0]
+  expect(input.controllers![rival]).toBe(awakening)
+  expect(input.options?.opening?.players?.[rival]?.rage).toBe(30)
+  expect(input.options?.opening?.pets?.[foe.id]).toMatchObject({
+    life: { divisions: 5, protectAssignments: true },
+    marks: [{ baseId: underworld }, { baseId: awakening }],
+  })
+  encounter.kind = 'leader'
+  const ordinary = journeyBattleInput(content, c)
+  expect(Object.values(ordinary.controllers!)).not.toContain(awakening)
+  expect(ordinary.options?.opening?.pets?.[foe.id]).toMatchObject({ life: { divisions: 2 }, marks: [] })
+  expect(ordinary.players[1]).toMatchObject({ team: [{ skills: foe.skills }] })
+})
+
 it('only grants expanded moves to the controlled opponent, independent of species', () => {
   const input = journeyBattleInput(content, setup())
   const boss = input.players[1] as { id: string; team: { species: string; skills: string[] }[] }
@@ -145,6 +165,57 @@ it('keeps the scored move pool after restoring a native decision window', async 
     await host.cleanup()
   }
 })
+it.each([true, false])(
+  'keeps the half-health transformation through consecutive joint turns (reward %s)',
+  async allowFaintSwitch => {
+    const c = setup()
+    if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
+    c.run.phase.encounter.enemies[0].hp = 0.5
+    c.run.team[0].hp = 0.002
+    for (const [species, skill] of [
+      ['pet_xiuxiu', 'skill_lizhua'],
+      ['pet_laao', 'skill_zhongzibaodan'],
+    ]) {
+      c.run.team.push(
+        createMember(content, species, {
+          species,
+          name: species,
+          skills: [skill],
+          level: 100,
+          nature: 'Hardy',
+          ivs: individualValueSpread(31),
+        }),
+      )
+    }
+    const input = journeyBattleInput(content, c)
+    const battle = createHostBattle(catalog, {
+      ...input,
+      options: { ...input.options, allowFaintSwitch, simultaneousSwitchSkills: true },
+    })
+    const host = new LocalBattleSystem(battle, catalog)
+    const casts: string[] = []
+    battle.registerListener(m => {
+      if (m.type === 'SKILL_USE' && m.data.user === battle.playerB.activePet.id) casts.push(m.data.baseSkill)
+    })
+    try {
+      await host.ready()
+      const first = await host.waitForPendingDecision()
+      await host.submitAction(first.selections[0].find(a => a.type === 'use-skill')!)
+      for (const move of ['skill_mingwangmieshi', 'skill_liuyimotianshan']) {
+        const pending = await host.waitForPendingDecision()
+        const locked = battle.playerB.selection
+        if (locked?.type !== 'switch-skill' || !locked.skill) throw Error('Missing joint decision')
+        expect(battle.getSkillByID(locked.skill).baseId).toBe(move)
+        await host.submitAction(pending.selections[0].find(a => a.type === 'switch-skill')!)
+      }
+      await host.waitForPendingDecision()
+      expect(casts).toEqual(['skill_kuangbaozhiyi', 'skill_mingwangmieshi', 'skill_liuyimotianshan'])
+    } finally {
+      await host.cleanup()
+    }
+  },
+)
+
 it('reveals the final boss thresholds at 40 wins', () => {
   const run = { ...setup().run, story: 'joseph', path: ['grass', 'water', 'ground', 'sand'], wins: 39 }
   expect(bossForecast(run)).toBeUndefined()

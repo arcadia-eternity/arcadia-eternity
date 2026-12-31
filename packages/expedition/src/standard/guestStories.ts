@@ -1,3 +1,4 @@
+import { pressure } from './challengePolicies'
 import { fatigue, tailwind } from '../modifiers/definitions'
 import { timingWeight, weightedChoice, type EventTiming } from '../world/eventPacing'
 import { giftChoices, guestAlternatives } from './guestGifts'
@@ -485,6 +486,7 @@ export const guestStories: RoadEvent = {
   repeatable: true,
   reward: guestPrize,
   friendly: {
+    policy: pressure.policy,
     lineup: escortLineup,
     seenKey: 'guest/' + barrier.species[0],
     choice: 'guard',

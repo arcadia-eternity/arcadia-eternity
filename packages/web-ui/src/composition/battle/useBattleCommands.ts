@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch, watchEffect, type Ref } from 'vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameDataStore } from '@/stores/gameData'
 import { getSkillTypeEffectiveness } from '@/utils/typeEffectiveness'
@@ -104,34 +104,20 @@ export function useBattleCommands({
   // 全局技能原始状态缓存，用于记录技能的初始状态
   const globalSkillOriginalState = ref<Map<string, { baseId: baseSkillId; originalCategory: Category }>>(new Map())
 
-  // 监听战斗状态变化，在战斗开始时建立技能原始状态快照
-  watch(
-    () => store.battleState,
-    newBattleState => {
-      if (newBattleState && newBattleState.players) {
-        // 遍历所有玩家的所有宠物的所有技能，建立原始状态快照
-        newBattleState.players.forEach(player => {
-          if (player.team) {
-            player.team.forEach(pet => {
-              if (pet && pet.skills) {
-                pet.skills.forEach(skill => {
-                  if (!skill.isUnknown && !globalSkillOriginalState.value.has(skill.id)) {
-                    // 只有在首次遇到技能时才记录其原始状态
-                    const skillData = gameDataStore.getSkill(skill.baseId)
-                    globalSkillOriginalState.value.set(skill.id, {
-                      baseId: skill.baseId,
-                      originalCategory: skillData?.category || skill.category,
-                    })
-                  }
-                })
-              }
-            })
-          }
-        })
+  // 只跟踪队伍和技能的首次公开，印记、血量等变化无需重新遍历战斗状态。
+  watchEffect(() => {
+    for (const player of store.battleState?.players ?? []) {
+      for (const pet of player.team ?? []) {
+        for (const skill of pet.skills ?? []) {
+          if (skill.isUnknown || globalSkillOriginalState.value.has(skill.id)) continue
+          globalSkillOriginalState.value.set(skill.id, {
+            baseId: skill.baseId,
+            originalCategory: gameDataStore.getSkill(skill.baseId)?.category ?? skill.category,
+          })
+        }
       }
-    },
-    { deep: true, immediate: true },
-  )
+    }
+  })
 
   // 监听当前玩家的活跃宠物变化，清理不相关的缓存
   watch(

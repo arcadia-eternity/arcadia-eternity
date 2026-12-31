@@ -613,10 +613,10 @@ export const useBattleStore = defineStore('battle', {
     },
 
     getPetById(petId: string) {
-      return this.battleState?.players
-        ?.map(p => p.team)
-        .flat()
-        .find(p => p?.id === petId)
+      for (const player of this.battleState?.players ?? []) {
+        const pet = player.team?.find(member => member?.id === petId)
+        if (pet) return pet
+      }
     },
 
     getPlayerById(playerId: playerId) {
@@ -624,10 +624,12 @@ export const useBattleStore = defineStore('battle', {
     },
 
     getSkillInfo(skillId: string) {
-      return this.battleState?.players
-        ?.flatMap(p => p.team)
-        .flatMap(p => p?.skills)
-        .find(s => s?.id === skillId)
+      for (const player of this.battleState?.players ?? []) {
+        for (const pet of player.team ?? []) {
+          const skill = pet?.skills?.find(member => member?.id === skillId)
+          if (skill) return skill
+        }
+      }
     },
 
     getMarkInfo(markId: string) {

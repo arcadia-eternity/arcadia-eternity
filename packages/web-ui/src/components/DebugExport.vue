@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SeerButton from '@/components/SeerButton.vue'
 import { ref, shallowRef, computed } from 'vue'
+import { mediaSnapshot } from '@/services/mediaDiagnostics'
 import { diagnosticReport, diagnosticSummary, revision } from '@/services/diagnostics'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -16,14 +17,17 @@ const text = computed(() => report.value && (detailed.value ? json.value : diagn
 function open() {
   const data = useGameDataStore()
   const settings = useGameSettingStore()
-  report.value = diagnosticReport({
-    environment: revision(data.environmentVersion),
-    loaded: data.gameDataLoaded,
-    contentError: !!data.error,
-    renderer: settings.battleRenderer,
-    motion: settings.battleMotion,
-    muted: !!settings.mute,
-  })
+  report.value = diagnosticReport(
+    {
+      environment: revision(data.environmentVersion),
+      loaded: data.gameDataLoaded,
+      contentError: !!data.error,
+      renderer: settings.battleRenderer,
+      motion: settings.battleMotion,
+      muted: !!settings.mute,
+    },
+    mediaSnapshot(),
+  )
   status.value = ''
   detailed.value = false
 }

@@ -22,7 +22,7 @@ import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
 import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
-import { openSlots, promisedMember } from '../packages/expedition/src/world/contracts'
+import { openSlots, promisedMember, resolveContract } from '../packages/expedition/src/world/contracts'
 
 // Enumerate actual seeded event choices separately from ordinary wild pools.
 // Stage the same legal starter with a wound and a forgotten move so both
@@ -54,6 +54,9 @@ export function verifyInvitations(content: ExpeditionContent) {
   const seen = new Set<string>()
   const doors = new Set<string>()
   const starter = standardCampaign(content, 'schedule-invitations')
+  // Each seed samples one stop per region. On a first visit the guaranteed
+  // arena takes Sand's stop before ordinary partner offers can be drawn.
+  starter.profile.sandArenaInvited = true
   const pick = starterOptions(content, starter.profile, 'dilan').choice
   const fala = content.forSpecies('pet_fala')!.id
   const withFala = {
@@ -362,6 +365,7 @@ export function verifyInvitations(content: ExpeditionContent) {
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
   const families = verifyKnights(content, restored)
+  families.add(verifyOfficerReturn(content, restored))
   for (const id of seen) families.add(content.forSpecies(id)!.id)
   return families
 }
@@ -483,4 +487,46 @@ function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) =
     return
   }
   throw Error('Missing fire-water-grass journey')
+}
+
+// Exercise the actual first-recruit prerequisite rather than seeding a
+// collection entry or counting a catalog listing as an obtainable species.
+function verifyOfficerReturn(content: ExpeditionContent, restored: (state: Journey) => Journey) {
+  const world = content.world!
+  const start = standardCampaign(content, 'officer-return')
+  const pick = starterOptions(content, start.profile, 'dilan').choice
+  for (let i = 0; i < 256; i++) {
+    const seed = 'officer-' + i
+    const base = launch(content, start, seed, [pick])
+    const path = ['water']
+    if (!exits(world, seed, []).includes('water')) continue
+    const wins = openSlots(world, { ...base.run, path }, 2)[0]
+    if (wins === undefined) continue
+    const c = { ...base, run: { ...base.run, path, wins } }
+    const road = roadWindow(content, c, 'water-source')
+    if (road.event?.id !== 'water-source') continue
+    road.actions.execute(road.choose('mouth'))
+    const first = restored(road.actions.checkpoint.state)
+    assert(first.run.phase.kind === 'battle')
+    const won = resolveContract(content, first.run, { ...c, run: { ...c.run, wins: wins + 1 } })
+    const next = [...path]
+    while (next.length < 3) next.push(exits(world, seed, next)[0])
+    const at = openSlots(world, { ...won.run, path: next }, breaks[2] + 1)[0]
+    if (at === undefined) continue
+    const state = restored({ ...won, run: { ...won.run, path: next, wins: at } })
+    const offer = roadWindow(content, state)
+    if (offer.event?.id !== 'officer-return') continue
+    offer.actions.execute(offer.choose('fight'))
+    const battle = restored(offer.actions.checkpoint.state)
+    assert(battle.run.phase.kind === 'battle')
+    assert.equal(battle.run.phase.encounter.enemies[0].species, 'pet_wuzhuangxiluo')
+    const guest = promisedMember(content, battle.run)!
+    assert.equal(guest.species, 'pet_xiluo')
+    const reward = restored(
+      recordCapture(content, { ...battle, run: { ...battle.run, wins: at + 1, phase: { kind: 'road' } } }, guest, 0),
+    )
+    assert.equal(reward.profile.collection.xiluo.captured, 1)
+    return content.forSpecies(guest.species)!.id
+  }
+  throw Error('Missing officer rematch')
 }

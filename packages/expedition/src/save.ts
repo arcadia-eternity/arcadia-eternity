@@ -9,6 +9,7 @@ import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
+import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
@@ -91,6 +92,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 // A pending choice can outlive its candidates when content changes. Finish
 // only that choice. The collection, payment and completed moves stay intact.
 function resumeChoices(content: ExpeditionContent, current: Journey) {
+  resumeArena(content, current.run)
   const { run } = current
   const recall = run.recall
   if (recall) {
@@ -147,6 +149,9 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   for (const [key, entry] of Object.entries(profile.collection)) {
     const family = content.family(key)
     departureCost(content, profile, key)
+    const clears = entry.starterClears?.standard
+    if (clears && (!profile.ribbons.includes(key) || clears.count > profile.clears))
+      throw Error('Invalid starter clear count')
     const allowed = new Set([...family.common, ...family.rare, ...family.trial])
     if (entry.natures.some(n => !content.natures.includes(n)) || entry.hidden.some(m => !allowed.has(m)))
       throw Error('Invalid collection')
@@ -185,20 +190,30 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       throw Error('Invalid run')
     validateTrials(content, run, profile)
     if (run.report) {
-      if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
+      if (!run.wins || (run.phase.kind === 'battle' && !run.arena) || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
       const { trainerEgg, candyPerMember } = run.report
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))
         throw Error('Invalid trainer egg report')
       if (candyPerMember && run.wins !== standardLength) throw Error('Invalid clear reward')
+      if (
+        run.report.newRibbons &&
+        (run.wins !== standardLength ||
+          new Set(run.report.newRibbons).size !== run.report.newRibbons.length ||
+          run.report.newRibbons.some(key => !run.starters.includes(key) || !profile.ribbons.includes(key)))
+      )
+        throw Error('Invalid clear ribbons')
       for (const family of Object.keys(run.report.eventCandy ?? {}))
         if (!content.find(family) || !profile.collection[family]) throw Error('Invalid event candy reward')
+      for (const family of run.report.friendshipCandy ?? [])
+        if (!profile.collection[family]?.friendship) throw Error('Invalid friendship reward')
       for (const hatch of run.report.hatched) {
         const f = content.family(hatch.family)
         const record = profile.collection[f.id]
         if (
           !f.egg ||
           !record?.hatched ||
+          (hatch.nature && !record.natures.includes(hatch.nature)) ||
           (hatch.hidden && (!record.hidden.includes(hatch.hidden) || f.trial.includes(hatch.hidden)))
         )
           throw Error('Invalid hatch report')
@@ -229,7 +244,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
           throw Error('Invalid recall')
       } else if (!getRecallChoices(content, current, recall.member).length) throw Error('Invalid recall')
     }
-    validateRoute(content, run)
+    validateRoute(content, run, profile)
     restoreEventPage(content, { ...campaign, run })
     content.rewards.benefits(run, 'audit')
     const phase = run.phase
@@ -323,15 +338,22 @@ export function checkpointFor(
   })
 }
 
+// The binding and compressed cloud snapshot are one opaque, device-local record.
+// A download, merge or rollback can replace it in the checkpoint's CAS.
+export type SyncUpdate = { expected: string | null; next: string }
+
 // One conditional write covers the run, any pending decision and collection grants.
 // Each platform provides its own storage and account namespace.
 export interface SaveStore {
   readonly owner: Owner
   read(): Promise<unknown | null>
+  readSync?(): Promise<string | null>
+  compareAndSetSync?(sequence: number, expected: string | null, next: string): Promise<boolean>
   compareAndSet(
     previousSequence: number | null,
     next: Checkpoint,
     backup?: 'download' | 'rollback' | 'merge',
+    sync?: SyncUpdate,
   ): Promise<boolean>
 }
 export async function commitCheckpoint(
@@ -341,17 +363,25 @@ export async function commitCheckpoint(
   campaign: Campaign,
   parked: Checkpoint['parked'] | null = previous?.parked,
   backup?: 'download' | 'rollback' | 'merge',
+  sync?: SyncUpdate,
 ) {
-  if (previous) checkIdentity(content, store.owner, checkpointHeader.parse(previous))
+  if (previous) assertCurrentCheckpointHeader(content, store.owner, previous)
   const expected = previous?.sequence ?? null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, parked ?? undefined)
-  if (!(await store.compareAndSet(expected, next, backup))) throw Error('Stale expedition save')
+  const saved = sync
+    ? await store.compareAndSet(expected, next, backup, sync)
+    : await store.compareAndSet(expected, next, backup)
+  if (!saved) throw Error('Stale expedition save')
   return next
 }
 
 const checkpointHeader = checkpoint
   .pick({ format: true, version: true, owner: true, revision: true, sequence: true })
   .strip()
+
+export function assertCurrentCheckpointHeader(content: ExpeditionContent, scope: Owner, input: unknown) {
+  checkIdentity(content, scope, checkpointHeader.parse(input))
+}
 
 export function incompatibleCheckpointSequence(content: ExpeditionContent, owner: Owner, input: unknown) {
   const header = checkpointHeader.safeParse(input)

@@ -163,6 +163,7 @@ tiers:
     - pet_caoyuansu # 草元素
     - pet_youming # 幽冥、翅翼幽冥、幻翼幽冥
     - pet_yida # 伊达、伊鲁达
+    - { starter: pet_xiluo, requiresCollection: true } # 昔洛、机甲昔洛、武装昔洛
     - pet_ailisi # 爱丽斯
     - pet_tete # 特特、特米、特米提
     - pet_fanni # 梵尼、梵尔尼
@@ -182,6 +183,18 @@ tiers:
     - { starter: seven-purgatories-community:pet_aier, requiresCollection: true } # 埃尔、埃尔萨斯、埃尔斯
     - { starter: seven-purgatories-community:pet_hanni, requiresCollection: true } # 汉尼、汉尼拔、汉尼斯
     - { starter: seven-purgatories-community:pet_yili, requiresCollection: true } # 伊利、伊利丹、伊利普
+    - { starter: star-shadow-community:pet_xingzhishouying, requiresCollection: true } # 星之首影
+    - { starter: star-shadow-community:pet_xingzhiquying, requiresCollection: true } # 星之躯影
+    - { starter: star-shadow-community:pet_xingzhibiying, requiresCollection: true } # 星之臂影
+    - { starter: star-shadow-community:pet_xingzhizuying, requiresCollection: true } # 星之足影
+    - { starter: star-shadow-community:pet_xingzhibeiying, requiresCollection: true } # 星之背影
+    - { starter: star-shadow-community:pet_xingzhixinying, requiresCollection: true } # 星之心影
+    - { starter: star-shadow-community:pet_sainaliusishengtu, requiresCollection: true } # 赛纳留斯圣徒
+    - { starter: star-shadow-community:pet_nafaliaoshengtu, requiresCollection: true } # 纳法里奥圣徒
+    - { starter: star-shadow-community:pet_kuiersailashengtu, requiresCollection: true } # 奎尔塞拉圣徒
+    - { starter: star-shadow-community:pet_nuokesasishengtu, requiresCollection: true } # 诺克萨斯圣徒
+    - { starter: star-shadow-community:pet_aobixiusishengtu, requiresCollection: true } # 奥比休斯圣徒
+    - { starter: star-shadow-community:pet_taierruisishengtu, requiresCollection: true } # 泰尔瑞斯圣徒
 
   # 传说
   legendary:
@@ -201,6 +214,7 @@ tiers:
     - { starter: pet_sadan, requiresCollection: true } # 撒旦
     - { starter: expedition-phantom:pet_yinglingdehuanshi, requiresCollection: true } # 影灵的幻视
     - { starter: joseph-community:pet_yuese, requiresCollection: true } # 约瑟
+    - { starter: star-shadow-community:pet_guanxingzhe, requiresCollection: true } # 观星者
 
   # 特殊 · 初始三伙伴
   special:

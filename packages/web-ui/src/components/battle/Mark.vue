@@ -26,7 +26,6 @@ const props = withDefaults(
 
 const present = inject(battleMarkPresentation, undefined)
 const custom = computed(() => present?.(props.mark.baseId))
-const rootEl = ref<HTMLElement | null>(null)
 const showTooltip = ref(false)
 const counterText = computed(() => formatMarkCounters(props.mark.counters))
 const badge = computed(() => {
@@ -85,11 +84,11 @@ const durationDescription = computed(() =>
 </script>
 
 <template>
-  <div ref="rootEl" class="relative inline-block overflow-visible group" data-tooltip-parent>
+  <div class="relative inline-block overflow-visible group" data-tooltip-parent>
     <span :id="durationDescriptionId" class="sr-only">{{
       [durationDescription, counterText].filter(Boolean).join('，')
     }}</span>
-    <Tooltip instant portal v-model:show="showTooltip" content-class="mark-tip seer-effects" v-if="rootEl">
+    <Tooltip interactive portal v-model:show="showTooltip" position="bottom" content-class="mark-tip seer-effects">
       <template #trigger>
         <button
           type="button"

@@ -1,3 +1,4 @@
+import { selectStarPair } from './standard/starInvitation'
 import { nectars } from './modifiers/definitions'
 import type { ExpeditionContent } from './content'
 import { standardLength, type Journey, type Run } from './run/state'
@@ -29,6 +30,9 @@ export function jumpToRoad(content: ExpeditionContent, current: Journey, wins: n
     serial,
     story,
     starters,
+    storyChoice: current.run.storyChoice,
+    ...(story === 'stargazer' &&
+      wins >= 56 && { starPair: current.run.starPair ?? selectStarPair(content, current.profile, seed) }),
     team: team.map(m => ({ ...m, hp: 1 })),
     lead,
     coins,

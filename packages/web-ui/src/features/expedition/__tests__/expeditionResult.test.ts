@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { journeyKey, newProfile, type ExpeditionContent, type Journey, type Member } from '@arcadia-eternity/expedition'
 import ExpeditionResult from '../ExpeditionResult.vue'
@@ -8,11 +9,20 @@ import { streak } from '../statistics'
 
 describe('expedition result', () => {
   it.each([
-    ['cleared', '远征成功'],
-    ['failed', '远征结束'],
-  ] as const)('opens the archived run when %s', async (kind, title) => {
+    ['cleared', '远征成功', true],
+    ['cleared', '远征成功', false],
+    ['failed', '远征结束', false],
+  ] as const)('opens the archived run when %s (%s, first clear %s)', async (kind, title, first) => {
     const current = {
-      run: { serial: 4, seed: 'second', story: 'test', wins: 3, peacefulStops: 1, phase: { kind } },
+      run: {
+        serial: 4,
+        seed: 'second',
+        story: 'test',
+        wins: 3,
+        peacefulStops: 1,
+        phase: { kind },
+        report: { income: 0, tickets: {}, growth: [], hatched: [], newRibbons: first ? ['dilan'] : undefined },
+      },
       profile: {
         history: [
           { serial: 9, seed: 'second' },
@@ -21,7 +31,10 @@ describe('expedition result', () => {
         ],
       },
     } as unknown as Journey
-    const content = { world: { story: () => ({ title: '测试路线' }) } } as unknown as ExpeditionContent
+    const content = {
+      find: (family: string) => ({ starter: 'pet_' + family }),
+      world: { story: () => ({ title: '测试路线' }), name: () => '迪兰' },
+    } as unknown as ExpeditionContent
     const prototype = HTMLDialogElement.prototype
     const original = Object.getOwnPropertyDescriptor(prototype, 'showModal')
     const showModal = vi.fn(function (this: HTMLDialogElement) {
@@ -31,7 +44,10 @@ describe('expedition result', () => {
     const wrapper = mount(ExpeditionResult, {
       attachTo: document.body,
       props: { current, content, busy: false },
-      global: { stubs: { teleport: true, ArchiveRunSheet: true, RoadVignette: true, VictoryNews: true } },
+      global: {
+        plugins: [createPinia()],
+        stubs: { teleport: true, ArchiveRunSheet: true, RoadVignette: true, VictoryNews: true, PetIcon: true },
+      },
     })
     try {
       const dialog = wrapper.get('dialog')
@@ -39,6 +55,11 @@ describe('expedition result', () => {
       expect(dialog.element.open).toBe(true)
       expect(dialog.attributes('aria-label')).toBe(title)
       expect(dialog.text()).toContain('2 胜')
+      expect(dialog.find('.first-clears').exists()).toBe(first)
+      if (first) {
+        expect(dialog.get('.first-clears').text()).toContain('迪兰')
+        expect(dialog.findAll('.first-clears .clear-ribbon')).toHaveLength(1)
+      }
       expect(wrapper.getComponent(ArchiveRunSheet).props('record')).toEqual({ serial: 4, seed: 'second' })
       await wrapper.setProps({ busy: true })
       expect(wrapper.get('button').attributes()).toHaveProperty('disabled')

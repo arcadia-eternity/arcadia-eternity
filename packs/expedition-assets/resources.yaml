@@ -43,6 +43,9 @@
 - id: expedition-hunter
   kind: image
   source: assets/hunter.webp
+- id: expedition-items-100477
+  kind: image
+  source: assets/items/100477.webp
 - id: expedition-items-200011
   kind: image
   source: assets/items/200011.webp
@@ -536,6 +539,9 @@
 - id: expedition-audio-seerplan-pano-impressions
   kind: audio
   source: assets/audio/seerplan-pano-impressions.mp3
+- id: expedition-audio-arena-bgm-022
+  kind: audio
+  source: assets/audio/arena-bgm-022.mp3
 - id: expedition-audio-seer2-bgm-038
   kind: audio
   source: assets/audio/seer2-bgm-038.mp3
@@ -665,6 +671,9 @@
 - id: expedition-map-340
   kind: image
   source: assets/maps/340.webp
+- id: expedition-map-350
+  kind: image
+  source: assets/maps/350.webp
 - id: expedition-map-360
   kind: image
   source: assets/maps/360.webp
@@ -764,12 +773,18 @@
 - id: expedition-map-1300
   kind: image
   source: assets/maps/1300.webp
+- id: expedition-map-3827
+  kind: image
+  source: assets/maps/3827.webp
 - id: expedition-map-3828
   kind: image
   source: assets/maps/3828.webp
 - id: expedition-map-3830
   kind: image
   source: assets/maps/3830.webp
+- id: expedition-map-3836
+  kind: image
+  source: assets/maps/3836.webp
 - id: expedition-map-3838
   kind: image
   source: assets/maps/3838.webp
@@ -836,6 +851,9 @@
 - id: expedition-map-990
   kind: image
   source: assets/maps/990.webp
+- id: expedition-npc-2_0
+  kind: image
+  source: assets/npc/2_0.webp
 - id: expedition-npc-6_0
   kind: image
   source: assets/npc/6_0.webp
@@ -851,6 +869,9 @@
 - id: expedition-npc-11_3
   kind: image
   source: assets/npc/11_3.webp
+- id: expedition-npc-15_0
+  kind: image
+  source: assets/npc/15_0.webp
 - id: expedition-npc-19_0
   kind: image
   source: assets/npc/19_0.webp
@@ -860,27 +881,63 @@
 - id: expedition-npc-27_0
   kind: image
   source: assets/npc/27_0.webp
+- id: expedition-npc-32_0
+  kind: image
+  source: assets/npc/32_0.webp
+- id: expedition-npc-32_1
+  kind: image
+  source: assets/npc/32_1.webp
+- id: expedition-npc-32_2
+  kind: image
+  source: assets/npc/32_2.webp
 - id: expedition-npc-34_0
   kind: image
   source: assets/npc/34_0.webp
+- id: expedition-npc-38_0
+  kind: image
+  source: assets/npc/38_0.webp
+- id: expedition-npc-39_0
+  kind: image
+  source: assets/npc/39_0.webp
+- id: expedition-npc-39_1
+  kind: image
+  source: assets/npc/39_1.webp
 - id: expedition-npc-43_0
   kind: image
   source: assets/npc/43_0.webp
 - id: expedition-npc-45_0
   kind: image
   source: assets/npc/45_0.webp
+- id: expedition-npc-54_0
+  kind: image
+  source: assets/npc/54_0.webp
 - id: expedition-npc-56_0
   kind: image
   source: assets/npc/56_0.webp
 - id: expedition-npc-83_0
   kind: image
   source: assets/npc/83_0.webp
+- id: expedition-npc-106_0
+  kind: image
+  source: assets/npc/106_0.webp
 - id: expedition-npc-136_0
   kind: image
   source: assets/npc/136_0.webp
 - id: expedition-npc-475_0
   kind: image
   source: assets/npc/475_0.webp
+- id: expedition-npc-821_0
+  kind: image
+  source: assets/npc/821_0.webp
+- id: expedition-npc-821_1
+  kind: image
+  source: assets/npc/821_1.webp
+- id: expedition-npc-1016_0
+  kind: image
+  source: assets/npc/1016_0.webp
+- id: expedition-npc-1016_1
+  kind: image
+  source: assets/npc/1016_1.webp
 - id: expedition-npc-1032_0
   kind: image
   source: assets/npc/1032_0.webp

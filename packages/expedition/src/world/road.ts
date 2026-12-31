@@ -6,6 +6,7 @@ import { regionalTrial } from './regionalTrial'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
+import { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
@@ -30,13 +31,26 @@ function requiredWorld(content: ExpeditionContent) {
   if (!content.world) throw Error('No itinerary installed')
   return content.world
 }
-export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]): Journey {
+export function launch(
+  content: ExpeditionContent,
+  c: Campaign,
+  seed: string,
+  choices: readonly Starter[],
+  selected?: string,
+): Journey {
   const { spec } = requiredWorld(content)
-  const journey = depart(content, c, seed, choices, {
-    stories: spec.stories.map(s => s.id),
-    budget: spec.budget,
-    level: spec.startLevel,
-  })
+  const journey = depart(
+    content,
+    c,
+    seed,
+    choices,
+    {
+      stories: spec.stories.map(s => s.id),
+      budget: spec.budget,
+      level: spec.startLevel,
+    },
+    selected,
+  )
   const collection = { ...journey.profile.collection }
   for (const { family, nature, gender, skills } of choices) {
     collection[family] = {
@@ -74,7 +88,8 @@ function routes(world: World, r: Run, all: boolean) {
 // an event, a scout report or a special encounter for the player.
 export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
   const r = c.run
-  if (r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  if (r.arena || r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins))
+    return c
   const road = roadWindow(content, c)
   const [o] = road.offers
   if (
@@ -98,9 +113,16 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   const escort = seahorseJourney(c.run)
   const contract = reservation(c.run)
   const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
+  const { choose, event, skip, occupiesSlot, trialPrompt, route } = eventActions(
+    content,
+    world,
+    c,
+    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
+    forcedEvent,
+  )
   const bindings = new Map<string, { path: string[]; trial: ReturnType<typeof regionalTrial>; encounter: Encounter }>()
   const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
-    (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
+    (forced ? [forced] : schedule(world, c.run, path).concat(route?.stop ?? [])).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const trial = path.length > c.run.path!.length ? regionalTrial(content, c.run, path) : undefined
@@ -111,12 +133,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       const scans =
         bonuses.scan && stop.kind === 'wild'
           ? encounter.enemies.map(enemy => {
-              const best = c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
-              return Object.entries(enemy.ivs).map(([stat, value]) => ({
-                stat,
-                value,
-                improves: !best || value > best[stat as keyof typeof best],
-              }))
+              const record = c.profile.collection[content.forSpecies(enemy.species)!.id]
+              return Object.values(StatType).map(stat => {
+                const value = enemy.ivs[stat]
+                const best = record?.best[stat]
+                return { stat, value, best, improves: best !== undefined && value > best }
+              })
             })
           : []
       // A scout report covers the chapter ending at the saved boundary.
@@ -139,6 +161,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         path,
         trial,
         stop,
+        invitation: route?.stop === stop ? route.preview : undefined,
         scouted,
         preview,
         scan: scans.at(0),
@@ -154,11 +177,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     z.tuple([id]),
     (state: Journey, key) => {
       const choice = bindings.get(key)!
+      if (route && choice.encounter.invitation) return enterBattle(route.book(state), choice.encounter)
       const run = { ...skip(state.run), path: choice.path }
       if (choice.path.length > state.run.path!.length) run.trialPlan = choice.trial?.plan
       return enterBattle({ ...state, run }, choice.encounter)
     },
-    { canExecute: (_, key) => !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
+    { canExecute: (_, key) => !c.run.arena && !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -243,15 +267,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         : [],
     }
   }
-  const { choose, event, skip, occupiesSlot, trialPrompt } = eventActions(
-    content,
-    world,
-    c,
-    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
-    forcedEvent,
-  )
   // Resolve a friendly match before opening a merchant on the same stop.
-  const stalls = forcedEvent || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
+  const stalls = forcedEvent || c.run.arena || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
@@ -291,6 +308,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
       state.run.eventPage !== c.run.eventPage ||
+      state.run.arena !== c.run.arena ||
       state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )
   return {

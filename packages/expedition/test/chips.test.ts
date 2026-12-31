@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
+  effectiveIvs,
   captureWindow,
   collect,
   createHatchery,
@@ -96,6 +97,62 @@ function make(family: string, level: number) {
     stories: ['satan'],
   })
 }
+
+it('伊特王徽章从两只起入池，计入原形、重复形态及全部进化分支，换队后重新判断', () => {
+  const badge = rewards.item('yite-king-badge')
+  expect(badge).toMatchObject({ rarity: 'epic', category: 'relic' })
+  const c = make('yite', 30)
+  const [first] = c.run.team
+  expect(badge.targets(c.run)).toEqual([])
+  expect(badge.targets(make('dilan', 30).run)).toEqual([])
+  for (const species of branches) {
+    const team = [first, { ...first, species, id: identity(species) }]
+    expect(badge.targets({ ...c.run, team })).toEqual(['party'])
+  }
+  c.run.team.push({ ...first, id: identity('second') })
+  const held = rewards.grantRelic(c.run, badge.id)
+  expect(badge.targets(held)).toEqual([])
+  expect(() => rewards.grantRelic(held, badge.id)).toThrow('Relic at maximum')
+  expect(rewards.benefits(held).leadMarks).toEqual([])
+  const third = { ...first, id: identity('third'), species: 'pet_fengyite' }
+  const active = { ...held, team: [...held.team, third] }
+  expect(rewards.benefits(active).leadMarks).toEqual([{ baseId: 'mark_yitelingyu' }])
+  const reduced = { ...active, team: active.team.slice(1) }
+  expect(rewards.benefits(reduced).leadMarks).toEqual([])
+  expect(reduced.modifiers.relics[badge.id]).toBe(1)
+  expect(rewards.benefits({ ...reduced, team: [...reduced.team, first] }).leadMarks).toEqual([
+    { baseId: 'mark_yitelingyu' },
+  ])
+})
+
+it('伊特王徽章在同档遗物中按伊特数量加权，每次补给只出现一件', () => {
+  const badge = 'yite-king-badge'
+  const pool = registerRewards({
+    ...standardEconomy,
+    items: [],
+    relics: standardEconomy.relics.filter(r => r.id === badge || r.id === 'stardust'),
+  })
+  const game = { ...content, rewards: pool }
+  const c = make('yite', 30)
+  c.run.wins = 12
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  for (let count = 2; count <= 6; count++) {
+    c.run.team.push({ ...c.run.team[0], id: identity('partner', count) })
+    expect(pool.item(badge).variantWeight!(c.run)).toBe(count)
+    if (count !== 2 && count !== 5) continue
+    let first = 0
+    for (let i = 0; i < 768; i++) {
+      c.run.seed = 'yite-relic-' + i
+      const phase = marketWindow(game, c).actions.checkpoint.state.run.phase
+      if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing reward board')
+      const { free, shelf } = phase.offers
+      expect([...free, ...shelf].filter(key => key === badge)).toHaveLength(1)
+      if (free[0] === badge) first++
+    }
+    expect(first / 768).toBeCloseTo(count / (count + 1), 1)
+  }
+})
+
 function use(c: Journey, form: string) {
   const chip = rewards.item('chip.pet_' + form)
   const m = c.run.team[0]
@@ -325,6 +382,28 @@ it.each(['shop', 'free'] as const)('saves a shop evolution after reloading a ful
   expect(reload(resumed.actions.checkpoint.state, 3).run.phase.kind).toBe('road')
 })
 
+it.each(['觉醒·永恒之主', '创世之帝·觉醒'])('伊特换形和还原只替换实验名中的物种名，保留 %s', suffix => {
+  let c = make('yite', 100)
+  const m = c.run.team[0]
+  const name = (form: string) => '冥化·星魂·圣灵·神迹·圣甲·星耀·魔化·王·星光·完全体·远古' + form + '·' + suffix + '·超'
+  m.name = name('伊特')
+  m.evolutionLimit = true
+  const forms = new Map([
+    ['pet_bingyite', '冰伊特'],
+    ['pet_yite', '伊特'],
+    ['pet_fengyite', '风伊特'],
+  ])
+  const items = chipRewards(index, id => forms.get(id) ?? id, levels)
+  for (const [species, form] of forms) {
+    const chip = items.find(item => item.id === 'chip.' + species)!
+    const next = chip.apply(c, m.id, rewards.benefits(c.run), content)
+    const save = checkpointFor(content, scope, 1, next)
+    c = journey(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign)
+    expect(c.run.team[0]).toMatchObject({ id: m.id, species, name: name(form), evolutionLimit: true })
+    expect(effectiveIvs(c.run.team[0])).toEqual(individualValueSpread(23))
+  }
+})
+
 it('makes chip evolution moves immediately learnable in the current run', () => {
   const c = make('yite', 100)
   c.run.team[0].level = 100
@@ -349,8 +428,8 @@ it('covers the seventeen explicit branches, respects level 24 and clears fork-on
   const root = c.run.team[0]
   root.level = 24
   const local = { ...c.run, path: ['sand'] }
-  expect(rewards.item('chip.pet_shayite').favored!(local)).toBe(true)
-  expect(rewards.item('chip.pet_dianyite').favored!(local)).toBe(false)
+  expect(rewards.item('chip.pet_shayite').variantWeight!(local)).toBe(2)
+  expect(rewards.item('chip.pet_dianyite').variantWeight!(local)).toBe(1)
   root.evs.spe = 31
   root.hp = 0.35
   expect(

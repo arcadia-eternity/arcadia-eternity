@@ -69,7 +69,7 @@ function detailBounds(container?: HTMLElement | null) {
   const dock = container?.querySelector('.battle-dock')?.getBoundingClientRect()
   const leftRoster = container?.querySelector('.battle-roster--left')?.getBoundingClientRect()
   const rightRoster = container?.querySelector('.battle-roster--right')?.getBoundingClientRect()
-  const marks = container?.querySelectorAll('.battle-status__marks') ?? []
+  const marks = container?.querySelectorAll('.battle-status__marks, .battle-status__more[open] > div') ?? []
   const gap = 8 * portalScale.value
   return {
     host,

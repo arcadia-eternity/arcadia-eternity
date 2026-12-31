@@ -103,7 +103,7 @@ function active(pet: Pet, key: string) {
 // The opening mark starts at one. OnBattleStart sets the fire counter.
 const counterBase = (1 << 16) + 1
 const startingHeat = 50
-const heatOf = (stack: number) => (stack === 1 ? startingHeat : stack - counterBase)
+export const heatOf = (stack: number) => (stack === 1 ? startingHeat : stack - counterBase)
 export const tideTurn = (t: number) => t === 5 || t === 10 || (t >= 15 && t % 3 === 0)
 export const freezeTurn = (t: number) => t >= 6 && (t - 6) % 5 === 0
 export const frostTurn = (t: number) => t === 6 || t === 11 || t === 14
@@ -185,7 +185,7 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
       if (ctx.trigger === EffectTrigger.OnConsumeStack) {
         const { mark: paid, actualAmount } = ctx.parent
         if (kind !== 'shadow' || paid.owner !== pet || paid.baseId !== prefix + 'mark_yinggou') return
-        const pursuit = target.marks.find(m => m.isActive && m.baseId === prefix + 'mark_anyingzhuizong')
+        const pursuit = pet.marks.find(m => m.isActive && m.baseId === prefix + 'mark_anyingzhuizong')
         if (pursuit) consumeMarkStacks(ctx, pursuit, actualAmount)
         return
       }

@@ -10,6 +10,7 @@ import { defineSkillGems, gemOpening } from '../src/gems'
 import { standardGems } from '../src/standard/gems'
 import { standardPartnerGems } from '../src/standard/partnerGems'
 import { createMember, depart, identity } from '../src/run/party'
+import { enterBattle, journeyBattleInput } from '../src/run/battle'
 import { collect, newProfile } from '../src/profile/profile'
 import { content, data } from './base'
 
@@ -83,7 +84,83 @@ async function turn(host: LocalBattleSystem, action: 'switch-pet' | 'use-skill' 
   await host.waitForPendingDecision()
 }
 
-it('scales only eligible team members, preserving original HP ratios and one binding through native restore', async () => {
+it('伊特王徽章只给己方首发一份领域，非伊特首发也能接力给超伊特升级', async () => {
+  const starter = {
+    family: 'dilan',
+    name: '迪兰',
+    nature: 'Hardy',
+    skills: ['skill_paida'],
+    ivs: individualValueSpread(24),
+  }
+  const profile = collect(content, newProfile('badge'), starter, 'starter')
+  const c = depart(content, { profile, attempts: 0, run: null }, 'badge', [starter], {
+    budget: 10,
+    level: 70,
+    stories: ['joseph'],
+  })
+  const partner = (species: string, skill: string) =>
+    createMember(content, species, {
+      species,
+      name: species,
+      level: 70,
+      skills: [skill],
+      nature: 'Hardy',
+      ivs: starter.ivs,
+    })
+  const psychic = partner('pet_chaoyite', 'skill_chaozhilingyu')
+  c.run.team.push(psychic, partner('pet_yite', 'skill_tisu'), partner('pet_shayite', 'skill_shachenjiejie'))
+  c.run = content.rewards.grantRelic(c.run, 'yite-king-badge')
+  const enemy = partner('pet_laaoye', 'skill_qili')
+  const match = { id: 'badge', kind: 'trainer' as const, enemies: [enemy] }
+  const input = journeyBattleInput(content, enterBattle(c, match))
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  const holders = () =>
+    [...battle.playerA.team, ...battle.playerB.team]
+      .filter(pet => pet.marks.some(m => m.baseId === 'mark_yitelingyu' && m.isActive))
+      .map(pet => pet.id)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    expect(holders()).toEqual([c.run.lead])
+    expect(battle.playerA.activePet.stat.critRate).toBe(battle.playerB.activePet.stat.critRate + 10)
+    await turn(host, 'switch-pet')
+    expect(holders()).toEqual([psychic.id])
+    await turn(host)
+    expect(battle.playerA.activePet.marks.some(m => m.baseId === 'mark_chaonenglingyu')).toBe(true)
+  } finally {
+    await host.cleanup()
+  }
+
+  c.run.modifiers.tailwind = true
+  const doubles = { ...match, enemies: [enemy, partner('pet_luni', 'skill_jiasu')], lineup: [psychic.id, c.run.lead] }
+  const friendly = journeyBattleInput(content, enterBattle(c, doubles))
+  expect(friendly.options?.opening?.pets?.[psychic.id].marks).toEqual([{ baseId: 'mark_yitelingyu' }])
+  expect(friendly.options?.opening?.pets?.[c.run.lead].marks).toEqual([])
+  const loaners = { ...match, loaners: [partner('pet_bingyite', 'skill_tisu')] }
+  expect(journeyBattleInput(content, enterBattle(c, loaners)).options?.opening).toBeUndefined()
+})
+
+it.each([
+  ['bare-ring', 1, 8],
+  ['bare-ring', 2, 16],
+  ['emblem-hammer', 1, 0],
+] as const)('applies %s at %i stack(s) to the right team members', async (id, stacks, flatHp) => {
+  const { host, battle } = prepare({ [id]: stacks }, 'skill_qili')()
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const base = battle.playerB.activePet.stat.maxHp
+    expect(battle.playerA.team.map(m => m.stat.maxHp)).toEqual([
+      base + flatHp,
+      id === 'emblem-hammer' ? Math.floor((base * 115) / 100) : base + flatHp,
+    ])
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('adds the ring after emblem scaling and preserves HP ratios through restore and switching', async () => {
   const start = prepare({ 'bare-ring': 1, 'emblem-hammer': 2, stardust: 4 }, 'skill_qili')
   const { host, battle } = start()
   const restored = start().host
@@ -95,7 +172,7 @@ it('scales only eligible team members, preserving original HP ratios and one bin
     const starChance = (pet: typeof battle.playerA.activePet) =>
       pet.marks.find(m => m.baseId === relicMark)?.instanceParams?.starChance
     expect(battle.playerA.team.map(starChance)).toEqual([20, 20])
-    const maxima = [Math.floor((base * 115) / 100), Math.floor((base * 130) / 100)]
+    const maxima = [base + 8, Math.floor((base * 130) / 100) + 8]
     async function check(h: LocalBattleSystem) {
       const team = (await h.getState(undefined, true)).players[0].team!
       expect(team.map(m => m.maxHp)).toEqual(maxima)

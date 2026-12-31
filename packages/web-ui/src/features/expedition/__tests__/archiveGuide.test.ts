@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { expect, it } from 'vitest'
-import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
+import { newProfile, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import ExpeditionSkill from '../ExpeditionSkill.vue'
 import ArchiveGuide from '../ArchiveGuide.vue'
 
@@ -28,6 +28,7 @@ function mountGuide() {
   }))
   const content = {
     families,
+    companions: { hint: ({ species }: { species: string }) => (species === 'a2' ? '每胜一场额外孵化一步' : undefined) },
     events: [],
     canCapture: (_family: unknown, p: Profile) => !!(p.collection.a || p.collection.b),
     family: (key: string) => families.find(f => f.id === key),
@@ -46,6 +47,7 @@ function mountGuide() {
     },
   } as unknown as ExpeditionContent
   const profile = {
+    ...newProfile('guide'),
     collection: { a: { discounts: 1, best: { hp: 24, atk: 24, def: 24, spa: 24, spd: 24, spe: 24 }, hidden: [] } },
   } as unknown as Profile
   return mount(ArchiveGuide, {
@@ -56,6 +58,26 @@ function mountGuide() {
     },
   })
 }
+
+it('shows one ribbon per family across forms and only offers collected partners as new targets', async () => {
+  const view = mountGuide()
+  const p = view.props('profile')
+  await view.setProps({ profile: { ...p, clears: 2, ribbons: ['a'] } })
+  expect(view.get('.book-count').text()).toContain('通关 1 / 2')
+  await view.get('input').setValue('a2')
+  expect(view.get('[data-family="a"]').attributes('aria-label')).toContain('出发通关 至少 1 次')
+  expect(view.findAll('.book-grid .clear-ribbon')).toHaveLength(1)
+  await view.get('input').setValue('')
+  const filter = view.get('select[aria-label="收集状态"]')
+  await filter.setValue('unearned')
+  expect(view.find('.book-empty').exists()).toBe(true)
+  await view.setProps({ profile: { ...view.props('profile'), collection: { ...p.collection, b: p.collection.a } } })
+  expect(view.get('[data-family]').attributes('data-family')).toBe('b')
+  expect(view.find('.book-grid .clear-ribbon').exists()).toBe(false)
+  await filter.setValue('earned')
+  expect(view.get('[data-family]').attributes('data-family')).toBe('a')
+  view.unmount()
+})
 
 it('hides finale requirements only after the boss has been obtained', async () => {
   const wrapper = mountGuide()
@@ -97,10 +119,12 @@ it('shows family prices, reopens on selection and switches level skills with the
   const wrapper = mountGuide()
   expect(wrapper.findAll('.book-cost').map(el => el.text())).toEqual(['3', '5'])
   expect(wrapper.text()).toContain('原价 5 费')
+  expect(wrapper.text()).not.toContain('每胜一场额外孵化一步')
   await wrapper.get('.book-moves button').trigger('click')
   expect(wrapper.get('.book-move-detail').getComponent(ExpeditionSkill).props('move')).toBe('a-move')
   expect(wrapper.get('.book-forms button:last-child').text()).toContain('Lv.20 自动进化')
   await wrapper.get('.book-forms button:last-child').trigger('click')
+  expect(wrapper.text()).toContain('每胜一场额外孵化一步')
   expect(wrapper.get('.book-moves').text()).toContain('Lv.3')
   expect(wrapper.find('.book-move-detail').exists()).toBe(false)
   await wrapper.get('.book-toggle').trigger('click')

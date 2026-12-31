@@ -176,6 +176,50 @@ const catalog = createContentCatalog(data, 'trainer-policy', createCatalog, ({ m
   nativeExports: createEffects({ sdk, marks, id: k => k }),
   policies: trainerPolicies,
 }))
+it.each(Object.keys(trainerPolicies))('locks %s reinforcements independently of the player switch', async policy => {
+  const c = journey()
+  c.run.team[0].skills = ['skill_paida']
+  const reserve = { ...companion('pet_xiuxiu'), skills: ['skill_qili'] }
+  c.run.team.push(reserve)
+  const grass = { ...companion('pet_laao', 'grass'), skills: ['skill_zhongzibaodan'] }
+  const fire = { ...companion('pet_xiuxiu', 'fire'), skills: ['skill_lizhua'] }
+  const lead = { ...companion('pet_dilan', 'lead'), level: 2 }
+  const current = enterBattle(c, { kind: 'trainer', id: 'joint', enemies: [lead, fire, grass] })
+  const input = battleInput(current.run, route)
+  const opponent = Object.keys(input.controllers!)[0]
+  for (const allowFaintSwitch of [true, false]) {
+    for (const swap of [false, true]) {
+      const battle = createHostBattle(catalog, {
+        ...input,
+        controllers: { [opponent]: policy },
+        options: { ...input.options, simultaneousSwitchSkills: true, allowFaintSwitch },
+      })
+      const host = new LocalBattleSystem(battle, catalog)
+      const casts: string[] = []
+      battle.registerListener(m => {
+        if (m.type === BattleMessageType.SkillUse && m.data.user === grass.id) casts.push(m.data.baseSkill)
+      })
+      try {
+        await host.ready()
+        const first = await host.waitForPendingDecision()
+        await host.submitAction(first.selections[0].find(a => a.type === 'use-skill')!)
+        const pending = await host.waitForPendingDecision()
+        const locked = battle.playerB.selection
+        expect(locked).toMatchObject({ type: 'switch-skill', pet: grass.id })
+        const choice = pending.selections[0].find(a => {
+          if (!swap) return a.type === 'switch-skill' && a.pet === c.run.team[0].id
+          return a.type === (allowFaintSwitch ? 'switch-skill' : 'switch-pet') && a.pet === reserve.id
+        })
+        await host.submitAction(choice!)
+        await host.waitForPendingDecision()
+        expect(casts).toEqual(['skill_zhongzibaodan'])
+      } finally {
+        await host.cleanup()
+      }
+    }
+  }
+})
+
 it('awards the actual novice partner after incubation and reports the new egg only once', async () => {
   const c = journey()
   c.run.team[0].skills = ['skill_paida']

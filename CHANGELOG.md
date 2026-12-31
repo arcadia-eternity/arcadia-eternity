@@ -1,5 +1,146 @@
 # Changelog
 
+## [7.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.19.0...arcadia-eternity-v7.20.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **expedition:** 使用影灵的幻视社区发行包并按施术者结算暗影追踪 ([cabf3ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/cabf3cefa2f7ac6d02b0631bef715f0bc173ac89))
+* **expedition:** 加入稀有事件「进化的尽头」并区分普通事件与保底邀约统计 ([4ce399d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ce399d0e1e6b5a31c91ab079ba4e233ba7725d1))
+* **expedition:** 加入观星者终章、星图邀战与剧本自选 ([a6d39e2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6d39e29043c4eb66f10bc400f7fe721fa32400c))
+* **expedition:** 按远征种子随机编排「进化的尽头」实验顺序 ([f978149](https://github.com/arcadia-eternity/arcadia-eternity/commit/f978149ef438ef1781e31cb4fcb29ca8e03fbb08))
+* **expedition:** 支持设置击破奖励换宠与换宠时选招 ([0ab38b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0ab38b862f44401e271ebd78eb9bd152219f6c75))
+* **expedition:** 新增按伊特家族数量加权的史诗遗物伊特王徽章 ([139be99](https://github.com/arcadia-eternity/arcadia-eternity/commit/139be996d575a33483ae8dc12cc10a86dd3a31b6))
+* **expedition:** 永久解锁药剂性格，增加参战亲密度奖励和定向蛋培养倾向 ([dcea65e](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcea65e7065bfd9ce35e41f6408b254a3a47aff0))
+* **expedition:** 用首领选择弹窗展示终章头像和解锁条件 ([443c1be](https://github.com/arcadia-eternity/arcadia-eternity/commit/443c1be0f6a88e9721e934ed76a000479b4b521f))
+* **expedition:** 补齐萨伦事件立绘、场景与战后表情切换 ([cad1f67](https://github.com/arcadia-eternity/arcadia-eternity/commit/cad1f67790da9608083723c109e8b9a57f961f24))
+* **expedition:** 重做萨伦事件并接入武装昔洛与分支战后剧情 ([cd068c4](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd068c46537bc1ebe09c9665b499a494550339a4))
+* **web:** add live SWF resolution settings and adaptive scaling ([0e9634e](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e9634e70db77b8ac527f08ac2f5bc3c29aee9ed))
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** load bundled Ruffle runtime through the packaged client protocol ([3ef1057](https://github.com/arcadia-eternity/arcadia-eternity/commit/3ef105780f0660d3cbcdbc78a1662b34e7263f17))
+* **expedition:** 合体时按双方实际资质取高值，保留进化的尽头加成 ([83b8808](https://github.com/arcadia-eternity/arcadia-eternity/commit/83b8808b025fc1d7f6dd9fd3882c1c7ea9b1a718))
+* **expedition:** 将因卡斯特的初始出发费用上调至 4 费 ([d30d13d](https://github.com/arcadia-eternity/arcadia-eternity/commit/d30d13d06376be702870a1c9373c7580caa822d6))
+* **expedition:** 让远征 AI 在换宠揭晓前锁定联合选招 ([db0aa75](https://github.com/arcadia-eternity/arcadia-eternity/commit/db0aa756204a6f90f29dc6d6345bd3d50d3b7ca1))
+* **expedition:** 进化和芯片换形时更新「进化的尽头」长名中的物种名 ([48292a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/48292a21b599034042493617c8288a57f7192180))
+* **web:** preserve adaptive SWF resolution and backoff between battles ([72bbf0e](https://github.com/arcadia-eternity/arcadia-eternity/commit/72bbf0ebd760e7dd8f21724a35933dee1932795b))
+* **web:** retry stalled expedition SWF playback and report player and cache diagnostics ([a6e4de0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6e4de0171e66c1a8ee977e5901462071b3dbac1))
+* **web:** 为 Web 应用补充 findLast 所需的 ES2023.Array 类型声明 ([90aba72](https://github.com/arcadia-eternity/arcadia-eternity/commit/90aba7258c1b40c6d2b770aa4b2dfb4efeb34c08))
+* **web:** 为服务端类型检查声明 Ruffle 运行时哈希表 ([b047339](https://github.com/arcadia-eternity/arcadia-eternity/commit/b047339453908e32585aeec8f25084351eb0f5ca))
+
+
+### ⚡ Performance Improvements
+
+* **web:** back off repeated SWF resolution upgrades after frame drops ([7da5f45](https://github.com/arcadia-eternity/arcadia-eternity/commit/7da5f45a59be2a5f0be9e4d3452e98a6cb17e50e))
+* **web:** cap SWF rendering pixel ratio on mobile devices ([eeda51b](https://github.com/arcadia-eternity/arcadia-eternity/commit/eeda51b26dd283f330ef68f77d9e7716eb965ea2))
+
+
+### 📚 Documentation
+
+* 同步观星者终章接入状态与星海陨影远征配方 ([8255b2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8255b2bbfddb254414eb36dd0babaf10ecdef421))
+* 更新影灵的幻视社区包安装来源 ([1995f07](https://github.com/arcadia-eternity/arcadia-eternity/commit/1995f07d57471bea0b315a2060fa271115dcff4a))
+* 记录影灵的幻视社区包来源和远征兼容标识 ([8046f0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/8046f0c2e530b6840bd1261d5afbc30b8aa46b8e))
+* 记录观星者剧本、邀战规则与终章试战结果 ([fc4406e](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc4406eef8a93565101c2b5c47179f1a037e3821))
+
+## [7.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.18.0...arcadia-eternity-v7.19.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 素环每层为全队固定增加 8 点体力上限 ([73ff5ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/73ff5eeddc53c131175f52249b1aabd13260b815))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 避免斗鸡场下场预告挤占底部操作按钮 ([d154e00](https://github.com/arcadia-eternity/arcadia-eternity/commit/d154e00963188448b113b9f4f198e6bcec00a0d2))
+
+## [7.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.17.0...arcadia-eternity-v7.18.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 为出发家族记录通关次数并展示首通角标 ([45761bc](https://github.com/arcadia-eternity/arcadia-eternity/commit/45761bcd478ea1218fc88f795090306d9e37e3c2))
+* **expedition:** 开放斗鸡场限时公演，首次到访沙爪保底压轴赛 ([717f065](https://github.com/arcadia-eternity/arcadia-eternity/commit/717f065c555179cf6bd64026fc5eab05c8d82ee3))
+* **expedition:** 斗鸡场「空中接力」改由埃鲁达克迎战 24 号航班 ([a5292d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5292d889a5b3735615177fc8d33ecac0509ca42))
+* **expedition:** 新增五场斗鸡场特别赛及配套演出音效 ([f9ef488](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9ef488f43ffc2e030505d1c00413b4e00259b1d))
+* **expedition:** 新增斗鸡场限时选手图鉴和三连中柜台彩蛋 ([1478f6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1478f6e662299ff81ce399413bf4bbddff4d0e75))
+* **expedition:** 限定公演图鉴入口，为五场大演出增加保底和防重复机制 ([959fe52](https://github.com/arcadia-eternity/arcadia-eternity/commit/959fe529492fa1e5abc2b9bd9e408c30921dc921))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** 更新 Toy 离线 SDK 摘要并复用已校验的缓存 ([c2cae0b](https://github.com/arcadia-eternity/arcadia-eternity/commit/c2cae0b1c4ea79add03d96fc0a1f91f428fae2bc))
+
+
+### 📚 Documentation
+
+* 说明远征通关奖章的计数和旧档兼容规则 ([9d30d92](https://github.com/arcadia-eternity/arcadia-eternity/commit/9d30d929365c4493c99bb46e54030acfd733b657))
+
+## [7.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.16.0...arcadia-eternity-v7.17.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 为斗鸡场加入哈基米与圆头耄耋对战和叮咚鸡与休咻接力赛 ([59a6ca2](https://github.com/arcadia-eternity/arcadia-eternity/commit/59a6ca2fb0779b3d131c074a0bf7cdfad2d7e96b))
+* **expedition:** 为斗鸡场练习生的篮球命中加入鼓点 ([5c9817c](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c9817c8e97a4aebdf1389146e43537fca5e4ca4))
+* **expedition:** 为斗鸡场练习生的铁山靠加入音效 ([175a6ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/175a6fff7f14e0e245e2bd73417dbafc2dec7a8c))
+* **expedition:** 支持从剪贴板导入存档 ([8e9d8e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e9d8e1598dd663f04753d0d73db2f9cebcb152b))
+
+
+### ⚡ Performance Improvements
+
+* **web:** compact doubles marks and share on-demand battle details ([da5e082](https://github.com/arcadia-eternity/arcadia-eternity/commit/da5e08235859cc5758f7918f18597ffe5a07c229))
+* **web:** update battle logs incrementally and align dual element displays ([e0c6717](https://github.com/arcadia-eternity/arcadia-eternity/commit/e0c6717e716af671bb8492f3e7200d1f4718f4a5))
+
+## [7.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.4...arcadia-eternity-v7.16.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **expedition:** add the Sandclaw chicken arena with AI bouts and wagers ([e4cbb88](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4cbb880ef767d87c95caf543e57708e13f2acf6))
+* **expedition:** balance counters and signature combos for eight guardians and Satan ([427b945](https://github.com/arcadia-eternity/arcadia-eternity/commit/427b9454c50b8072fafcdc9bdc816dd51ee6bebb))
+* **expedition:** coordinate doubles combos and tailor event challenge AI ([0c41088](https://github.com/arcadia-eternity/arcadia-eternity/commit/0c410888b1a9df5de56456ce4d1f5001eb4da07c))
+* **expedition:** give SPT bosses level-aware tactics and signature combos ([9b4184a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b4184ad12bdc4c2f7762fc16963f584ce7c5c5a))
+* **expedition:** let Joseph, Shadow, Claw and Wing weigh counters against combos ([363844c](https://github.com/arcadia-eternity/arcadia-eternity/commit/363844cd3c4a8b9887911918d5b72e91296e4656))
+* **expedition:** let players continue after losing to Ray or Kaiser in sparring ([c454531](https://github.com/arcadia-eternity/arcadia-eternity/commit/c454531e12c6fc57775a82127f54ba68db28276d))
+* **expedition:** save rage for stronger attacks and rework Kaiser's special moves ([ce6ef52](https://github.com/arcadia-eternity/arcadia-eternity/commit/ce6ef52573678c8bef9c34b5cdf2450fe5a6849b))
+* **expedition:** score move synergies and script Ray’s event duels ([bc45418](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc45418c6ceefb1aae42b95648cc2b658179b37b))
+* **expedition:** start with an empty party and offer the last departure lineup ([1a2b6ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a2b6ed9ade71e0b3cd4938658402fb56d3f6660))
+* **expedition:** vary shop stock and refresh multi-battle rage potions ([f7c588d](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7c588dcabfeb05a797f8cde520e7d2b1a42dda1))
+* **web-ui:** support custom spectator actions and seamless battle transformations ([6ba63f3](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ba63f3c294e83e8ef83644c6df43f0a299fdf7b))
+* **web:** adapt media preload concurrency and validate Toy archive files ([e1e1019](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1e10197a2d075179bcc2ee89d5bb6c687a50134))
+
+
+### 🐛 Bug Fixes
+
+* **content:** require compatible hosts and SDK for base effects ([1099fe6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1099fe6bd31ab528b59f1c5744c45df4b5057854))
+* **expedition:** align Ray's shout bubble with his face ([297f0e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/297f0e60887abcb3ccacda30947d3d87004c0ceb))
+* **expedition:** allow confirmed repair of damaged cloud save progress ([1e534d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/1e534d5614d3fe065d0c8a1f291b933dd7625da1))
+* **expedition:** highlight scanner readings above collection records ([4b9ab0f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b9ab0f57dae9678b67cb43e244e682865bcd127))
+* **expedition:** preserve new move choices while spectating arena bouts ([423de5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/423de5db0fa624311b7ab02a59c548654d0b8c64))
+* **expedition:** recognize unchanged saves across cloud progress migrations ([781cf6b](https://github.com/arcadia-eternity/arcadia-eternity/commit/781cf6b46780ae2823bd3f4d37ee7e85f0cee53f))
+* **expedition:** require level 60 to learn any climax move ([29ebae2](https://github.com/arcadia-eternity/arcadia-eternity/commit/29ebae23047c81174e556fa794ec6aa7fa98a28a))
+* **expedition:** shorten the trainee act to three turns and recalibrate arena odds ([d435c55](https://github.com/arcadia-eternity/arcadia-eternity/commit/d435c55c213ed9320e9630ff139afd0729e659cd))
+
+
+### 📚 Documentation
+
+* clarify the track doubles encounter and Kaiyi climax requirement ([858868f](https://github.com/arcadia-eternity/arcadia-eternity/commit/858868f4bf762ca6be3147e1b36ddd8033bc8d90))
+* describe SPT boss tactics and counterplay ([7c101e8](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c101e8043504478f57e7b331d68f8f39c470706))
+* describe the remaining guardians' and Satan's battle tactics ([ec77d41](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec77d414b80b1edf49f41814032779a1644b899a))
+* **expedition:** document modifier timing and retired save fields ([f213d55](https://github.com/arcadia-eternity/arcadia-eternity/commit/f213d553e08bba0cbaf3fbeb4343388571224b9a))
+* explain expedition boss counterplay and signature combos ([6b1ad52](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b1ad5201ca5569977df8da61bb87d701e661fd9))
+* explain expedition cloud sync and recovery rules ([c459d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/c459d54ee4925986e76266acb57f5c7253f02562))
+
+
+### ♻️ Code Refactoring
+
+* **expedition:** share three-way cloud save sync across Lamp and Toy ([706d589](https://github.com/arcadia-eternity/arcadia-eternity/commit/706d5897d54809cc3e30ce181221369252b5cf3b))
+* **expedition:** unify encounter rules for events and bosses ([f4855ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4855ba974c911f388ae5c9d3e6293cfa8d5d270))
+* **expedition:** unify persistent modifiers and their lifecycle ([7ed7f5e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ed7f5e3bde582e5f371ca369b57776594e02bd0))
+
 ## [7.15.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.3...arcadia-eternity-v7.15.4) (2026-12-29)
 
 

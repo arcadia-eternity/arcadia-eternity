@@ -1,4 +1,5 @@
 import type { HostBattleInput } from '@arcadia-eternity/battle/host'
+import { reactive, toRef } from 'vue'
 import { environmentDigest } from '@arcadia-eternity/battle/sandbox/effects'
 import { digest } from 'virtual:expedition/manifest'
 import CustomWorker from './customWorker?worker'
@@ -11,6 +12,7 @@ import { linkMediaEnvironment } from '@/services/mediaRegistry'
 import { linkEnvironmentSkins } from '@/services/skins'
 import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
 import { useGameDataStore } from '@/stores/gameData'
+import { useGameSettingStore } from '@/stores/gameSetting'
 
 // The run owns the installed content lease and display. Each battle owns only its host.
 // Only the app composition root can supply a build-bound worker pool.
@@ -23,6 +25,7 @@ export async function openExpeditionEnvironment(
   signal.throwIfAborted()
   const checkpoint = installationCheckpoint(signal)
   const data = useGameDataStore()
+  const { expeditionSwitches } = useGameSettingStore()
   const local =
     pack === 'standard'
       ? await (await import('./standardEnvironment')).acquireStandardContent(signal, advance)
@@ -62,6 +65,18 @@ export async function openExpeditionEnvironment(
           }
         : originalRules
     if (rules?.mechanics?.format === 'doubles') throw Error('远征需要单打环境，请切换环境')
+    const switchSettings = reactive({
+      allowFaintSwitch: toRef(
+        expeditionSwitches,
+        'allowFaintSwitch',
+        resolveEnvironmentMechanics(rules).allowFaintSwitch,
+      ),
+      simultaneousSwitchSkills: toRef(
+        expeditionSwitches,
+        'simultaneousSwitchSkills',
+        rules?.mechanics?.simultaneousSwitchSkills ?? false,
+      ),
+    })
     advance?.()
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
@@ -107,9 +122,10 @@ export async function openExpeditionEnvironment(
     return {
       content,
       standard: pack === 'standard',
+      switchSettings,
       close,
       status: () => pool.status(),
-      async create(input: HostBattleInput, battleSignal: AbortSignal) {
+      async create(input: HostBattleInput, battleSignal: AbortSignal, spectator = false) {
         if (closed) throw Error('远征环境已释放')
         if (creating || previous?.status().state === 'active') throw Error('上一场对战尚未结束')
         creating = true
@@ -121,7 +137,13 @@ export async function openExpeditionEnvironment(
           abort.throwIfAborted()
           // Resolve team selection and switching for this encounter's format only.
           const format = input.options?.format
-          const battleRules = format ? { mechanics: { ...rules?.mechanics, format } } : rules
+          const battleRules = {
+            mechanics: {
+              ...rules?.mechanics,
+              ...(format && { format }),
+              ...(!spectator && format !== 'doubles' && switchSettings),
+            },
+          }
           const mechanics = resolveEnvironmentMechanics(battleRules)
           const host = await pool.create(
             {

@@ -1,8 +1,12 @@
+import { trackPlayer } from './playerDiagnostics'
+import { traceError } from '../diagnostics'
+import { hasNativePlayer } from './assets'
+import { observeSwfRatio } from './quality'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { validateSwfFile } from '@arcadia-eternity/schema'
 import { createSwfPlayer, prefersCanvas } from './adapter'
 import { loadBundledRuffle, type BundledMovie } from './bundledRuffle'
-import { SWF_STATES, type SwfEventHandler, type SwfPlayer, type SwfBounds } from './protocol'
+import { SWF_STATES, type SwfEventHandler, type SwfPlayer, type SwfBounds, type SwfBytes } from './protocol'
 
 function movieUrl(bytes: ArrayBuffer) {
   return URL.createObjectURL(new Blob([bytes], { type: 'application/x-shockwave-flash' }))
@@ -54,12 +58,20 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
       effect = ''
     }
   }
+  let attempt: ReturnType<typeof trackPlayer> | undefined
+  const direct = new AbortController()
   function dispose() {
     if (signal.aborted) return
     controller.abort()
+    isolated?.dispose()
+    releaseDirect()
+  }
+  function releaseDirect() {
+    if (direct.signal.aborted) return
+    attempt?.finish('disposed')
+    direct.abort()
     active = false
     window.removeEventListener('message', receive)
-    isolated?.dispose()
     clearEffect()
     player?.remove()
     player = undefined
@@ -71,6 +83,12 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
     if (player) player.style.transform = value.reverse ? 'scaleX(-1)' : ''
   }
 
+  function loadIsolated(bytes: SwfBytes) {
+    isolated = createSwfPlayer(layer, emit)
+    if (bounds) isolated.configure(bounds)
+    return isolated.load(bytes)
+  }
+
   return {
     async load(bytes) {
       signal.throwIfAborted()
@@ -79,11 +97,7 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
       const data = bytes.movie.slice(0)
       const container = bytes.container.slice(0)
       const timeline = bytes.timeline
-      if (!trusted.has(sha256Hex(new Uint8Array(data)))) {
-        isolated = createSwfPlayer(layer, emit)
-        if (bounds) isolated.configure(bounds)
-        return isolated.load(bytes)
-      }
+      if (!trusted.has(sha256Hex(new Uint8Array(data)))) return loadIsolated(bytes)
       if (sha256Hex(new Uint8Array(container)) !== __SWF_CONTAINER_SHA256__[timeline ? 'timeline' : 'movie'])
         throw Error('SWF container does not match this client build')
       const placement = typeof timeline === 'object' ? timeline : bytes.moviePlacement
@@ -91,17 +105,28 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
         throw Error('Invalid timeline placement')
       await Promise.all([validateSwfFile(data), validateSwfFile(container)])
       signal.throwIfAborted()
-      const ruffle = await loadBundledRuffle()
-      signal.throwIfAborted()
-      try {
+      const desktop = hasNativePlayer()
+      const diagnostics = trackPlayer('direct', data.byteLength, !!timeline)
+      attempt = diagnostics
+      // A stalled in-page runtime must not keep desktop sprites on their posters for a whole battle.
+      const start = async () => {
+        const ruffle = await loadBundledRuffle()
+        direct.signal.throwIfAborted()
         movie = movieUrl(data)
+        observeSwfRatio(ratio => {
+          Object.assign(window, { __arcadiaSwfRatio: ratio })
+        }, direct.signal)
+        diagnostics.stage('creating')
         player = ruffle.createPlayer()
         player.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none;background:transparent'
         if (bounds) configure(bounds)
         layer.append(player)
         window.addEventListener('message', receive)
+        const canvas = prefersCanvas()
+        diagnostics.preferCanvas(canvas)
+        diagnostics.stage('loading')
         await player.ruffle().load({
-          data: new Uint8Array(container),
+          data: new Uint8Array(desktop ? container.slice(0) : container),
           parameters: {
             url: movie,
             instanceId: instance,
@@ -113,7 +138,7 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
             scaleY: String(placement?.scale ?? 1.1),
             preview: typeof timeline === 'string' ? timeline : '',
           },
-          ...(prefersCanvas() && { preferredRenderer: 'canvas' }),
+          ...(canvas && { preferredRenderer: 'canvas' }),
           allowScriptAccess: true,
           autoplay: 'on',
           unmuteOverlay: 'hidden',
@@ -124,17 +149,36 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
           openUrlMode: 'deny',
           maxExecutionDuration: 5,
         })
+        diagnostics.stage('waiting-states')
         const deadline = performance.now() + 5 * 60_000
         while (performance.now() < deadline) {
-          signal.throwIfAborted()
+          direct.signal.throwIfAborted()
           const available = player.getAvailableStates?.()
-          if (available?.length) return SWF_STATES.filter(state => available.includes(state))
+          if (available?.length) {
+            const states = SWF_STATES.filter(state => available.includes(state))
+            diagnostics.ready(states.length)
+            return states
+          }
           await new Promise(resolve => setTimeout(resolve, 100))
         }
         throw Error('动画未就绪')
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        if (!desktop) return await start()
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(Error('动画未就绪')), 15_000)
+          direct.signal.addEventListener('abort', () => reject(direct.signal.reason), { once: true })
+        })
+        return await Promise.race([start(), timeout])
       } catch (error) {
-        dispose()
-        throw error
+        diagnostics.finish(desktop ? 'retry' : 'failed')
+        releaseDirect()
+        if (signal.aborted || !desktop) throw error
+        traceError('swf-desktop-retry', error)
+        return loadIsolated({ movie: data, container, timeline })
+      } finally {
+        clearTimeout(timer)
       }
     },
     async setState(state, bytes, clip) {

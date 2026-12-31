@@ -35,7 +35,7 @@ import { identity } from '../src/run/party'
 import { openSlots, reserve } from '../src/world/contracts'
 import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
-import { visitingMerchant } from '../src/rewards/counters'
+import { specialtyItems, visitingMerchant } from '../src/rewards/counters'
 import { advanceMember, encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, savedStops, forecast } from '../src/world/schedule'
 import { naturalGrowth } from '../src/standard/chips'
@@ -704,6 +704,26 @@ it('auto-enters a wild pair, or pauses to show both scanner readings from the sa
   expect(road.actions.checkpoint.state.run.phase).toEqual(auto.run.phase)
 })
 
+it('marks only scanner readings above an existing family record', () => {
+  const current = doubleRoad()
+  const run = game.rewards.grantRelic(current.run, 'scanner')
+  const [stop] = schedule(world, run, current.run.path)
+  const [first, second] = encounterFor(game, run, stop).enemies
+  const family = game.forSpecies(second.species)!.id
+  const profile = collect(
+    game,
+    current.profile,
+    { family, nature: second.nature, ivs: { ...second.ivs, hp: 0, atk: 31 } },
+    'capture',
+  )
+  const [pair] = roadWindow(game, { ...current, profile, run }).offers
+  expect(profile.collection[game.forSpecies(first.species)!.id]).toBeUndefined()
+  expect(pair.scan!.some(row => row.improves)).toBe(false)
+  expect(pair.secondScan!.filter(row => row.improves)).toEqual([
+    { stat: 'hp', value: second.ivs.hp, best: 0, improves: true },
+  ])
+})
+
 it('continues a saved single battle from a journey launched before wild doubles', () => {
   const { run, ...campaign } = doubleRoad()
   const old = continueOrdinaryEncounter(game, {
@@ -1170,7 +1190,10 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       expect(safe.offers[0].stop.ordinary).toBe(true)
       expect(safe.actions.canExecute(safe.proceed(safe.offers[0].key))).toBe(false)
       safe.actions.execute(safe.choose('patrol'))
-      const peaceful = safe.actions.checkpoint.state
+      const safePage = roadWindow(route, safe.actions.checkpoint.state)
+      expect(safePage.event?.options.map(o => o.label)).toEqual(['继续'])
+      safePage.actions.execute(safePage.choose('patrol'))
+      const peaceful = safePage.actions.checkpoint.state
       expect(peaceful.run).toMatchObject({ wins: wins + 1, peacefulStops: 1, phase: { kind: 'road' } })
       expect(peaceful.run.modifiers).toEqual({ ...pending, scout: 10 })
       expect(state.run.modifiers).toEqual(pending)
@@ -1182,7 +1205,10 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       outcomes.add('patrol')
       const track = roadWindow(route, state)
       track.actions.execute(track.choose('pursue'))
-      const next = track.actions.checkpoint.state
+      const trackPage = roadWindow(route, track.actions.checkpoint.state)
+      expect(trackPage.event?.options.map(o => o.label)).toEqual(['继续'])
+      trackPage.actions.execute(trackPage.choose('pursue'))
+      const next = trackPage.actions.checkpoint.state
       expect(next.run.wins).toBe(wins + Number(next.run.phase.kind === 'road'))
       outcomes.add(next.run.phase.kind)
       const save = checkpointFor(route, owner, 0, next)
@@ -1589,10 +1615,10 @@ it('favors the first learning device through chapter two without changing its ti
   const { run } = start()
   const device = game.rewards.item('experience-share')
   expect(device.rarity).toBe('rare')
-  expect(device.favored?.({ ...run, wins: 20 })).toBe(true)
-  expect(device.favored?.({ ...run, wins: 21 })).toBe(false)
+  expect(device.variantWeight?.({ ...run, wins: 20 })).toBe(2)
+  expect(device.variantWeight?.({ ...run, wins: 21 })).toBe(1)
   const equipped = game.rewards.grantRelic(run, device.id)
-  expect(device.favored?.(equipped)).toBe(false)
+  expect(device.variantWeight?.(equipped)).toBe(1)
   expect(device.targets(equipped)).toEqual(['party'])
   expect(device.targets(game.rewards.grantRelic(equipped, device.id))).toEqual([])
 })
@@ -1770,4 +1796,33 @@ it('keeps the compatible encounter when another slot and an archived team are ob
   expect(loaded.save.parked).toBeUndefined()
   expect(loaded.save.campaign).toEqual(old.campaign)
   expect(journeyBattleInput(game, journey(loaded.save.campaign))).toEqual(journeyBattleInput(game, next))
+})
+
+it('unlocks a medicine nature on the evolved member’s family and keeps the previous starter options', async () => {
+  const { emblemReward } = await import('../src/standard/emblem')
+  const { registerRewards, standardEconomy } = await import('../src')
+  const emblem = emblemReward(index)
+  const rewards = registerRewards({
+    ...standardEconomy,
+    weights: { ...standardEconomy.weights, emblem: 8, nature: 10 },
+    items: [...standardEconomy.items, emblem, ...specialtyItems(readNatureCatalog(data.natures), emblem)],
+  })
+  const content = { ...game, rewards }
+  const c = start()
+  c.run.team[0].species = 'pet_dilante'
+  c.run.phase = {
+    kind: 'reward',
+    sequence: 0,
+    round: 0,
+    offers: { free: ['nature.Modest'], shelf: [], bound: {}, sold: [] },
+  }
+  const market = marketWindow(content, c)
+  market.actions.execute(market.take('nature.Modest', c.run.team[0].id))
+  const next = market.actions.checkpoint.state
+  expect(next.run.team[0].nature).toBe('Modest')
+  const saved = checkpointFor(content, owner, 1, next)
+  const profile = restore(content, owner, saved).campaign.profile
+  expect(starterOptions(content, profile, 'dilan').natures).toEqual(['Hardy', 'Modest'])
+  expect(c.profile.collection.dilan.natures).toEqual(['Hardy'])
+  expect(profile.collection.dilan.candy).toBe(0)
 })

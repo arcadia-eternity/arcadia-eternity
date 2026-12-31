@@ -6,17 +6,27 @@ import RosterFilters from './RosterFilters.vue'
 import { useRosterIcons } from './useRosterIcons'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, ref, watch } from 'vue'
-import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import {
+  collectionGuide,
+  friendshipPerCandy,
+  departureCost,
+  starterRibbons,
+  type Profile,
+  type ExpeditionContent,
+} from '@arcadia-eternity/expedition'
 import { Lock, Check, Search } from '@element-plus/icons-vue'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { candySources, skillName, stats } from './labels'
+import { candySources, ribbonLabel, skillName, stats } from './labels'
+import ClearRibbon from './ClearRibbon.vue'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const guide = computed(() => collectionGuide(props.content, props.profile, skillName))
+const ribbons = computed(() => starterRibbons(props.profile))
+const earned = computed(() => guide.value.filter(g => ribbons.value.has(g.family)).length)
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
 const query = useExpeditionSearch()
 const filter = ref('all')
@@ -45,6 +55,8 @@ const matches = computed(() => {
       (fee.value && price !== Number(fee.value)) ||
       (filter.value === 'gate' && !g.gate) ||
       (filter.value === 'owned' && !owned) ||
+      (filter.value === 'earned' && !ribbons.value.has(g.family)) ||
+      (filter.value === 'unearned' && (!owned || ribbons.value.has(g.family))) ||
       (filter.value === 'missing' && owned)
     )
       return []
@@ -93,6 +105,9 @@ const hiddenMoves = computed(() =>
   active.value.moves.filter(
     move => form.value === active.value.forms[0] || !move.forms || move.forms.includes(form.value),
   ),
+)
+const companionHint = computed(() =>
+  props.content.companions.hint({ species: form.value, ability: species.value.ability[0] }),
 )
 const family = computed(() => props.content.family(chosen.value))
 const growth = new Map(world.spec.growth.map(edge => [edge.to, edge.level]))
@@ -172,13 +187,16 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
           <option value="all">全部</option>
           <option value="owned">已获得</option>
           <option value="missing">未获得</option>
+          <option value="earned">已获章</option>
+          <option value="unearned">未获章</option>
           <option value="gate">终章首领</option>
         </SeerSelect>
         <RosterFilters v-model:element="element" v-model:fee="fee" :elements="elements" :prices="prices" />
       </div>
       <div class="book-count">
-        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
-        ><span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
+        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong>
+        <strong class="ribbon-total"><ClearRibbon />通关 {{ earned }} / {{ guide.length }}</strong>
+        <span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
       </div>
       <div v-if="!matches.length" class="book-empty">
         <p>未找到精灵</p>
@@ -192,7 +210,13 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
           class="seer-avatar"
           :data-family="row.family"
           :aria-pressed="chosen === row.family"
-          :aria-label="world.name(row.id) + '，' + row.price + ' 费' + (row.owned ? '，已获得' : '，未获得')"
+          :aria-label="
+            world.name(row.id) +
+            '，' +
+            row.price +
+            ' 费' +
+            (row.owned ? '，已获得，' + ribbonLabel(ribbons, row.family) : '，未获得')
+          "
           @click="openFamily(row.family, row.id)"
         >
           <div class="seer-avatar-frame">
@@ -205,6 +229,7 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
             <b class="book-cost">{{ row.price }}</b><Check v-if="row.owned" class="book-owned" /><Lock v-else />
           </div>
           <small>{{ String(content.index.getSpecies(row.id).num).padStart(4, '0') }}</small>
+          <ClearRibbon v-if="ribbons.has(row.family)" class="corner" />
           <span>{{ world.name(row.id) }}</span>
         </button>
       </div>
@@ -250,6 +275,8 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
                 <text class="iv-value" :y="r.labelX ? 15 : 5" :x="r.labelX ? 0 : 20">{{ r.value }}</text>
               </g>
             </svg>
+            <p v-if="ribbons.has(chosen)" class="ribbon-total"><ClearRibbon />{{ ribbonLabel(ribbons, chosen) }}</p>
+            <p v-if="entry">亲密度 {{ (entry.friendship ?? 0) % friendshipPerCandy }}/{{ friendshipPerCandy }}</p>
             <h3>获取途径</h3>
             <ul v-if="active.sources.length">
               <li v-for="source in active.sources" :key="source">{{ source }}</li>
@@ -318,6 +345,7 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
           </p>
         </template>
         <ExpeditionTraits :abilities="species.ability" :emblems="species.emblem" />
+        <p v-if="companionHint">{{ companionHint }}</p>
         <h3 class="seer-section-title">升级技能</h3>
         <p v-if="!learned.length">暂无升级技能</p>
         <div class="book-moves">
@@ -353,3 +381,15 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
     </article>
   </div>
 </template>
+<style scoped>
+.book-count {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.ribbon-total {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffdf84;
+}
+</style>

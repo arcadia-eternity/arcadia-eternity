@@ -32,7 +32,7 @@ import { useBattleStage } from '@/composition/battle/useBattleStage'
 import { useBattleTimeline } from '@/composition/battle/useBattleTimeline'
 import { useBattleStartup } from '@/composition/battle/useBattleStartup'
 import { useBattleFinish } from '@/composition/battle/useBattleFinish'
-import { BattlePhase, type PlayerMessage } from '@arcadia-eternity/const'
+import { BattlePhase, type PetMessage, type PlayerMessage } from '@arcadia-eternity/const'
 import { computed, provide, ref, useTemplateRef, watch } from 'vue'
 import i18next from 'i18next'
 import koImage from '@/assets/battle/effects/battle-ko.svg'
@@ -59,6 +59,7 @@ interface Props {
   sceneBackground?: string
   skipLoadingScreen?: boolean
   spectatorMode?: boolean
+  fastPlayback?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -100,6 +101,7 @@ const { effectiveMotion, animating, emitter, battleRenderer, climaxEffectSide, c
   stage
 const { background, doubles, field, leftPlayerPets, rightPlayerPets, spriteTransition } = stage.media
 const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode, () => props.skipKnockout?.() ?? false)
+defineExpose({ showBattleEndUI })
 const {
   opponentDisconnected,
   selfDisconnected,
@@ -248,6 +250,8 @@ useDiagnosticSection('battle', () => ({
   animating: animating.value,
   reconnecting: reconnecting.value,
   renderer: battleRenderer.value,
+  leftMovie: stage.petSprites.value.left?.movieStatus,
+  rightMovie: stage.petSprites.value.right?.movieStatus,
   motion: effectiveMotion.value,
   loading: overallProgress.value,
   degraded: degradedResources.value.length,
@@ -265,18 +269,15 @@ const blockDetails = computed(
     !!pendingSurrender.value ||
     battleViewStore.showLogDetail,
 )
-const statsSide = ref<'left' | 'right'>()
-const statsPet = computed(() => {
-  if (!statsSide.value) return
-  const player = statsSide.value === 'left' ? currentPlayer.value : opponentPlayer.value
-  return player && store.getPetById(player.activePet)
-})
-watch([portrait, blockDetails, () => statsPet.value?.id], ([, blocked, id], [, , previous]) => {
-  if (!portrait.value || blocked || (previous && previous !== id)) statsSide.value = undefined
+const statsId = ref<PetMessage['id']>()
+const statsPet = computed(() => statsId.value && store.getPetById(statsId.value))
+const statsSide = computed(() => (currentPlayer.value?.team?.some(pet => pet.id === statsId.value) ? 'left' : 'right'))
+watch([portrait, blockDetails, statsPet], ([vertical, blocked, pet]) => {
+  if (!vertical || blocked || !pet) statsId.value = undefined
 })
 provide(
   battleTooltipsDisabledKey,
-  computed(() => blockDetails.value || !!statsSide.value),
+  computed(() => blockDetails.value || !!statsId.value),
 )
 
 function resetReplayAnimation() {
@@ -358,7 +359,7 @@ const navigateToHome = async () => {
         />
 
         <Transition name="drawer">
-          <PortraitSheet v-if="statsSide && statsPet" title="精灵属性" fixed @close="statsSide = undefined">
+          <PortraitSheet v-if="statsPet" title="精灵属性" fixed @close="statsId = undefined">
             <BattlePetStats :pet="statsPet" :side="statsSide" />
           </PortraitSheet>
         </Transition>
@@ -371,20 +372,30 @@ const navigateToHome = async () => {
             :style="{ opacity: isFullyLoaded ? 1 : 0 }"
           >
             <DoublesStatus
+              @stats="statsId = $event"
               v-if="currentPlayer?.activePets"
               :player="currentPlayer"
               side="left"
+              :portrait="portrait"
               :actor="actingPet?.id"
               :allied-pet="alliedPet"
-            />
+            >
+              <template v-if="$slots['player-badge']" #portrait-badge="{ pet }">
+                <slot name="player-badge" :pet="pet" />
+              </template>
+            </DoublesStatus>
             <BattleStatus
               v-else-if="currentPlayer"
               :player="currentPlayer"
               side="left"
               :portrait="portrait"
               :boss-segments="hudSegments"
-              @stats="statsSide = $event"
-            />
+              @stats="statsId = $event"
+            >
+              <template v-if="$slots['player-badge']" #portrait-badge="{ pet }">
+                <slot name="player-badge" :pet="pet" />
+              </template>
+            </BattleStatus>
             <div class="battle-hud__center">
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
@@ -403,7 +414,13 @@ const navigateToHome = async () => {
                 <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
-            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right">
+            <DoublesStatus
+              @stats="statsId = $event"
+              v-if="opponentPlayer?.activePets"
+              :player="opponentPlayer"
+              side="right"
+              :portrait="portrait"
+            >
               <template v-if="$slots['opponent-badge']" #portrait-badge="{ pet }">
                 <slot name="opponent-badge" :pet="pet" />
               </template>
@@ -414,7 +431,7 @@ const navigateToHome = async () => {
               side="right"
               :portrait="portrait"
               :boss-segments="hudSegments"
-              @stats="statsSide = $event"
+              @stats="statsId = $event"
             >
               <template #portrait-badge="{ pet }">
                 <slot name="opponent-badge" :pet="pet" />
@@ -530,7 +547,7 @@ const navigateToHome = async () => {
                   :style="{
                     zIndex: fighter.attacking ? Z_INDEX.DYNAMIC_ANIMATION : doubles ? undefined : Z_INDEX.PET_SPRITE,
                   }"
-                  :data-pet="doubles && fighter.id ? store.getPetById(fighter.id)?.name : undefined"
+                  :data-pet="doubles ? fighter.name : undefined"
                 >
                   <PetSprite
                     :ref="sprite => stage.bindFighter(fighter.key, sprite)"
@@ -647,6 +664,9 @@ const navigateToHome = async () => {
           @fullscreen="toggleFullscreen"
           @exit="navigateToHome"
         >
+          <template v-if="$slots.spectator" #spectator>
+            <slot name="spectator" />
+          </template>
           <template #extra="{ tab, close }">
             <slot
               name="commands"

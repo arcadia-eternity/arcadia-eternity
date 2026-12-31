@@ -42,6 +42,9 @@ test('skill details follow battle scale and stay above the command dock', async 
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(viewport)
+    // Before the resize observer runs, the shell and detail still agree on the previous scale.
+    const portrait = viewport.height > viewport.width
+    await expect(page.locator('.battle-shell')).toHaveClass(portrait ? /battle-portrait/ : /^(?!.*battle-portrait)/)
     await expect
       .poll(() =>
         tooltip.evaluate(el => {

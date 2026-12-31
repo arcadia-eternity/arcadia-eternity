@@ -3,6 +3,7 @@ import SeerButton from '@/components/SeerButton.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import DrawTicket from './DrawTicket.vue'
 import EggCradle from './EggCradle.vue'
+import { stats } from './labels'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -28,7 +29,11 @@ const featured = computed(() => props.content.family(banner(day, props.profile))
 const names = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 function eggName(egg: Egg) {
   const family = egg.target && props.content.find(egg.target)
-  return (family ? props.content.world!.name(family.starter) : names[egg.tier]) + '精元蛋'
+  return (
+    (family ? props.content.world!.name(family.starter) : names[egg.tier]) +
+    '精元蛋' +
+    (egg.focus ? ' · ' + stats[egg.focus] + '↑' : '')
+  )
 }
 const free = computed(() => capacity - props.profile.eggs.length)
 const queue = computed(() => [...props.profile.eggs].sort((a, b) => a.remaining - b.remaining))

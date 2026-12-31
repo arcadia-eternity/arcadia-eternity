@@ -4,6 +4,7 @@ import { experienceAt, type Member, type Run, type ExpeditionContent } from '@ar
 import ExpeditionMemberHeader from '../ExpeditionMemberHeader.vue'
 import VictoryNews from '../VictoryNews.vue'
 
+vi.mock('@/i18n/environment', () => ({ gameplayName: (_kind: string, _id: string, name: string) => name }))
 vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => ({ getSpecies: () => undefined }) }))
 vi.mock('../memberHp', () => ({ memberHpLabel: () => 'HP 20/20' }))
 vi.mock('@/components/PetIcon.vue', () => ({ default: { template: '<i />' } }))
@@ -50,15 +51,21 @@ it('shows which evolved form inherits a hatch without changing the hatched speci
   const content = {
     world: { name: (id: string) => (id === 'pet_yite' ? '伊特' : '冰伊特') },
     family: () => ({ starter: 'pet_yite' }),
+    index: { getNature: () => ({ name: '保守' }) },
     hiddenForms: (family: string, move: string) =>
       family === 'yite' && move === 'skill_hanbingjia' ? ['pet_bingyite'] : undefined,
   } as unknown as ExpeditionContent
   const run = {
     phase: { kind: 'reward' },
-    report: { income: 0, tickets: {}, growth: [], hatched: [{ family: 'yite', hidden: 'skill_hanbingjia' }] },
+    report: {
+      income: 0,
+      tickets: {},
+      growth: [],
+      hatched: [{ family: 'yite', nature: 'Modest', hidden: 'skill_hanbingjia' }],
+    },
   } as unknown as Run
   const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
-  expect(wrapper.text()).toContain('孵化 伊特')
+  expect(wrapper.text()).toContain('孵化 伊特 · 保守')
   expect(wrapper.text()).toContain('冰伊特专属')
   wrapper.unmount()
 })

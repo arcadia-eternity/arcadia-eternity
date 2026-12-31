@@ -11,6 +11,7 @@ import {
   type WebContents,
 } from 'electron'
 import { createFrameBroker, validFrameSize } from './swf-frame-broker.ts'
+import { bindSwfPixelRatio } from '../src/services/swf/resolution.ts'
 import { playbackFiles } from '../src/services/swf/playbackFiles.ts'
 import type { SwfBounds, SwfEvent, SwfFrameAck } from '../src/services/swf/protocol.ts'
 import type { DesktopFrameEvent } from './local-battle-ipc.ts'
@@ -249,7 +250,7 @@ export function createSwfHost({
           bytes.byteLength === bytes.buffer.byteLength
             ? bytes.buffer
             : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-        return [name, buffer] as const
+        return [name, name.startsWith('core.ruffle.') ? bindSwfPixelRatio(buffer) : buffer] as const
       }),
     )
     const runtime = Object.fromEntries(files)

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { packTar, unpackTar } from 'modern-tar'
 import { readShippedPacks } from '@arcadia-eternity/pack-loader/node'
+import { readBundledPacks } from '@arcadia-eternity/pack-loader/browser-install'
+import expedition from '../../../expedition/standard-packages.json' with { type: 'json' }
 import type { Page } from 'playwright/test'
 
 function fixture(body: Buffer) {
@@ -101,11 +103,13 @@ export async function prepareLocalBattle(
   const release = await (await page.request.get('/official-content/release.json')).json()
   const shared = new Set<string>()
   const dependencies = release.environments.find((entry: { id: string }) => entry.id === 'random-battle')?.packages
-  if (dependencies && Object.keys(dependencies).length > 1) {
-    for (const pack of await readShippedPacks(dependencies)) {
-      const json = (path: string) => JSON.parse(new TextDecoder().decode(pack.files.get(path)))
-      for (const resource of json(json('package.json').arcadia.presentation).resources) shared.add(resource.source)
-    }
+  // The expedition pins can differ from random battle. Both sets of archives
+  // keep the original media digests when this fixture substitutes base assets.
+  const packs = await readBundledPacks(expedition.extensions)
+  const shipped = dependencies && Object.keys(dependencies).length > 1 ? await readShippedPacks(dependencies) : []
+  for (const pack of [...shipped, ...packs]) {
+    const json = (path: string) => JSON.parse(new TextDecoder().decode(pack.files.get(path)))
+    for (const resource of json(json('package.json').arcadia.presentation).resources) shared.add(resource.source)
   }
   function patchMedia(resource: { source: string; sha256?: string }) {
     if (shared.has(resource.source)) return

@@ -3,18 +3,20 @@ import SeerButton from '@/components/SeerButton.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
 import SeerRange from '@/components/SeerRange.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
+import { swfQualityOptions } from '@/services/swf/quality'
 import DebugExport from '@/components/DebugExport.vue'
 
 import { distribution } from '@/services/mediaDistribution'
 import { natureTranslation } from '@/i18n/environment'
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
 import { Setting } from '@element-plus/icons-vue'
-import { useGameSettingStore } from '@/stores/gameSetting'
+import { switchSettingsKey, useGameSettingStore } from '@/stores/gameSetting'
 import { useVolumeControls } from '@/composition/mediaVolume'
 
 const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
 const open = ref(false)
+const switches = inject(switchSettingsKey, undefined)
 const audio = useVolumeControls(settings)
 const channels = [
   { label: '音乐', mute: 'musicMute', volume: 'musicVolume' },
@@ -26,7 +28,14 @@ function show() {
 </script>
 <template>
   <slot name="trigger" :show="show">
-    <SeerButton variant="glass" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="show">
+    <SeerButton
+      variant="glass"
+      class="gear"
+      aria-label="游戏设置"
+      title="游戏设置"
+      aria-haspopup="dialog"
+      @click="show"
+    >
       <Setting aria-hidden="true" />
     </SeerButton>
   </slot>
@@ -49,15 +58,20 @@ function show() {
                 v-model="audio[channel.mute]"
             /></label>
           </div>
-          <SeerRange
-            v-if="audio.adjustable"
-            v-model="settings[channel.volume]"
-            :aria-label="channel.label + '音量'"
-          />
+          <SeerRange v-if="audio.adjustable" v-model="settings[channel.volume]" :aria-label="channel.label + '音量'" />
         </div>
       </div>
       <div class="options">
         <slot />
+        <fieldset v-if="switches" class="seer-inset">
+          <legend>单打规则 · 下一场生效</legend>
+          <label class="seer-field"
+            >击破奖励换宠<input type="checkbox" class="seer-switch" v-model="switches.allowFaintSwitch"
+          /></label>
+          <label class="seer-field"
+            >击破后换宠时选招<input type="checkbox" class="seer-switch" v-model="switches.simultaneousSwitchSkills"
+          /></label>
+        </fieldset>
         <label class="seer-field"
           >性格译名<SeerSelect v-model="natureTranslation">
             <option value="seer2">赛尔号 2</option>
@@ -68,6 +82,11 @@ function show() {
           精灵表现<SeerSelect v-model="settings.battleRenderer">
             <option value="swf">动态模型</option>
             <option value="image">纯图片战斗</option>
+          </SeerSelect>
+        </label>
+        <label v-if="!staticRenderer && settings.battleRenderer === 'swf'" class="seer-field">
+          渲染分辨率<SeerSelect v-model="settings.swfQuality">
+            <option v-for="(label, mode) in swfQualityOptions" :key="mode" :value="mode">{{ label }}</option>
           </SeerSelect>
         </label>
         <label class="seer-field">

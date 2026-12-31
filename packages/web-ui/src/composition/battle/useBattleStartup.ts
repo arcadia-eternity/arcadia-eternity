@@ -21,7 +21,12 @@ export function useBattleStartup({
   setupDisconnectHandlers,
   snapshotSelection,
 }: {
-  props: { readonly replayMode: boolean; readonly localReportId?: string; readonly skipLoadingScreen?: boolean }
+  props: {
+    readonly replayMode: boolean
+    readonly localReportId?: string
+    readonly skipLoadingScreen?: boolean
+    readonly spectatorMode?: boolean
+  }
   stage: BattleStage
   timeline: ReturnType<typeof useBattleTimeline>
   battleEntered: Ref<boolean>
@@ -220,6 +225,15 @@ export function useBattleStartup({
   }
 
   // Start the handshake after preparation and, if shown, the loading screen exit.
+  async function showStarters() {
+    stage.entering = true
+    petsShown.value = true
+    try {
+      await initialPetEntryAnimation()
+    } finally {
+      stage.entering = false
+    }
+  }
   let startupRunning = false
   async function enterBattle() {
     if (startupRunning || battleEntered.value) return
@@ -233,6 +247,15 @@ export function useBattleStartup({
       // The other client may still be preparing its starting sprites.
       const handshakeTimeoutMs = 15 * 60_000
       const isPlayer = store.battleState?.players.some(player => player.id === store.playerId)
+      // A local AI match starts attacking as soon as ready() is sent. Both
+      // starters are known up front so finish their entrances before that call.
+      const autoSpectator = props.spectatorMode && store.battleSource === 'local'
+      if (autoSpectator && !playerReadySent) {
+        await withDeadline(checkPetSpritesReady(), 8000).catch(() => {})
+        if (battleDisposed) return
+        await showStarters()
+        if (battleDisposed) return
+      }
       if (isPlayer && !playerReadySent) {
         await withDeadline(store.ready(), handshakeTimeoutMs, '对战连接超时')
         if (battleDisposed) return
@@ -261,13 +284,7 @@ export function useBattleStartup({
       // A revealed starter may still be loading; enter with whatever has arrived.
       await withDeadline(checkPetSpritesReady(true), revealGraceMs).catch(() => {})
       if (battleDisposed) return
-      stage.entering = true
-      petsShown.value = true
-      try {
-        await initialPetEntryAnimation()
-      } finally {
-        stage.entering = false
-      }
+      if (!autoSpectator) await showStarters()
       battleEntered.value = true
     } catch (cause) {
       if (!battleDisposed) {

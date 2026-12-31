@@ -1,4 +1,7 @@
-import { thunderDuel, thunderEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
+import { arenaExtension, arenaForms } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
+import { arenaPolicies } from './standard/arenaFighters'
+import { challengePolicies } from './standard/challengePolicies'
+import { thunderDuel, thunderExtension } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
@@ -32,11 +35,13 @@ import {
   plannerId,
   finaleEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/standard/finale'
+import { starPolicies } from './standard/starPolicies'
 import { bossPolicies } from './standard/bosses'
 import {
   extendBosses,
   bossEffects,
   bossEffectId,
+  starBleed,
 } from '@arcadia-eternity/expedition-assets/battle/standard/bossEffects'
 import type { WorldDefinition } from './world/registry'
 import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
@@ -54,6 +59,7 @@ export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
   underworld,
+  ...arenaForms.map(([mark]) => mark),
   gemMark,
   guardian,
   guardianBreak,
@@ -67,27 +73,36 @@ const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
+  arenaExtension,
   forms,
   captureExtension,
   combatRelics,
   trialCounters,
+  thunderExtension,
   {
     extend: extendObjectives,
     effects: objectiveEffects,
-    effectIds: [objectiveEffectId, tailwindEffectId, thunderEffectId],
+    effectIds: [objectiveEffectId, tailwindEffectId],
   },
   {
     extend: extendBosses,
     effects: bossEffects,
-    effectIds: [plannerId, finaleEffectId, bossEffectId, guardianEffectId, breakEffectId],
+    effectIds: [plannerId, finaleEffectId, starBleed, bossEffectId, guardianEffectId, breakEffectId],
   },
 ]
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.7',
+  revision: 'expedition.gems.10',
   actions: captureExtension.actions,
-  policies: { ...bossPolicies, ...trainerPolicies, [thunderDuel]: thunderPolicy },
+  policies: {
+    ...arenaPolicies,
+    ...bossPolicies,
+    ...starPolicies,
+    ...trainerPolicies,
+    ...challengePolicies,
+    [thunderDuel]: thunderPolicy,
+  },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
     layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),
@@ -142,7 +157,7 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-11',
+      revision: standardEconomy.revision + '-journey-12',
       partnerShare: 0.55,
       legendaryPartnerShare: 1 / 3,
       drawWeight(item, wins, team) {

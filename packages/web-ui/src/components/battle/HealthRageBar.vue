@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, useId, useTemplateRef, watch, type Ref } from 'vue'
 import { useMediaQuery, useMutationObserver } from '@vueuse/core'
-import { shieldAmount, type ShieldLayer } from './shieldLayers'
+import type { ShieldLayer } from './shieldLayers'
 import ModifiedValue from './ModifiedValue.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
 import type { PetMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
@@ -174,7 +174,7 @@ const dividers = computed(
       stop: false,
     })),
 )
-const shield = computed(() => shieldAmount(props.shields ?? []))
+const shield = computed(() => props.shields?.reduce((sum, layer) => sum + layer.amount, 0) ?? 0)
 const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + shield.value))
 const fraction = useMeterTimeline(computed(() => (39 * props.current) / capacity.value))
 const ice = useMeterTimeline(computed(() => 39 * Math.min(1, shield.value / capacity.value)))

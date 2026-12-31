@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, shallowReactive, watch } from 'vue'
 import BattleLogEntry from './BattleLogEntry.vue'
 import BattleGlyph from './BattleGlyph.vue'
 import { BattleMessageType as Message } from '@arcadia-eternity/const'
-import { useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
+import { useBattleLogFormatter, type FormattedBattleMessage } from '@/composition/useBattleLogFormatter'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useBattleViewStore } from '@/stores/battleView'
 import { useBattleStore } from '@/stores/battle'
@@ -12,24 +12,7 @@ const props = defineProps<{ compact?: boolean }>()
 const gameSettingStore = useGameSettingStore()
 const battleViewStore = useBattleViewStore()
 const battleStore = useBattleStore()
-const { format } = useBattleLogFormatter()
-
-// Pair damage only with its recorded cast, never the last skill seen on screen.
-const formattedMessages = computed(() => {
-  const casts = new Map<number, string>()
-  return battleStore.log
-    .filter(msg => gameSettingStore.visibleLogTypes.has(msg.type))
-    .map(msg => {
-      const row = format(msg)
-      if (msg.type === Message.SkillUse && msg.sequenceId !== undefined && row.summary)
-        casts.set(msg.sequenceId, row.summary)
-      if (msg.type === Message.Damage && msg.data.skillSequenceId !== undefined) {
-        const cast = casts.get(msg.data.skillSequenceId)
-        if (cast) return { ...row, summary: cast + ' → ' + row.summary }
-      }
-      return row
-    })
-})
+const { format, localName } = useBattleLogFormatter()
 
 // Round bookkeeping often arrives immediately after a hit. Keep its outcome readable.
 const bookkeeping = new Set([
@@ -42,23 +25,66 @@ const bookkeeping = new Set([
   Message.MarkUpdate,
   Message.EffectApply,
 ])
-const latest = computed(() => {
-  const rows = formattedMessages.value
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const row = rows[i]
-    if (row.content && !bookkeeping.has(row.type)) return row.summary ?? row.content
-  }
-  return rows.at(-1)?.content
-})
-const logContainerRef = ref<HTMLElement | null>(null)
+
+// Sealed blocks keep their DOM and never have to be diffed when a new hit arrives.
+const blockSize = 64
+const blocks = shallowReactive<FormattedBattleMessage[][]>([])
+const count = computed(() => (blocks.length ? (blocks.length - 1) * blockSize + blocks.at(-1)!.length : 0))
+const casts = new Map<number, string>()
+const lastOutcome = ref<string>()
+const latest = computed(() => lastOutcome.value ?? blocks.at(-1)?.at(-1)?.content)
+const visibleTypes = computed(() => new Set(gameSettingStore.visibleLogTypes))
+
 watch(
-  () => (props.compact ? 0 : formattedMessages.value.length),
-  async () => {
-    await nextTick()
-    if (logContainerRef.value) {
-      logContainerRef.value.scrollTop = logContainerRef.value.scrollHeight
+  () => ({
+    length: battleStore.log.length,
+    last: battleStore.log.at(-1),
+    types: visibleTypes.value,
+    name: localName?.value,
+  }),
+  (current, previous) => {
+    const log = battleStore.log
+    // Live events append. A replay seek replaces the log in place, even on forward seeks.
+    const append =
+      previous &&
+      previous.length > 0 &&
+      previous.length < current.length &&
+      previous.last === log[previous.length - 1] &&
+      previous.types === current.types &&
+      previous.name === current.name
+    if (!append) {
+      blocks.length = 0
+      casts.clear()
+      lastOutcome.value = undefined
+    }
+    for (let i = append ? previous.length : 0; i < current.length; i++) {
+      const msg = log[i]
+      if (!current.types.has(msg.type)) continue
+      let row = format(msg)
+      // Pair damage only with its recorded cast, never the last skill seen on screen.
+      if (msg.type === Message.SkillUse && msg.sequenceId !== undefined && row.summary)
+        casts.set(msg.sequenceId, row.summary)
+      if (msg.type === Message.Damage && msg.data.skillSequenceId !== undefined) {
+        const cast = casts.get(msg.data.skillSequenceId)
+        if (cast) row = { ...row, summary: cast + ' → ' + row.summary }
+      }
+      if (row.content && !bookkeeping.has(row.type)) lastOutcome.value = row.summary ?? row.content
+      const block = blocks.at(-1)
+      if (block && block.length < blockSize) block.push(row)
+      else blocks.push(shallowReactive([row]))
     }
   },
+  { immediate: true },
+)
+
+const logContainerRef = ref<HTMLElement | null>(null)
+watch(
+  () => (props.compact ? 0 : count.value),
+  () => {
+    const list = logContainerRef.value
+    if (list) list.scrollTop = list.scrollHeight
+  },
+  { flush: 'post' },
 )
 </script>
 
@@ -69,7 +95,7 @@ watch(
   <section v-else data-testid="battle-log-panel" class="battle-log">
     <header class="battle-log__header">
       <span><BattleGlyph name="log" />战斗记录</span>
-      <span class="battle-log__count">{{ formattedMessages.length }} 条</span>
+      <span class="battle-log__count">{{ count }} 条</span>
       <button
         class="battle-log__expand"
         title="日志详情"
@@ -87,8 +113,10 @@ watch(
       role="log"
       aria-label="战斗记录"
     >
-      <p v-if="!formattedMessages.length" class="battle-log__empty">等待战斗开始</p>
-      <BattleLogEntry v-for="(msg, index) in formattedMessages" :key="msg.receivedAt + index" :message="msg" />
+      <p v-if="!count" class="battle-log__empty">等待战斗开始</p>
+      <div v-for="(block, index) in blocks" :key="index" v-memo="[block, block.length]">
+        <BattleLogEntry v-for="(msg, offset) in block" :key="offset" :message="msg" />
+      </div>
     </div>
   </section>
 </template>

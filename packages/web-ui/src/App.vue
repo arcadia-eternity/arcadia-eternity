@@ -148,6 +148,11 @@
           <!-- 游戏设置标签页 -->
           <el-tab-pane label="游戏" name="game">
             <el-form :label-width="isMobile ? '70px' : '80px'">
+              <el-form-item v-if="!distribution.staticRenderer" label="渲染分辨率">
+                <SeerSelect v-model="gameDraft.swfQuality" class="w-full">
+                  <option v-for="(label, mode) in swfQualityOptions" :key="mode" :value="mode">{{ label }}</option>
+                </SeerSelect>
+              </el-form-item>
               <el-form-item label="背景图片">
                 <SeerSelect v-model="gameDraft.background" class="w-full">
                   <option value="random">随机</option>
@@ -338,6 +343,8 @@ import { usePlayerStore } from './stores/player'
 import { usePetStorageStore } from './stores/petStorage'
 import { useResourceStore } from './stores/resource'
 import { useServerStateStore } from './stores/serverState'
+import { distribution } from '@/services/mediaDistribution'
+import { swfQualityOptions } from '@/services/swf/quality'
 import { useSettingsDialog } from './app/settingsDialog'
 import { useVolumeControls } from './composition/mediaVolume'
 import { usePrivateRoomStore } from './stores/privateRoom'

@@ -6,6 +6,7 @@ import { nanoid } from 'nanoid'
 import RosterFilters from './RosterFilters.vue'
 import { useRosterIcons } from './useRosterIcons'
 import { useExpeditionSearch } from './useExpeditionSearch'
+import StoryDialog from './StoryDialog.vue'
 import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
@@ -15,6 +16,7 @@ import { computed, provide, nextTick, ref, watch } from 'vue'
 
 import {
   starterOptions,
+  starterRibbons,
   meetsMoveLevel,
   climaxLevel,
   previewStarterGender,
@@ -24,6 +26,9 @@ import {
   createDiscount,
   createHiddenUnlock,
   createHatchery,
+  eggFocus,
+  type EggFocus,
+  friendshipPerCandy,
   departureCost,
   type ExpeditionContent,
   type Profile,
@@ -36,20 +41,26 @@ import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
 import GenderIcon from '@/components/GenderIcon.vue'
 import { genderNames } from '@/utils/genderLabels'
-import { candySources, skillName, stats } from './labels'
+import { candySources, ribbonLabel, skillName, stats } from './labels'
+import ClearRibbon from './ClearRibbon.vue'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
-const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
+const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string, story?: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
 const world = content.world!
 const seed = nanoid()
 const budget = world.spec.budget
+const choosingStory = ref(false)
+const story = ref('')
+const selectedStory = computed(() => world.spec.stories.find(s => s.id === story.value))
 const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
 const capturedOnly = ref(false)
+const unearnedOnly = ref(false)
+const ribbons = computed(() => starterRibbons(props.profile))
 const hasCaptures = computed(() => Object.values(props.profile.collection).some(o => o.captured > 0))
 const grid = ref<HTMLElement>()
 const details = ref<HTMLElement>()
@@ -88,6 +99,8 @@ const hint = computed(() =>
 const reduction = createDiscount(content)
 const unlock = createHiddenUnlock(content)
 const { exchange } = createHatchery(content)
+const focus = ref<EggFocus | ''>('')
+const exchangeArgs = computed(() => (focus.value ? [current.value, focus.value] : [current.value]))
 const discount = computed(() => family.value.discounts[entry.value.discounts])
 const joined = computed(() => team.value.includes(current.value))
 const names = new Map<string, string[]>()
@@ -112,6 +125,7 @@ watch(prices, values => {
 })
 const results = computed(() =>
   roster.value.filter(o => {
+    if (unearnedOnly.value && ribbons.value.has(o.id)) return false
     if (capturedOnly.value && !props.profile.collection[o.id].captured) return false
     if (element.value && !effectiveElements(o.s, data.rules?.mechanics?.dualElements).includes(element.value))
       return false
@@ -124,10 +138,15 @@ const results = computed(() =>
     return !query.value || names.get(o.id)?.some(n => n.toLowerCase().includes(query.value.toLowerCase()))
   }),
 )
-watch([query, element, fee, capturedOnly], () => {
+watch([query, element, fee, capturedOnly, unearnedOnly], () => {
   if (grid.value) grid.value.scrollTop = 0
+  if (unearnedOnly.value && results.value.length && !results.value.some(o => o.id === current.value)) {
+    prepareChoice(results.value[0].id)
+    current.value = results.value[0].id
+  }
 })
 watch(current, () => {
+  focus.value = ''
   pendingUnlock.value = pinned.value = preview.value = ''
   if (details.value) details.value.scrollTop = 0
 })
@@ -136,6 +155,7 @@ function clearFilters() {
   element.value = ''
   fee.value = ''
   capturedOnly.value = false
+  unearnedOnly.value = false
 }
 
 const { vRosterIcon, showIcon } = useRosterIcons('160px')
@@ -204,6 +224,7 @@ function launch() {
     'depart',
     team.value.map(id => choices.value[id]),
     seed,
+    story.value || undefined,
   )
 }
 </script>
@@ -215,22 +236,52 @@ function launch() {
       <button class="quick-team seer-btn seer-btn--clear" :disabled="busy" @click="selectTeam">
         {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
       </button>
+      <button class="story" aria-haspopup="dialog" :disabled="busy" @click="choosingStory = true">
+        {{ selectedStory ? '终章 · ' + world.name(selectedStory.final.species) : '随机剧本' }}
+      </button>
       <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>
+    <StoryDialog
+      v-if="choosingStory"
+      v-model="story"
+      :content="content"
+      :profile="profile"
+      @close="choosingStory = false"
+    />
     <div class="library seer-arena" :class="{ compact }">
-      <div v-if="!compact || hasCaptures" class="filters">
+      <div v-if="!compact || hasCaptures || ribbons.size" class="filters">
         <template v-if="!compact">
           <label
-            ><Search /><input class="seer-input" v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
+            ><Search /><input
+              class="seer-input"
+              v-model.trim="query"
+              aria-label="搜索精灵"
+              type="search"
+              placeholder="名称或编号"
           /></label>
           <RosterFilters v-model:element="element" v-model:fee="fee" :elements="elements" :prices="prices">
             <option value="available">可加入</option>
           </RosterFilters>
         </template>
-        <button class="seer-tab" v-if="hasCaptures" :aria-pressed="capturedOnly" @click="capturedOnly = !capturedOnly">
-          已捕捉
-        </button>
+        <div v-if="hasCaptures || ribbons.size" class="toggles">
+          <button
+            class="seer-tab"
+            v-if="hasCaptures"
+            :aria-pressed="capturedOnly"
+            @click="capturedOnly = !capturedOnly"
+          >
+            已捕捉
+          </button>
+          <button
+            class="seer-tab"
+            v-if="ribbons.size"
+            :aria-pressed="unearnedOnly"
+            @click="unearnedOnly = !unearnedOnly"
+          >
+            未获章
+          </button>
+        </div>
       </div>
       <div v-if="!results.length" class="empty">
         <p>没有符合条件的伙伴</p>
@@ -243,7 +294,15 @@ function launch() {
           v-roster-icon
           class="seer-slot"
           :data-family="o.id"
-          :aria-label="o.name + '，' + o.price + ' 费' + (team.includes(o.id) ? '，已入队' : '')"
+          :aria-label="
+            o.name +
+            '，' +
+            o.price +
+            ' 费' +
+            (team.includes(o.id) ? '，已入队' : '') +
+            '，' +
+            ribbonLabel(ribbons, o.id)
+          "
           :aria-pressed="o.id === current"
           @click="select(o.id)"
         >
@@ -254,6 +313,7 @@ function launch() {
             :species="data.getSpecies(o.s.id)"
             :id="o.s.num"
           />
+          <ClearRibbon v-if="ribbons.has(o.id)" class="corner" />
           <span>{{ o.name }}</span>
         </button>
       </div>
@@ -282,6 +342,9 @@ function launch() {
             <option v-for="g in selected.genders" :key="g" :value="g">{{ genderNames[g] }}</option>
           </SeerSelect>
           <strong>{{ selected.cost }} 费</strong>
+          <small v-if="ribbons.has(current)" class="clear-count"
+            ><ClearRibbon />{{ ribbonLabel(ribbons, current) }}</small
+          >
         </div>
         <label class="nature"
           >性格<SeerSelect v-model="choice.nature" aria-label="性格">
@@ -334,7 +397,11 @@ function launch() {
           <ExpeditionSkill :content="content" :move="pinned || preview" />
         </div>
         <div class="candy">
-          <span>糖果 × {{ entry.candy }}</span>
+          <span
+            >糖果 × {{ entry.candy }} · 亲密度 {{ (entry.friendship ?? 0) % friendshipPerCandy }}/{{
+              friendshipPerCandy
+            }}</span
+          >
           <button
             class="seer-tab"
             v-if="discount"
@@ -343,14 +410,22 @@ function launch() {
           >
             降费 −{{ discount.price }}
           </button>
-          <button
-            class="seer-tab"
-            v-if="family.egg"
-            :disabled="busy || !exchange.canExecute(profile, [current])"
-            @click="emit('profile', exchange.execute(profile, [current]))"
-          >
-            兑蛋 −{{ family.egg.candy }}
-          </button>
+          <div v-if="family.egg" class="egg-exchange">
+            <label
+              >培养倾向
+              <SeerSelect v-model="focus" aria-label="培养倾向" :disabled="busy">
+                <option value="">随机</option>
+                <option v-for="stat in eggFocus.options" :key="stat" :value="stat">{{ stats[stat] }}↑</option>
+              </SeerSelect>
+            </label>
+            <button
+              class="seer-tab"
+              :disabled="busy || !exchange.canExecute(profile, exchangeArgs)"
+              @click="emit('profile', exchange.execute(profile, exchangeArgs))"
+            >
+              兑蛋 −{{ family.egg.candy }}
+            </button>
+          </div>
           <small>{{ candySources }}</small>
         </div>
         <HiddenLearning :key="current" :content="content" :profile="profile" :species="family.starter">
@@ -366,7 +441,8 @@ function launch() {
             <div v-if="pendingUnlock === skill" class="unlock seer-inset seer-scan">
               <ExpeditionSkill :content="content" :move="skill" />
               <SeerButton
-                variant="reflect" tone="gold"
+                variant="reflect"
+                tone="gold"
                 :disabled="busy || !unlock.canExecute(profile, [current, skill])"
                 @click="emit('profile', unlock.execute(profile, [current, skill]))"
               >
@@ -423,7 +499,9 @@ function launch() {
         <span v-for="n in 6 - team.length" :key="n" aria-hidden="true"></span>
       </div>
       <SeerButton
-        variant="reflect" tone="gold" class="launch"
+        variant="reflect"
+        tone="gold"
+        class="launch"
         :disabled="busy || !team.length || cost > budget || team.some(id => !hasOpeningMove(id))"
         @click="launch"
       >
