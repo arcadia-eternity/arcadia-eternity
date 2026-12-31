@@ -38,6 +38,16 @@ function publish(value: number) {
   for (const listener of listeners) listener(value)
 }
 
+let lastFps: number | undefined
+export function swfQualitySnapshot() {
+  return {
+    mode: swfQuality.value,
+    pixelRatio: ratio === 0 ? window.devicePixelRatio : ratio,
+    observing: listeners.size,
+    lastWindowFps: lastFps,
+  }
+}
+
 function sample(now: number) {
   frame = requestAnimationFrame(sample)
   if (document.hidden || !previous || now - previous > 1000) {
@@ -51,6 +61,7 @@ function sample(now: number) {
   frames++
   if (ratio === undefined || now - start < 1000) return
   const fps = (frames * 1000) / (now - start)
+  lastFps = Math.round(fps)
   start = now
   frames = 0
   if (promotedAt !== undefined && playbackMs - promotedAt > 10_000) {
@@ -103,6 +114,7 @@ watch(
     retries.clear()
     promotedAt = undefined
     playbackMs = 0
+    lastFps = undefined
     ratio = undefined
     if (listeners.size) resumeSampling()
   },

@@ -1,3 +1,4 @@
+import { playerSnapshot } from '../playerDiagnostics'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schema from '@arcadia-eternity/schema'
 import { createSwfPlayer } from '../adapter'
@@ -126,8 +127,10 @@ describe('owned desktop canvas playback', () => {
     finish()
     await rejected
     h.ready()
+    expect(playerSnapshot().active).toMatchObject([{ backend: 'desktop', stage: 'waiting-frame' }])
     h.frame(h.image())
     await expect(replacement).resolves.toEqual(['待机', '物理攻击'])
+    expect(playerSnapshot().active).toMatchObject([{ stage: 'ready', states: 2, frames: 1, width: 1600, height: 900 }])
     expect(h.bridge.create).toHaveBeenCalledOnce()
     expect(h.bridge.dispose).not.toHaveBeenCalled()
     h.player.dispose()

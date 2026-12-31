@@ -1,3 +1,4 @@
+import { trackPlayer } from './playerDiagnostics'
 import { observeSwfRatio } from './quality'
 import { validateSwfFile } from '@arcadia-eternity/schema'
 import { readSwfRuntime } from './assets'
@@ -90,9 +91,11 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     if (acknowledgements.size > 64) acknowledgements.delete(acknowledgements.values().next().value!)
     if (typeof desktop?.ackFrame === 'function') desktop.ackFrame({ instance, task: value.task, frame: value.frame })
   }
+  let diagnostics: ReturnType<typeof trackPlayer> | undefined
   const finishReady = () => {
     if (!pendingReady || (desktop && paintedTask !== task)) return
     if (timer) clearTimeout(timer)
+    diagnostics?.ready(pendingReady.length)
     resolve?.(pendingReady)
     resolve = undefined
     reject = undefined
@@ -117,6 +120,8 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
   }
   const desktop = (window as Window & { arcadiaSwf?: DesktopBridge }).arcadiaSwf
   const cleanup = () => {
+    diagnostics?.finish('disposed')
+    diagnostics = undefined
     loading?.abort()
     if (timer) clearTimeout(timer)
     port?.close()
@@ -140,6 +145,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
   }
   const fail = (message: string, notify = true) => {
     if (disposed) return
+    diagnostics?.finish('failed')
     if (notify) onEvent({ v: 1, instance, task, seq: ++incoming, type: 'error', message: message.slice(0, 240) })
     if (boundsFrame !== undefined) cancelAnimationFrame(boundsFrame)
     boundsFrame = undefined
@@ -179,6 +185,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
         send({ ...command({ type: 'configure' }), bounds: pendingConfiguration } as SwfCommand)
         pendingConfiguration = undefined
       }
+      if (desktop && paintedTask !== task) diagnostics?.stage('waiting-frame')
       pendingReady = value.states
       finishReady()
     }
@@ -207,6 +214,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       }
       context.clearRect(value.x, value.y, value.width, value.height)
       context.drawImage(bitmap, value.x, value.y)
+      diagnostics?.paint(canvas.width, canvas.height)
       paintedTask = task
       finishReady()
     } catch {
@@ -267,6 +275,8 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       task++
       incoming = 0
       const loadingTask = task
+      const attempt = trackPlayer(desktop ? 'desktop' : 'iframe', bytes.movie.byteLength, !!bytes.timeline)
+      diagnostics = attempt
       nativeLoaded = false
       loading = new AbortController()
       const ready = new Promise<string[]>((yes, no) => {
@@ -282,6 +292,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
         observeSwfRatio(updateRatio, loading.signal)
         sentRatio = ratio
         const load = { ...command({ type: 'load' }), bytes, runtime, ratio } as SwfCommand
+        attempt.stage('creating')
         if (desktop) {
           if (
             typeof desktop.onFrame !== 'function' ||
@@ -300,6 +311,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
           if (disposed || loadingTask !== task) throw new Error('Playback replaced')
           nativeReady = true
           if (boundsFrame === undefined) updateNativeBounds()
+          attempt.stage('loading')
           send(load)
         } else {
           frame = document.createElement('iframe')
@@ -320,9 +332,10 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
             port = channel.port1
             port.onmessage = e => receive(e.data)
             port.start()
-            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas: prefersCanvas() }, '*', [
-              channel.port2,
-            ])
+            const preferCanvas = prefersCanvas()
+            attempt.preferCanvas(preferCanvas)
+            attempt.stage('loading')
+            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas }, '*', [channel.port2])
             port.postMessage(load)
           }
           element.append(child)

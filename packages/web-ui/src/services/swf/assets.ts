@@ -15,10 +15,28 @@ const reloadFiles = new Set<string>()
 const pending = new SharedReads<ArrayBuffer>()
 const ready = new Map<string, ArrayBuffer>()
 let runtimeBytes = 0
+let hits = 0
+export function swfRuntimeSnapshot() {
+  return {
+    desktopBridge: hasNativePlayer(),
+    cachedRuntimeFiles: runtimeFiles.filter(name => ready.has(name)).length,
+    wasm: typeof WebAssembly !== 'undefined',
+    playbackFilesReady: typeof WebAssembly !== 'undefined' && playbackFiles().every(name => ready.has(name)),
+    runtimeBytes: runtimeFiles.reduce((sum, name) => sum + (ready.get(name)?.byteLength ?? 0), 0),
+    hits,
+    pending: pending.size,
+    integrityRetries: reloadFiles.size,
+    movieContainer: ready.has('container'),
+    timelineContainer: ready.has('timeline'),
+  }
+}
 async function readPlayerFile(name: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const hit = ready.get(name)
-  if (hit) return hit
+  if (hit) {
+    hits++
+    return hit
+  }
   return pending
     .get(name, name, async readSignal => {
       const bytes =

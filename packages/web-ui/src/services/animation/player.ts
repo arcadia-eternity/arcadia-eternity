@@ -1,3 +1,4 @@
+import { traceSwfPlaybackError, trackSwfLoad } from '../diagnostics'
 import { createSwfPlayer } from '../swf/adapter'
 import { flashBattleTransform, layoutSwfBattleLayer } from './seerLayout'
 import { loadMedia, readAnimationBytes, type MediaSource } from '../mediaLoader'
@@ -47,28 +48,42 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
   if (battleTimeline) layoutSwfBattleLayer(layer)
   let logical = '',
     actual = ''
+  let ready = false
   const player = (input.swfPlayer ?? createSwfPlayer)(layer, event => {
     if (event.type === 'ready') return
-    if (event.type === 'error') return emit({ type: 'error' })
+    if (event.type === 'error') {
+      // During startup the adapter also rejects load() with the same error.
+      if (ready && !signal.aborted) traceSwfPlaybackError(event.message)
+      return emit({ type: 'error' })
+    }
     emit({ ...event, state: event.state === actual ? logical : event.state })
   })
   let supported: string[] = []
   return {
     async load() {
-      const bytes = timeline
-        ? await Promise.all([readAnimationBytes(source, 'swf', signal), readSwfContainer(signal, true)]).then(
-            ([movie, container]) => ({ movie, container, timeline: input.preview ?? flashBattleTransform }),
-          )
-        : await loadMedia('swf', source, signal, 'deferred')
-      signal.throwIfAborted()
-      supported = await player.load(bytes)
-      if (!supported.length) throw Error('动画缺少可用动作')
-      if (timeline && actions?.待机) await player.setState('待机', undefined, actions.待机)
-      const extra = SWF_STATES.filter(state => {
-        const clip = actions?.[state]
-        return clip && (timeline || supported.includes(clip))
-      })
-      return [...new Set([...supported, ...extra])]
+      const progress = trackSwfLoad(signal)
+      try {
+        const bytes = timeline
+          ? await Promise.all([readAnimationBytes(source, 'swf', signal), readSwfContainer(signal, true)]).then(
+              ([movie, container]) => ({ movie, container, timeline: input.preview ?? flashBattleTransform }),
+            )
+          : await loadMedia('swf', source, signal, 'deferred')
+        signal.throwIfAborted()
+        progress.starting()
+        supported = await player.load(bytes)
+        if (!supported.length) throw Error('动画缺少可用动作')
+        if (timeline && actions?.待机) await player.setState('待机', undefined, actions.待机)
+        const extra = SWF_STATES.filter(state => {
+          const clip = actions?.[state]
+          return clip && (timeline || supported.includes(clip))
+        })
+        ready = true
+        progress.ready()
+        return [...new Set([...supported, ...extra])]
+      } catch (error) {
+        progress.fail(error)
+        throw error
+      }
     },
     async setState(state, effect, clip) {
       const target = clip ?? actions?.[state]

@@ -1,3 +1,4 @@
+import { traceEvent } from '@/services/diagnostics'
 import { skillDirectorKey, type SpriteAnimationEvent, waitForSkillAnimation } from '@/composition/skillAnimationWait'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { selectedSkin } from '@/services/skins'
@@ -536,6 +537,13 @@ export function useBattleStage(props: {
           })
         : undefined
     const useImageEffect = !!action || fast || !source || !source.canPlaySkill(state, baseSkillId)
+
+    if (useImageEffect && !action && !fast && battleRenderer.value !== 'image') {
+      traceEvent('skill-fallback', {
+        side,
+        reason: source?.movieStatus === 'ready' ? 'missing-action' : (source?.movieStatus ?? 'no-sprite'),
+      })
+    }
 
     // 开始动画追踪（仅在非回放模式下）
     let animationId: string | null = null
