@@ -18,6 +18,7 @@ import { companionEvents } from './companionEvents'
 import { letterEvents } from './letters'
 import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
+import { evolutionLimit } from './evolutionLimit'
 import { remainingEvents } from './remainingEvents'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
@@ -487,6 +488,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...fieldNoteEvents,
     ...routeEvents,
     ...remainingEvents,
+    evolutionLimit,
     ...growthEvents,
     sandArena,
     yiteBrawl,

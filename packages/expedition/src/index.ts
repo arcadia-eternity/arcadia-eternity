@@ -21,7 +21,7 @@ export { fusionOptions, fusionMember, expeditionTeam, type FusionSetup, type Fus
 export { activePair } from './run/pairs'
 export { nectarDurations, nectarNames, wildDoubleChance, type Nectar } from './run/nectar'
 export { archiveJourney } from './run/history'
-export { climaxLevel, meetsMoveLevel } from './run/member'
+export { effectiveIvs, climaxLevel, meetsMoveLevel } from './run/member'
 export * from './run/party'
 export * from './run/battle'
 export * from './run/capture'

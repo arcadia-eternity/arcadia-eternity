@@ -14,7 +14,15 @@ export const savedStats = savedCounts(Object.values(StatType))
 export const standardLength = 60
 export const member = z.looseObject({
   id: z.nanoid(),
-  name: id,
+  // Only a completed experiment may wrap a full-length original name.
+  name: id.or(
+    z
+      .string()
+      .regex(
+        /^(?:圣灵·王·完全体·圣甲·(神迹|神遁)·星魂·星耀·星光·(圣化·神化|冥化·魔化)|圣甲·(神迹|神遁)·星魂·(神化|魔化))·远古[\s\S]{1,256}·(创世之帝|混沌之皇|万劫之尊|永恒之主)·觉醒·超$/,
+      ),
+  ),
+  evolutionLimit: z.literal(true).optional(),
   species: id,
   level: z.int().positive(),
   experience: count.optional(),
@@ -57,9 +65,17 @@ export const auditMember = member.strict().extend({
   hp: z.number().min(0).max(1),
 })
 export type Member = z.infer<typeof member>
+// Keep collection and fruit values on the ordinary 0–31 scale.
+export function effectiveIvs(m: Pick<Member, 'ivs' | 'evolutionLimit'>) {
+  if (!m.evolutionLimit) return m.ivs
+  const values = { ...m.ivs }
+  for (const stat of Object.values(StatType)) values[stat]++
+  return values
+}
+
 export function memberMaxHp(index: ContentIndex, m: Member) {
   const base = index.getSpecies(m.species).baseStats.hp
-  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
+  return trainingStat('hp', base, m.level, effectiveIvs(m).hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
 }
 
 export const auditTeam = z

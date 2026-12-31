@@ -19,6 +19,7 @@ const chef = 'chef'
 const hunter = 'hunter'
 const fisher = 'fisher'
 const npc = {
+  斯坦因: 'npc-106_0',
   克拉克: 'npc-6_0',
   巴蒂: 'npc-10_0',
   巴蒂惊讶: 'npc-10_2',
@@ -196,6 +197,7 @@ const events = new Map<string, Scenery>([
     { place: maps.时镜之岛, focusX: 32, prop: 'items-400187', portraits: { pet_yida: { scale: 0.56 } } },
   ],
   ['yite-brawl', { place: maps.沙爪氏族主城, focusX: 50, species: 'pet_zhanyite' }],
+  ['evolution-limit', { place: maps.实验室, actor: npc.斯坦因 }],
   ['yite-research', { place: maps.实验室, species: 'pet_yite' }],
   ['wooden-bridge', { place: maps.朽木桥, species: 'pet_kadunjiujiu_171' }],
   ['sand-shock', { place: maps.黄金之路, species: 'pet_shayite' }],

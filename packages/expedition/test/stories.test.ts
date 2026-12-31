@@ -1,6 +1,6 @@
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { probabilityGems, resonanceGem } from '../src/standard/probability'
-import { breaks } from '../src/world/registry'
+import { breaks, compileWorld } from '../src/world/registry'
 import { expect, it, vi } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import {
@@ -35,6 +35,8 @@ import {
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
   createMember,
+  effectiveIvs,
+  experienceAt,
   fusionOptions,
   expeditionTeam,
   expeditionDisplay,
@@ -63,6 +65,7 @@ import {
   standardCampaign,
   starterOptions,
   type EventContext,
+  type EventOption,
   type Family,
   type Journey,
   type WorldDefinition,
@@ -73,10 +76,12 @@ import { guestReply } from '../src/standard/guestGifts'
 import { revivalEmblem } from '../src/standard/growthEvents'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { grantThunderGem } from '../src/standard/thunderDuel'
+import { page as storyPage } from '../src/standard/series'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
-import { loadout } from '../src/world/roster'
+import { memberMaxHp } from '../src/run/member'
+import { advanceMember, loadout } from '../src/world/roster'
 import { adjustMoves } from '../src/world/slots'
 import { openSlots, promisedMember, reserve } from '../src/world/contracts'
 import { auditCampaign, config, data, groups, index } from './base'
@@ -241,6 +246,158 @@ function sample(
   }
   throw Error('No encounter in ' + id)
 }
+
+it('plays and restores 32 nested choices and rejects a 33rd branch', () => {
+  const id = 'deep-story'
+  function story(depth: number) {
+    let option: EventOption = { key: 'end', label: '结束', apply: state => state }
+    for (let n = depth; n > 0; n--) option = storyPage('next', '继续', String(n), [option])
+    return { id, offer: () => ({ title: '旅途', text: '出发', options: [option] }) }
+  }
+  const { c, game, choose, reload } = sample(id, 'grass', undefined, story(32))
+  let current = c
+  for (let n = 0; n < 32; n++) current = choose(current, 'next')
+  auditCampaign(game, current)
+  expect(roadWindow(game, reload(current)).event?.text).toBe('32')
+  expect(choose(current, 'end').run.eventPage).toBeUndefined()
+  const page = current.run.eventPage!
+  expect(() =>
+    reload({ ...current, run: { ...current.run, eventPage: { ...page, path: [...page.path, 'next'] } } }),
+  ).toThrow()
+  expect(() => roadWindow({ ...game, events: [story(33)] }, c, id)).toThrow('Invalid event branch')
+})
+
+const limit = 'evolution-limit'
+
+it('gates the experiment independently per stop, allows a forced preview and records a refusal once', () => {
+  const { game, c, choose, reload } = sample(limit, 'grass')
+  expect(roadWindow(game, reload(c)).event?.id).toBe(limit)
+  const ordinary = { ...game, events: [{ ...event(limit), oneIn: undefined }] }
+  const missed = Array.from({ length: 60 }, (_, i) => ({ ...c, run: { ...c.run, seed: 'skip-' + i } })).find(
+    j => roadWindow(ordinary, j).event && !roadWindow(game, j).event,
+  )!
+  expect(roadWindow(game, missed, limit).event?.id).toBe(limit)
+  expect(roadWindow(game, { ...c, run: { ...c.run, wins: breaks[1] } }, limit).event).toBeUndefined()
+  const end = choose(c, 'decline')
+  expect(end.run.team).toEqual(c.run.team)
+  expect(end.run.seenEvents).toContain(limit)
+  expect(roadWindow(game, { ...end, run: { ...end.run, wins: 5, visit: undefined } }, limit).event).toBeUndefined()
+})
+
+it('replays the selected member and every experiment branch without applying intermediate rewards', () => {
+  const { game, c, choose, reload } = sample(limit, 'grass')
+  const campaign = standardCampaign(game, 'profile')
+  const team = launch(
+    game,
+    campaign,
+    'selection',
+    ['dilan', 'xiuxiu'].map(id => starterOptions(game, campaign.profile, id).choice),
+  ).run.team
+  const start = reload({ ...c, run: { ...c.run, team } })
+  expect(start.run.team[0].evolutionLimit).toBeUndefined()
+  const select = choose(start, 'team')
+  for (const [i, path] of ['神化', '魔化'].entries()) {
+    const m = team[i]
+    const ascent = path === '神化' ? '圣化' : '冥化'
+    const star = [m.id, 'evolve', path, ascent, 'light', 'shine', 'star'].reduce((j, key) => choose(j, key), select)
+    for (const title of ['创世之帝', '混沌之皇', '万劫之尊', '永恒之主']) {
+      const awakened = choose(choose(star, title), 'awaken')
+      for (const power of ['神迹', '神遁']) {
+        const question = power === '神遁' ? choose(awakened, 'question') : awakened
+        const complete = [power, 'armor', 'complete'].reduce((j, key) => choose(j, key), question)
+        const reply = choose(complete, 'finished')
+        expect(roadWindow(game, reply).event?.text).toContain('完全体只是这一进化阶段的完全体。')
+        const king = choose(reply, 'king')
+        const shortcut = choose(complete, 'continue')
+        const name = `圣灵·王·完全体·圣甲·${power}·星魂·星耀·星光·${ascent}·${path}·远古${m.name}·${title}·觉醒·超`
+        const spirit = choose(king, 'spirit')
+        expect(roadWindow(game, choose(shortcut, 'spirit')).event).toEqual(roadWindow(game, spirit).event)
+        const result = choose(spirit, 'again')
+        const road = roadWindow(game, result)
+        expect(road.event?.cast).toEqual([m.species])
+        expect(road.event?.text).toContain(name)
+        expect(road.event?.text).toMatch(/至少有两周的时间不会被淘汰了！」$/)
+        expect(result.run.team).toEqual(start.run.team)
+        const done = choose(result, 'thanks')
+        expect(done.run.team[i]).toEqual({ ...start.run.team[i], name, evolutionLimit: true })
+        expect(done.run.team[1 - i]).toEqual(start.run.team[1 - i])
+        expect(done.profile.collection).toEqual(start.profile.collection)
+        expect(done.run.eventPage).toBeUndefined()
+        const after = roadWindow(game, done, limit)
+        expect(after.actions.canExecute(after.choose('thanks'))).toBe(false)
+      }
+    }
+  }
+})
+
+it('keeps the experiment through growth, host stat calculation, settlement and checkpoint audits', async () => {
+  const { game, c, choose, reload, win } = sample(limit, 'grass')
+  const m = c.run.team[0]
+  m.ivs = { ...individualValueSpread(31), atk: 18 }
+  m.name = '树'.repeat(256)
+  const result = [
+    'team',
+    m.id,
+    'evolve',
+    '魔化',
+    '冥化',
+    'light',
+    'shine',
+    'star',
+    '万劫之尊',
+    'awaken',
+    'question',
+    '神迹',
+    'armor',
+    'complete',
+    'finished',
+    'king',
+    'spirit',
+    'again',
+  ].reduce((j, key) => choose(j, key), c)
+  auditCampaign(game, result)
+  const page = result.run.eventPage!
+  expect(page.path).toHaveLength(18)
+  const previous = ['team', m.id, 'evolve', '魔化', 'star', '万劫之尊', 'awaken', 'question', '神迹', 'armor', 'again']
+  const resumed = reload({ ...result, run: { ...result.run, eventPage: { ...page, path: previous } } })
+  expect(roadWindow(game, resumed).event).toEqual(roadWindow(game, result).event)
+  const done = choose(result, 'thanks')
+  const member = done.run.team[0]
+  expect(member.name).toContain(m.name)
+  const expected = { ...individualValueSpread(32), atk: 19 }
+  expect(effectiveIvs(member)).toEqual(expected)
+  const fruit = game.rewards.item('training.iv.supreme')
+  const trained = fruit.apply(done, member.id + '/atk', game.rewards.benefits(done.run), game)
+  expect(effectiveIvs(trained.run.team[0]).atk).toBe(32)
+  expect(trained.profile.collection.dilan.best.atk).toBe(31)
+  expect(fruit.targets(trained.run)).not.toContain(member.id + '/atk')
+  const growth = {
+    ...game,
+    world: compileWorld(
+      game.index,
+      game.forSpecies,
+      { ...world, growth: [{ from: 'pet_dilan', to: 'pet_didilan', level: 16 }] },
+      game.world!.name,
+    ),
+  }
+  const evolved = advanceMember(growth, { ...member, level: 15 }, experienceAt(16))
+  expect(evolved).toMatchObject({ name: member.name, species: 'pet_didilan', level: 16, evolutionLimit: true })
+  const next = roadWindow(game, done)
+  next.actions.execute(next.proceed(next.offers[0].key))
+  const entered = reload(next.actions.checkpoint.state)
+  const pet = createHostBattle(catalog, journeyBattleInput(game, entered)).playerA.team[0]
+  expect(pet.name).toBe(member.name)
+  expect(pet.ivs).toEqual(expected)
+  expect(pet.stat.maxHp).toBe(memberMaxHp(game.index, member))
+  expect(pet.stat.maxHp).toBe(memberMaxHp(game.index, m) + 1)
+  const won = reload(await win(entered))
+  expect(won.run.team[0]).toMatchObject({ name: member.name, evolutionLimit: true, ivs: m.ivs })
+  expect(won.profile.collection.dilan.best).toEqual(c.profile.collection.dilan.best)
+  auditCampaign(game, won)
+  const fresh = launch(game, { ...won, run: null }, 'next-trip', [starterOptions(game, won.profile, 'dilan').choice])
+  expect(fresh.run.team[0].name).not.toBe(member.name)
+  expect(effectiveIvs(fresh.run.team[0])).toEqual(won.profile.collection.dilan.best)
+})
 
 it('varies the pursuit gap across seeds and repeats the same booking on reload', () => {
   const { c } = sample('grass-defense', 'grass')

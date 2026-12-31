@@ -1,7 +1,7 @@
 import { Category, Gender, StatType, defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import type { ExpeditionContent, FusionRule } from '../content'
 import { standardPartnerGems } from '../standard/partnerGems'
-import { climaxLevel, memberMaxHp, type Member } from './member'
+import { effectiveIvs, climaxLevel, memberMaxHp, type Member } from './member'
 import { activePair, findPair, type Pair } from './pairs'
 import type { Journey, Run } from './state'
 
@@ -132,8 +132,9 @@ export function fusionMember(
   moves: Choice[],
 ): Member {
   const [first, second] = pair
-  const ivs = { ...first.ivs }
-  for (const stat of Object.values(StatType)) ivs[stat] = Math.max(first.ivs[stat], second.ivs[stat])
+  const ivs = { ...effectiveIvs(first) }
+  const other = effectiveIvs(second)
+  for (const stat of Object.values(StatType)) ivs[stat] = Math.max(first.ivs[stat], other[stat])
   const level = Math.floor((first.level + second.level) / 2)
   const skills = moves.map(m => m.skill)
   if (level >= climaxLevel) skills.push(rule.climax)

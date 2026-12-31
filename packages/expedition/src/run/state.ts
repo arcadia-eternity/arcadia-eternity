@@ -12,6 +12,7 @@ import { profileSchema, auditProfileSchema, writtenProfileSchema } from '../prof
 
 import { capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export { capsule, type Capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
+export const maxEventDepth = 32
 export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 // Stored data describes the encounter already in progress. The generation rules
@@ -223,7 +224,7 @@ function runFields(mode: SaveMode) {
       guest: object({ species: id, draws: count }).optional(),
       campDreams: z.literal(true).optional(),
       wins: wins(55),
-      path: audit ? z.array(id).min(1).max(4) : z.array(id),
+      path: z.array(id).min(1).max(maxEventDepth),
     }).optional(),
     eventPace: object({
       gap: wins(58),

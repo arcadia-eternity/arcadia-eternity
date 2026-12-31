@@ -64,6 +64,7 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
   return auditMember.parse({
     ...spec,
+    name: id.parse(spec.name),
     ...(content.world && prototype.ability.length ? { ability: prototype.ability[0] } : {}),
     id: identity('member', seed),
     hp: 1,

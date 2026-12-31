@@ -231,7 +231,7 @@ function applyGrowth(content: ExpeditionContent, m: Member, updated: Member): Me
   const skills = learnOrdinary(content.index, m, species, level)
   const form = content.index.getSpecies(species)
   if (species !== m.species) {
-    updated.name = world.name(species)
+    if (!m.evolutionLimit) updated.name = world.name(species)
     delete updated.blessing
     if (form.ability[0]) updated.ability = form.ability[0]
     else delete updated.ability

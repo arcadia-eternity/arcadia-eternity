@@ -15,7 +15,15 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
-import { enterBattle, lineupOrder, validLineup, type Journey, type Run, type Encounter } from '../run/state'
+import {
+  enterBattle,
+  maxEventDepth,
+  lineupOrder,
+  validLineup,
+  type Journey,
+  type Run,
+  type Encounter,
+} from '../run/state'
 import { breaks, type World } from './registry'
 import type { RegionalTrial } from './regionalTrial'
 import { chapterFor, schedule, type Stop } from './schedule'
@@ -96,6 +104,8 @@ export interface RoadEvent {
   invitationLabel?: string
   invitationText?: (run: Run) => string | undefined
   allowNoSlot?: boolean
+  /** Independent admission roll per ordinary stop. Forced and saved pages bypass it. */
+  oneIn?: number
   rare?: boolean
   id: string
   // A selected option can replace only the current unreserved wild slot.
@@ -212,6 +222,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
     if (requested ? def.id !== requested : def.trial || (!scheduled && !milestones.has(def.id))) return []
     if (!result && !def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
+    if (!requested && def.oneIn && new GameRng(identity(seed, def.id, run.wins)).nextInt(1, def.oneIn) !== 1) return []
     const beforeLeader = def.pairChallenge && milestones.has(def.id) && beforeChapterLeader(run.wins)
     if (!eligible && !beforeLeader && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
     const eventSlots = beforeLeader ? [run.wins] : slots
@@ -236,7 +247,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         if (keys.has(key)) throw Error('Duplicate event choice: ' + def.id)
         keys.add(key)
         if (o.next) {
-          if (depth >= 4 || o.contract) throw Error('Invalid event branch: ' + def.id)
+          if (depth >= maxEventDepth || o.contract) throw Error('Invalid event branch: ' + def.id)
 
           const options = available(o.next.options, depth + 1)
           return options.length ? [{ ...o, next: { ...o.next, options } }] : []
@@ -390,7 +401,7 @@ export function eventActions(
       if (option.returnToRoot && state.run.eventPage) return { ...state, run: { ...state.run, eventPage: undefined } }
       if (option.next) {
         const path = [...(state.run.eventPage?.path ?? []), key]
-        if (path.length > 4 || option.contract) throw Error('Invalid event transition')
+        if (path.length > maxEventDepth || option.contract) throw Error('Invalid event transition')
         return {
           ...state,
           run: {
@@ -492,5 +503,5 @@ export function eventActions(
           }),
         ),
       }
-  return { choose, event, skip, occupiesSlot, trialPrompt: encounter?.trial }
+  return { choose, event, skip, occupiesSlot, ordinary: encounter?.ordinary, trialPrompt: encounter?.trial }
 }

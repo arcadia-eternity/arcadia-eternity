@@ -884,6 +884,9 @@
 - id: expedition-npc-83_0
   kind: image
   source: assets/npc/83_0.webp
+- id: expedition-npc-106_0
+  kind: image
+  source: assets/npc/106_0.webp
 - id: expedition-npc-136_0
   kind: image
   source: assets/npc/136_0.webp

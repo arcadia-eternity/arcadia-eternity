@@ -106,7 +106,7 @@ function change(
   const evolved: Member = {
     ...m,
     species: chip.to,
-    name: nameOf(chip.to),
+    name: m.evolutionLimit ? m.name : nameOf(chip.to),
     skills,
     forgotten,
     unequipped,

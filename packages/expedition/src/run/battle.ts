@@ -2,7 +2,7 @@ import { arenaInput, settleArena } from '../standard/arena'
 import { createArenaRecord } from '../standard/arenaRecord'
 import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
-import { memberMaxHp } from './member'
+import { effectiveIvs, memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
 import {
   beforeChapterLeader,
@@ -58,6 +58,7 @@ function recoverTeam(team: Member[]) {
 }
 
 function fighter({
+  evolutionLimit,
   hp: _hp,
   experience: _experience,
   blessing: _blessing,
@@ -68,7 +69,7 @@ function fighter({
   partnerGems: _partnerGems,
   ...fields
 }: Member) {
-  return structuredClone(fields)
+  return structuredClone({ ...fields, ivs: effectiveIvs({ ivs: fields.ivs, evolutionLimit }) })
 }
 
 // Use the same order for setup and settlement. Only borrowed guests take an extra slot.
