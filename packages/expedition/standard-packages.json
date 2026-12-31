@@ -43,7 +43,7 @@
       "version": "0.1.0",
       "namespace": "expedition-phantom",
       "integrity": "sha512-PoRdJmOsnfXnP6vAMmiNz/vUJTj7licfUO1PM2xbULbvIpkcsu0Y6W5A5PPJqhqv81zhkBNTCImcaZoylS6b/w==",
-      "resolved": "https://github.com/arcadia-eternity/shadow-phantom-community-pack/releases/download/v0.1.0/arcadia-eternity-shadow-phantom-community-0.1.0.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/shadow-phantom-community/-/shadow-phantom-community-0.1.0.tgz"
     }
   ],
   "mediaSourceOverrides": {

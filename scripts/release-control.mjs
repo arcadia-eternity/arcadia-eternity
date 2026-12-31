@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { downloadArchive, readManifest, releaseRepository } from '../packages/pack-loader/scripts/shipped-source.mjs'
 import { sdkPackages as sdk } from './release-batch.mjs'
 import { baseVersion, communityDependencies } from './stage-released-base.mjs'
 import { execFileSync } from 'node:child_process'
@@ -51,15 +50,10 @@ function validArtifact(pkg) {
   assert.match(pkg.dist?.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/)
 }
 async function checkCommunity(pin, baseVersion) {
-  const repo = releaseRepository(pin)
-  const pkg = repo ? await readManifest(pin, await downloadArchive(pin)) : await npm(pin.name, pin.version)
-  if (repo) {
-    assert.ok(semver.satisfies(engine, pkg.engines?.arcadia), pin.name + ' 不支持引擎 ' + engine)
-  } else {
-    validArtifact(pkg)
-    assert.equal(pkg.dist.integrity, pin.integrity, pin.name + ' 摘要不匹配')
-    assert.equal(pkg.dist.tarball, pin.resolved, pin.name + ' 来源不匹配')
-  }
+  const pkg = await npm(pin.name, pin.version)
+  validArtifact(pkg)
+  assert.equal(pkg.dist.integrity, pin.integrity, pin.name + ' 摘要不匹配')
+  assert.equal(pkg.dist.tarball, pin.resolved, pin.name + ' 来源不匹配')
   assert.ok(
     semver.satisfies(baseVersion, pkg.dependencies?.[base]),
     pin.name + '@' + pin.version + ' 不支持基础包 ' + baseVersion,
@@ -263,7 +257,6 @@ async function report(channels, plan) {
     ...recipes.map(([id, name]) => [id, 'packs/' + short(name), short(name), ['packs/' + short(name)]]),
   ]
   const pins = json('packages/expedition/standard-packages.json').extensions
-  const repositories = new Map(pins.map(p => [p.name, releaseRepository(p)]))
   const community = new Set([
     ...pins.map(p => p.name),
     ...recipes.flatMap(([, n]) => Object.keys(communityDependencies(json('packs/' + short(n) + '/package.json')))),
@@ -283,18 +276,7 @@ async function report(channels, plan) {
   await Promise.all(
     names.map(async name => {
       try {
-        const repo = repositories.get(name)
-        if (!repo) {
-          latest[name] = (await npm(name)).version
-          return
-        }
-        const releases = 'https://github.com/' + repo + '/releases/'
-        const res = await fetch(releases + 'latest', { redirect: 'manual', signal: AbortSignal.timeout(20000) })
-        if (res.status !== 302) throw Error(repo + ' HTTP ' + res.status)
-        const url = res.headers.get('location')
-        const version = url?.startsWith(releases + 'tag/v') && semver.valid(url.slice((releases + 'tag/v').length))
-        if (!version) throw Error(repo + ' 发行标签无效')
-        latest[name] = version
+        latest[name] = (await npm(name)).version
       } catch (e) {
         errors.push(e.message)
       }
