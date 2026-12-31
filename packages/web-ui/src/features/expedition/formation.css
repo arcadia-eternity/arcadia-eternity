@@ -43,6 +43,7 @@ header h2 {
   margin-right: auto;
 }
 header .story {
+  white-space: nowrap;
   border: 1px solid #638caa;
   border-radius: 6px;
   padding: 5px;

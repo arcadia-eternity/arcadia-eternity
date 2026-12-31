@@ -1,7 +1,7 @@
 import { Category } from '@arcadia-eternity/const'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import i18next from 'i18next'
 import { newProfile, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import DepartureHall from '../DepartureHall.vue'
@@ -40,7 +40,7 @@ async function mountHall(candy: number, budget = 10, unlocked = false) {
     events: [],
     canCapture: () => unlocked,
     world: {
-      name: () => '迪兰',
+      name: (id: string) => (id === 'boss' ? '观星者' : '迪兰'),
       spec: {
         startLevel: 5,
         budget,
@@ -71,20 +71,60 @@ async function mountHall(candy: number, budget = 10, unlocked = false) {
   })
 }
 
-it('defaults to a random story and passes an unlocked choice with the same party and seed', async () => {
-  const locked = await mountHall(0)
-  expect(locked.find('select.story').exists()).toBe(false)
-  locked.unmount()
+function mockDialog() {
+  const proto = HTMLDialogElement.prototype
+  const { showModal, close } = proto
+  proto.showModal = function () {
+    this.open = true
+  }
+  proto.close = function () {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  onTestFinished(() => {
+    Object.assign(proto, { showModal, close })
+  })
+}
+
+it('shows locked bosses and their requirements even before the first unlock', async () => {
+  mockDialog()
+  const view = await mountHall(0)
+  await view.get('button.story').trigger('click')
+  const boss = view.get('.boss')
+  expect(boss.text()).toContain('观星者')
+  expect(boss.text()).toContain('12 只')
+  expect(boss.text()).toContain('未解锁')
+  expect(boss.attributes('disabled')).toBeDefined()
+  expect(view.get('dialog footer button').attributes('aria-pressed')).toBe('true')
+  view.unmount()
+})
+
+it('only commits confirmed choices and keeps the party and seed when switching back to random', async () => {
+  mockDialog()
   const view = await mountHall(0, 10, true)
   await view.get('.actions .join').trigger('click')
-  const select = view.get<HTMLSelectElement>('select.story')
-  expect(select.element.value).toBe('')
+  const trigger = view.get('button.story')
+  expect(trigger.text()).toBe('随机剧本')
   await view.get('.launch').trigger('click')
-  await select.setValue('stargazer')
+  await trigger.trigger('click')
+  await view.get('.boss').trigger('click')
+  await view.get('button[aria-label=关闭]').trigger('click')
+  expect(trigger.text()).toBe('随机剧本')
+  await trigger.trigger('click')
+  expect(view.get('.boss').attributes('aria-pressed')).toBe('false')
+  await view.get('.boss').trigger('click')
+  await view.get('.confirm').trigger('click')
+  expect(trigger.text()).toContain('观星者')
+  expect(view.find('dialog').exists()).toBe(false)
   await view.get('.launch').trigger('click')
-  const [random, selected] = view.emitted('depart')!
+  await trigger.trigger('click')
+  await view.get('dialog footer button').trigger('click')
+  await view.get('.confirm').trigger('click')
+  await view.get('.launch').trigger('click')
+  const [random, selected, restored] = view.emitted('depart')!
   expect(random[2]).toBeUndefined()
   expect(selected).toEqual([random[0], random[1], 'stargazer'])
+  expect(restored).toEqual(random)
   view.unmount()
 })
 

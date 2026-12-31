@@ -2,6 +2,7 @@
 import { effectiveElements } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
 import { useExpeditionSearch } from './useExpeditionSearch'
+import StoryDialog from './StoryDialog.vue'
 import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
@@ -10,7 +11,6 @@ import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 
 import {
-  selectableStories,
   starterOptions,
   starterRibbons,
   meetsMoveLevel,
@@ -46,8 +46,9 @@ const { content } = props
 const world = content.world!
 const seed = nanoid()
 const budget = world.spec.budget
-const stories = computed(() => selectableStories(content, props.profile))
+const choosingStory = ref(false)
 const story = ref('')
+const selectedStory = computed(() => world.spec.stories.find(s => s.id === story.value))
 const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
@@ -263,13 +264,19 @@ function launch() {
       <button class="quick-team" :disabled="busy" @click="selectTeam">
         {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
       </button>
-      <select v-if="stories.length" v-model="story" aria-label="远征剧本" class="story" :disabled="busy">
-        <option value="">随机剧本</option>
-        <option v-for="s in stories" :key="s.id" :value="s.id">{{ s.title }}</option>
-      </select>
+      <button class="story" aria-haspopup="dialog" :disabled="busy" @click="choosingStory = true">
+        {{ selectedStory ? '终章 · ' + world.name(selectedStory.final.species) : '随机剧本' }}
+      </button>
       <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>
+    <StoryDialog
+      v-if="choosingStory"
+      v-model="story"
+      :content="content"
+      :profile="profile"
+      @close="choosingStory = false"
+    />
     <div class="library" :class="{ compact }">
       <div v-if="!compact || hasCaptures || ribbons.size" class="filters">
         <template v-if="!compact">
