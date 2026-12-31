@@ -233,10 +233,15 @@ function launch() {
     <header>
       <button class="seer-btn seer-btn--clear" :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2 class="seer-art">出发队伍</h2>
-      <button class="quick-team seer-btn seer-btn--clear" :disabled="busy" @click="selectTeam">
+      <button class="quick-team seer-btn seer-btn--reflect" :disabled="busy" @click="selectTeam">
         {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
       </button>
-      <button class="story" aria-haspopup="dialog" :disabled="busy" @click="choosingStory = true">
+      <button
+        class="story seer-btn seer-btn--reflect seer-btn--gold"
+        aria-haspopup="dialog"
+        :disabled="busy"
+        @click="choosingStory = true"
+      >
         {{ selectedStory ? '终章 · ' + world.name(selectedStory.final.species) : '随机剧本' }}
       </button>
       <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
@@ -460,7 +465,7 @@ function launch() {
         <PartyPosition v-if="joined" :position="team.indexOf(current)" :size="team.length" @move="reorder" />
         <button
           class="seer-btn"
-          :class="joined ? 'seer-btn--clear' : 'seer-btn--hero'"
+          :class="joined ? 'seer-btn--danger' : 'seer-btn--hero'"
           :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !hasOpeningMove(current))"
           @click="toggle"
         >

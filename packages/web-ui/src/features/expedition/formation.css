@@ -42,27 +42,17 @@ header {
 header h2 {
   margin-right: auto;
 }
-header .story {
-  white-space: nowrap;
-  border: 1px solid #638caa;
-  border-radius: 6px;
-  padding: 5px;
-  font: inherit;
-  color: #ffe3a4;
-  background: #12324b;
-}
 @media (max-width: 660px) {
-  header:has(.story) {
+  header {
     flex-wrap: wrap;
     gap: 4px;
   }
-  header:has(.story) h2 {
+  header h2 {
     display: none;
   }
 }
+header .story,
 header .quick-team {
-  color: #89f7ff;
-  border-color: #4eb6c7;
   white-space: nowrap;
 }
 @media (max-width: 520px) {
@@ -129,6 +119,7 @@ button.seer-tab {
   font-family: var(--seer-title);
 }
 .formation .seer-select {
+  align-items: center;
   padding-right: 32px;
 }
 .filters label {
@@ -381,6 +372,10 @@ input::placeholder {
   justify-content: space-between;
   gap: 6px;
 }
+.egg-exchange .seer-select {
+  min-height: 32px;
+  padding-block: 3px;
+}
 .candy small {
   flex-basis: 100%;
   color: #bfdaed;
@@ -405,10 +400,6 @@ input::placeholder {
 }
 .actions button {
   flex: 1;
-}
-.actions .seer-btn--clear {
-  color: #ff9e9e;
-  border-color: #cd6372;
 }
 .slots {
   display: grid;

@@ -805,7 +805,7 @@ export function useBattleStage(props: {
         showAbsorbMessage(targetSide)
         break
       case BattleMessageType.Heal:
-        showHealMessage(targetSide, message.data.amount)
+        showHealMessage(targetSide, message.data.amount, targetPetSprite.$el)
         break
       default:
         console.warn(

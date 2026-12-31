@@ -181,8 +181,8 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     if (value.type === 'ready') {
       nativeLoaded = true
       updateRatio(ratio)
-      if (desktop && pendingConfiguration) {
-        send({ ...command({ type: 'configure' }), bounds: pendingConfiguration } as SwfCommand)
+      if (pendingConfiguration) {
+        configure(pendingConfiguration)
         pendingConfiguration = undefined
       }
       if (desktop && paintedTask !== task) diagnostics?.stage('waiting-frame')
@@ -258,6 +258,20 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
         if (value.task === task) fail('Desktop playback unavailable')
       })
     else port?.postMessage(value)
+  }
+  function configure(bounds: SwfBounds) {
+    if (disposed) return
+    if (!nativeLoaded) {
+      pendingConfiguration = bounds
+      return
+    }
+    // Mirror in stage coordinates. Device emulation can resize the child viewport independently.
+    if (frame) {
+      frame.style.transform = bounds.reverse ? 'scaleX(-1)' : ''
+      return
+    }
+    send({ ...command({ type: 'configure' }), bounds } as SwfCommand)
+    publishNativeBounds()
   }
   const unexpectedNavigation = () => fail('Playback document navigated')
   return {
@@ -359,15 +373,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       send({ ...command({ type: 'play' }), state, ...(clip && { clip }), ...(effect && { effect }) } as SwfCommand)
     },
     getState: () => current,
-    configure(bounds: SwfBounds) {
-      if (disposed) return
-      if (desktop && !nativeLoaded) {
-        pendingConfiguration = bounds
-        return
-      }
-      send({ ...command({ type: 'configure' }), bounds } as SwfCommand)
-      publishNativeBounds()
-    },
+    configure,
     stop() {
       current = '待机'
       if (!disposed) send(command({ type: 'stop' }))

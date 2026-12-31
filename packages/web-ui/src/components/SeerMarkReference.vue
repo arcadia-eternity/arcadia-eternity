@@ -60,8 +60,8 @@ const facts = computed(() => {
   color: #ffbc86;
 }
 .seer-mark-reference :deep(img) {
-  width: 1em !important;
-  height: 1em !important;
+  width: 2em !important;
+  height: 1.5em !important;
   min-height: 0 !important;
   object-fit: contain;
 }

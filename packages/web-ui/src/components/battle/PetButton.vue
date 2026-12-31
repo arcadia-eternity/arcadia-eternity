@@ -207,33 +207,28 @@ const resistance = computed(() => {
   height: 64px;
 }
 /* Pet 受到 modifier 影响时的样式 */
-.pet-modified {
-  position: relative;
-}
-
-.pet-modified::before {
+.pet-modified .pet-slot__portrait::before {
   content: '';
   position: absolute;
-  top: -3px;
-  left: -3px;
-  right: -3px;
-  bottom: -3px;
+  inset: -11%;
+  border-radius: 50%;
+  filter: blur(7px);
+  pointer-events: none;
   background: linear-gradient(
     45deg,
-    rgba(168, 85, 247, 0.4) 0%,
-    rgba(59, 130, 246, 0.4) 25%,
-    rgba(34, 197, 94, 0.4) 50%,
-    rgba(251, 146, 60, 0.4) 75%,
-    rgba(168, 85, 247, 0.4) 100%
+    rgba(168, 85, 247, 0.65) 0%,
+    rgba(59, 130, 246, 0.65) 25%,
+    rgba(34, 197, 94, 0.65) 50%,
+    rgba(251, 146, 60, 0.65) 75%,
+    rgba(168, 85, 247, 0.65) 100%
   );
-  border-radius: 8px;
   z-index: -1;
-  opacity: 0.6;
+  opacity: 0.8;
   transition: opacity 0.3s ease-in-out;
 }
 
 /* 悬停时增强效果 */
-.pet-modified:hover::before {
-  opacity: 0.8;
+.pet-modified:hover .pet-slot__portrait::before {
+  opacity: 1;
 }
 </style>

@@ -129,7 +129,7 @@
   position: relative;
   grid-column: 1;
 }
-.battle-hud > [data-battle-status="right"] {
+.battle-hud > [data-battle-status='right'] {
   grid-column: 3;
 }
 .battle-hud__center {
@@ -652,6 +652,9 @@
 .battle-dock--classic .battle-dock__skills:has(> :nth-child(5)):not(:has(.battle-skill-slot--climax)) {
   --skill-text-size: 15px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.battle-dock--classic .battle-skill-slot {
+  display: grid;
 }
 .battle-dock--classic .battle-skill-slot .battle-skill {
   height: 113px;

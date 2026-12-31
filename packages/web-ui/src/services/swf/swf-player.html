@@ -152,17 +152,6 @@
               active = false
               return
             }
-            if (x.type === 'configure') {
-              const b = x.bounds
-              if (
-                !b ||
-                typeof b.reverse !== 'boolean' ||
-                ![b.width, b.height].every(n => Number.isFinite(n) && n > 0 && n <= 4096)
-              )
-                return
-              document.body.style.transform = b.reverse ? 'scaleX(-1)' : ''
-              return
-            }
             if (x.type === 'play') {
               if (!states.includes(x.state) || !player) return
               const effect = x.effect

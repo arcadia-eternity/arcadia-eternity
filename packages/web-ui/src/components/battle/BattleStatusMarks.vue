@@ -118,14 +118,6 @@ summary {
   width: var(--mark-size);
   height: var(--mark-size);
 }
-.battle-status__marks :deep(.battle-mark__stack) {
-  right: 0;
-  bottom: 0;
-  padding: 0 2px;
-  font-size: 10px;
-  line-height: 11px;
-  min-width: 12px;
-}
 .shield {
   grid-column: span 2;
   align-self: center;

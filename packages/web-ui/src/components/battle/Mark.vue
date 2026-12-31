@@ -88,7 +88,7 @@ const durationDescription = computed(() =>
     <span :id="durationDescriptionId" class="sr-only">{{
       [durationDescription, counterText].filter(Boolean).join('，')
     }}</span>
-    <Tooltip interactive portal v-model:show="showTooltip" position="bottom" content-class="mark-tip seer-effects">
+    <Tooltip instant portal v-model:show="showTooltip" position="bottom" content-class="mark-tip seer-effects">
       <template #trigger>
         <button
           type="button"
@@ -156,26 +156,16 @@ const durationDescription = computed(() =>
 }
 .battle-mark__stack {
   position: absolute;
-  bottom: -2px;
-  right: -3px;
-  min-width: 16px;
-  padding: 1px 3px;
-  border-radius: 6px;
-  background: #07111db3;
+  right: 0;
+  bottom: 0;
   color: #fff;
-  font-size: 14px;
-  line-height: 16px;
-  text-align: center;
-  text-shadow: 0 1px 2px #000;
-}
-.battle-mark__trigger--pet .battle-mark__stack {
-  font-size: 10px;
-  line-height: 11px;
-  min-width: 12px;
-}
-.battle-portrait.battle-doubles .battle-mark__trigger--pet .battle-mark__stack {
-  font-size: 13px;
-  line-height: 15px;
+  font:
+    700 clamp(12px, calc(var(--mark-size, 36px) * 0.41), 18px) / 1 Arial,
+    sans-serif;
+  -webkit-text-stroke: 0.22em #540707;
+  paint-order: stroke fill;
+  text-shadow: 0 0.1em 0.1em #000;
+  pointer-events: none;
 }
 .battle-portrait .battle-mark__trigger:not(.battle-mark__trigger--pet) {
   display: grid;

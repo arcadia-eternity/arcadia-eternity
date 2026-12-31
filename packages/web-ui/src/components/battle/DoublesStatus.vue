@@ -322,9 +322,6 @@ function fill(value: number, max: number) {
   left: 73px;
   top: 31px;
 }
-.effects :deep(.battle-mark__stack) {
-  font-family: Arial, sans-serif;
-}
 .battle-portrait .doubles-status {
   display: grid;
   grid-template-columns: 217fr 165fr;
@@ -407,7 +404,6 @@ function fill(value: number, max: number) {
   /* The shorter partner frame ends above the main fighter's last row. */
   --panel-gap: 17px;
 }
-.battle-portrait .effects :deep(.battle-mark__stack),
 .battle-portrait .effects :deep(.shield) {
   font-size: 12px;
   line-height: 14px;

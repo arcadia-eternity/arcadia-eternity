@@ -70,12 +70,12 @@ export function useBattleAnimations(
     if (host) hostTweens.set(host, tl)
     return tl
   }
-  function hostFor(side: Side, kind: string) {
+  function hostFor(side: Side, kind: string, parent?: HTMLElement) {
     const onTop = kind === 'skill' || kind === 'damage' || kind === 'miss' || kind === 'absorb'
-    const root = onTop ? (feedbackRef?.value ?? battleViewRef.value) : battleViewRef.value
+    const root = parent ?? (onTop ? (feedbackRef?.value ?? battleViewRef.value) : battleViewRef.value)
     if (!root) return null
-    // Each damage splash owns its full lifetime, including rapid combo hits.
-    if (kind !== 'damage') {
+    // Each damage or healing splash owns its full lifetime, including rapid combo hits.
+    if (kind !== 'damage' && kind !== 'heal') {
       const matching = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
       if (matching.length >= 3) remove(matching[0][0])
     }
@@ -89,43 +89,6 @@ export function useBattleAnimations(
   function anchor(side: Side) {
     const root = battleViewRef.value
     return { x: (root?.offsetWidth || 1600) * (side === 'left' ? 0.27 : 0.73), y: (root?.offsetHeight || 900) * 0.4 }
-  }
-  function float(side: Side, kind: string, content: ReturnType<typeof h>) {
-    const host = hostFor(side, kind)
-    if (!host) return
-    const point = anchor(side)
-    const occupied = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
-    const lane = [0, 1, 2].find(index => !occupied.some(([item]) => item.dataset.lane === String(index))) ?? 0
-    host.dataset.lane = String(lane)
-    render(
-      h(
-        'div',
-        {
-          style: {
-            position: 'absolute',
-            left: `${point.x + lane * 48}px`,
-            top: `${point.y - lane * 30}px`,
-            pointerEvents: 'none',
-            width: 'max-content',
-            zIndex: '1002',
-          },
-        },
-        [content],
-      ),
-      host,
-    )
-    const el = host.firstElementChild as HTMLElement
-    gsap.set(el, { xPercent: -50, scale: mode.value === 'reduced' ? 1 : 0.8 })
-    const tl = timeline(host)
-    tl.to(el, {
-      opacity: 1,
-      scale: 1,
-      y: mode.value === 'reduced' ? 0 : -30,
-      duration: 0.16,
-      ease: 'back.out(1.3)',
-    })
-      .to(el, { y: mode.value === 'reduced' ? 0 : -72, duration: 0.6, ease: 'power1.out' })
-      .to(el, { opacity: 0, duration: 0.2 })
   }
   function flashCritical(side: Side) {
     if (mode.value !== 'standard') return
@@ -284,8 +247,33 @@ export function useBattleAnimations(
     const { x, dx, dy, scale } = damagePlacement(side, crit)
     playSplash(host, x, dx, dy, scale, 0.5)
   }
-  function showHealMessage(side: Side, value: number) {
-    float(side, 'heal', h(HealDisplay, { value }))
+  function showHealMessage(side: Side, value: number, target: HTMLElement) {
+    const host = hostFor(side, 'heal', target)
+    if (!host) return
+    render(h(HealDisplay, { value, side, particles: mode.value === 'standard' }), host)
+    const digits = host.querySelector<SVGGElement>('.heal-digits')!
+    const particles = host.querySelector<SVGUseElement>('.heal-particles')
+    const play = timeline(host)
+    if (mode.value === 'reduced') {
+      play.to(digits, { opacity: 0, duration: 0.2 }, 0.76)
+      return
+    }
+
+    // HPIncreaseAnimation: frame 1 starts at t=0, frame 60 removes the whole sprite.
+    const end = 59 / 24
+    const clock = { seconds: 0 }
+    play.to(clock, {
+      seconds: end,
+      duration: end,
+      ease: 'none',
+      onUpdate() {
+        const t = clock.seconds
+        const y = t >= 2 ? 100 : 100 + 150 * 2 ** (-5 * t)
+        digits.setAttribute('transform', `translate(0 ${y})`)
+        digits.style.opacity = String(2 ** (-5 * Math.max(0, t - 2)))
+        particles?.setAttribute('href', '#fp-recover-' + Math.min(59, Math.floor(t * 24)))
+      },
+    })
   }
   function showBattleNotice(side: Side, kind: 'miss' | 'absorb', label: string) {
     const host = hostFor(side, kind)
