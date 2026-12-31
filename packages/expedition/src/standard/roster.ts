@@ -1,3 +1,5 @@
+import type { Family } from '../content'
+
 // Stable collection IDs in draw order. List each playable form explicitly, starter first.
 // Evolution levels and branch relations still come from the installed packs.
 export const standardRoster: Readonly<Record<string, readonly string[]>> = {
@@ -260,11 +262,19 @@ export const standardRoster: Readonly<Record<string, readonly string[]>> = {
 }
 
 // Resolve historical saves without offering these families in new runs.
-export const archivedRoster = {
-  'star-shadow-community:sainaliusishengtu': ['star-shadow-community:pet_sainaliusishengtu'],
-  'star-shadow-community:nafaliaoshengtu': ['star-shadow-community:pet_nafaliaoshengtu'],
-  'star-shadow-community:kuiersailashengtu': ['star-shadow-community:pet_kuiersailashengtu'],
-  'star-shadow-community:nuokesasishengtu': ['star-shadow-community:pet_nuokesasishengtu'],
-  'star-shadow-community:aobixiusishengtu': ['star-shadow-community:pet_aobixiusishengtu'],
-  'star-shadow-community:taierruisishengtu': ['star-shadow-community:pet_taierruisishengtu'],
-}
+type ArchivedFamily = Pick<Family, 'cost' | 'egg'> & { species: readonly string[] }
+
+const saint = (name: string): ArchivedFamily => ({
+  species: ['star-shadow-community:pet_' + name],
+  cost: 8,
+  egg: { tier: 'epic', weight: 1, candy: 5, requiresCollection: true },
+})
+
+export const archivedRoster: ReadonlyMap<string, ArchivedFamily> = new Map([
+  ['star-shadow-community:sainaliusishengtu', saint('sainaliusishengtu')],
+  ['star-shadow-community:nafaliaoshengtu', saint('nafaliaoshengtu')],
+  ['star-shadow-community:kuiersailashengtu', saint('kuiersailashengtu')],
+  ['star-shadow-community:nuokesasishengtu', saint('nuokesasishengtu')],
+  ['star-shadow-community:aobixiusishengtu', saint('aobixiusishengtu')],
+  ['star-shadow-community:taierruisishengtu', saint('taierruisishengtu')],
+])

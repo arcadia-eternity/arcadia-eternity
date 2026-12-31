@@ -76,7 +76,7 @@ export const standardProgression = {
 export function standardPack(source: StandardSources) {
   return (index: ContentIndex): ExpeditionPack => {
     const { groups, familyBySpecies, byNumber, growth, chipLevels } = resolveRoster(
-      { ...standardRoster, ...archivedRoster },
+      { ...standardRoster, ...Object.fromEntries([...archivedRoster].map(([id, f]) => [id, f.species])) },
       index,
       source.baseGroups,
       source.communityGroups,
@@ -134,8 +134,8 @@ export function standardPack(source: StandardSources) {
       const finale = requirements.get(id)
       const eventRecruit = recruitFirst.has(id)
       // Keep prior discounts and targeted eggs readable without adding a draw or departure entry.
-      const archived = Object.hasOwn(archivedRoster, id)
-      const cost = archived ? 8 : costs.take(starter)
+      const archived = archivedRoster.get(id)
+      const cost = archived?.cost ?? costs.take(starter)
       return {
         id,
         starter,
@@ -147,7 +147,7 @@ export function standardPack(source: StandardSources) {
         ],
         ...hiddenTiers(index, hidden),
         ...(eventRecruit && { recruitFirst: true as const }),
-        egg: archived ? { tier: 'epic', weight: 1, candy: 5, requiresCollection: true } : eggs.take(starter),
+        egg: archived ? archived.egg : eggs.take(starter),
         finale,
       }
     })

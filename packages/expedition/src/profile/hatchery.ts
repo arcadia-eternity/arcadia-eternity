@@ -111,8 +111,8 @@ export function createHatchery(content: ExpeditionContent) {
     if (!encounter.trainer || p.eggs.length >= capacity) return p
     const target = initialFamilies.find(id => encounter.enemies.some(m => content.forSpecies(m.species)?.id === id))
     if (!target) return p
-    const offer = content.family(target).egg
-    if (!offer || (offer.requiresCollection && !p.collection[target])) return p
+    const { egg: offer, archived } = content.family(target)
+    if (archived || !offer || (offer.requiresCollection && !p.collection[target])) return p
     // Novices share a name across regions. Track the guarantee by partner line across runs.
     const marker = 'trainer-egg/' + target
     const repeat = p.defeated.includes(marker)
