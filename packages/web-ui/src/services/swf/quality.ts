@@ -18,7 +18,9 @@ export const swfQuality = ref<Quality>(saved && Object.hasOwn(swfQualityOptions,
 
 // Zero delegates to Ruffle's live native DPR, including monitor and zoom changes.
 const listeners = new Set<(ratio: number) => void>()
-let ratio = 0
+let ratio: number | undefined
+// Count playback time only. Gaps between encounters cannot expire a retry or prove stability.
+let playbackMs = 0
 let frame: number | undefined
 let start = 0,
   previous = 0,
@@ -44,13 +46,14 @@ function sample(now: number) {
     previous = document.hidden ? 0 : now
     return
   }
+  playbackMs += now - previous
   previous = now
   frames++
-  if (now - start < 1000) return
+  if (ratio === undefined || now - start < 1000) return
   const fps = (frames * 1000) / (now - start)
   start = now
   frames = 0
-  if (promotedAt !== undefined && now - promotedAt > 10_000) {
+  if (promotedAt !== undefined && playbackMs - promotedAt > 10_000) {
     retries.delete(ratio)
     promotedAt = undefined
   }
@@ -66,29 +69,29 @@ function sample(now: number) {
       ? (steps.filter(value => value < current).pop() ?? current)
       : (steps.find(value => value > current) ?? ceiling)
   const target = next === ceiling ? (mobile && ceiling === 1 ? 1 : 0) : next
-  if (next > current && now < (retries.get(target)?.until ?? 0)) return
+  if (next > current && playbackMs < (retries.get(target)?.until ?? 0)) return
   streak = 0
   if (target === ratio) return
   if (promotedAt !== undefined) {
     if (next < current) {
       const attempt = retries.get(ratio)?.attempt ?? 0
-      retries.set(ratio, { attempt: Math.min(attempt + 1, delays.length - 1), until: now + delays[attempt]! })
+      retries.set(ratio, { attempt: Math.min(attempt + 1, delays.length - 1), until: playbackMs + delays[attempt]! })
     } else retries.delete(ratio)
   }
-  promotedAt = next > current ? now : undefined
+  promotedAt = next > current ? playbackMs : undefined
   publish(target)
 }
 
-function reset(active = listeners.size > 0) {
+function pauseSampling() {
   if (frame !== undefined) cancelAnimationFrame(frame)
   frame = undefined
-  retries.clear()
-  promotedAt = undefined
   previous = 0
+}
+
+function resumeSampling() {
   const mode = swfQuality.value
-  if (!active) return
   if (mode !== 'auto') return publish(fixed[mode])
-  publish(mobileSwfDevice(navigator) && window.devicePixelRatio >= 1 ? 1 : 0)
+  if (ratio === undefined) publish(mobileSwfDevice(navigator) && window.devicePixelRatio >= 1 ? 1 : 0)
   frame = requestAnimationFrame(sample)
 }
 
@@ -96,21 +99,26 @@ watch(
   swfQuality,
   value => {
     writeLocalData(key, value)
-    reset()
+    pauseSampling()
+    retries.clear()
+    promotedAt = undefined
+    playbackMs = 0
+    ratio = undefined
+    if (listeners.size) resumeSampling()
   },
   { flush: 'sync' },
 )
 
 export function observeSwfRatio(listener: (ratio: number) => void, signal: AbortSignal) {
   if (signal.aborted) return
-  if (!listeners.size) reset(true)
+  if (!listeners.size) resumeSampling()
   listeners.add(listener)
-  listener(ratio)
+  listener(ratio!)
   signal.addEventListener(
     'abort',
     () => {
       listeners.delete(listener)
-      if (!listeners.size) reset()
+      if (!listeners.size) pauseSampling()
     },
     { once: true },
   )

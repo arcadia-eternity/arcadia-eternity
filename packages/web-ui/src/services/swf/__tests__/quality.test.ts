@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { observeSwfRatio, swfQuality } from '../quality'
 
 afterEach(() => {
+  swfQuality.value = 'native'
   swfQuality.value = 'auto'
   localStorage.clear()
   vi.unstubAllGlobals()
@@ -27,7 +28,13 @@ function fixture(userAgent: string, maxTouchPoints = 5) {
   function run(seconds: number, interval: number) {
     for (let i = 0; i < (seconds * 1000) / interval; i++) tick((now += interval))
   }
-  return { values, run, controller }
+  function resumeAfter(seconds: number) {
+    const next = new AbortController()
+    observeSwfRatio(value => values.push(value), next.signal)
+    tick((now += seconds * 1000))
+    return next
+  }
+  return { values, run, controller, resumeAfter }
 }
 
 it.each(['iPhone', 'Android', 'Macintosh'])('caps automatic recovery on %s', userAgent => {
@@ -105,4 +112,44 @@ it('still requires six smooth seconds when the retry delay expires', () => {
   run(1, 20)
   expect(values.at(-1)).toBe(1)
   controller.abort()
+})
+
+it('keeps the reduced ratio, remaining cooldown and retry count across battles', () => {
+  const { values, run, controller, resumeAfter } = fixture('iPhone')
+  run(2, 50)
+  run(6, 20)
+  run(2, 50)
+  run(10, 20)
+  controller.abort()
+  expect(cancelAnimationFrame).toHaveBeenCalledOnce()
+  const next = resumeAfter(180)
+  expect(values).toEqual([1, 0.75, 1, 0.75, 0.75])
+  run(19, 20)
+  expect(values.at(-1)).toBe(0.75)
+  run(1, 20)
+  expect(values.at(-1)).toBe(1)
+  next.abort()
+  const third = resumeAfter(180)
+  run(2, 50)
+  run(59, 20)
+  expect(values.at(-1)).toBe(0.75)
+  run(1, 20)
+  expect(values.at(-1)).toBe(1)
+  third.abort()
+})
+
+it('resets the adaptive state when the user changes quality between battles', () => {
+  const { values, run, controller, resumeAfter } = fixture('Android')
+  run(2, 50)
+  run(6, 20)
+  run(2, 50)
+  controller.abort()
+  swfQuality.value = 'high'
+  swfQuality.value = 'auto'
+  const next = resumeAfter(1)
+  expect(values.at(-1)).toBe(1)
+  run(2, 50)
+  run(6, 20)
+  expect(values.slice(-2)).toEqual([0.75, 1])
+  next.abort()
 })
