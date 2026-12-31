@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schema from '@arcadia-eternity/schema'
 import { createSwfPlayer } from '../adapter'
+import { swfQuality } from '../quality'
 import * as assets from '../assets'
 import type { SwfCommand, SwfFrame } from '../protocol'
 
@@ -419,5 +420,28 @@ it('starts the browser initialization deadline after a slow runtime download', a
   } finally {
     player.dispose()
     vi.useRealTimers()
+  }
+})
+
+it('defers live quality updates until the native load has arrived and unsubscribes on dispose', async () => {
+  const h = harness()
+  swfQuality.value = 'smooth'
+  try {
+    const loaded = h.load()
+    await vi.waitFor(() => expect(h.owner()).toMatchObject({ ratio: 0.75 }))
+    swfQuality.value = 'high'
+    expect(h.sent).toHaveLength(1)
+    h.ready()
+    h.frame(h.image())
+    await loaded
+    expect(h.sent.at(-1)).toMatchObject({ type: 'resolution', ratio: 1.5 })
+    swfQuality.value = 'native'
+    expect(h.sent.at(-1)).toMatchObject({ type: 'resolution', ratio: 0 })
+    h.player.dispose()
+    swfQuality.value = 'standard'
+    expect(h.sent).toHaveLength(3)
+  } finally {
+    h.player.dispose()
+    swfQuality.value = 'auto'
   }
 })

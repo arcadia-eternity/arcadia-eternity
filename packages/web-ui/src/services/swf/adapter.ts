@@ -1,3 +1,4 @@
+import { observeSwfRatio } from './quality'
 import { validateSwfFile } from '@arcadia-eternity/schema'
 import { readSwfRuntime } from './assets'
 import playerDocument from './swf-player.html?raw'
@@ -63,6 +64,14 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
   let nativeCreated: Promise<unknown> | undefined
   let nativeReady = false
   let nativeLoaded = false
+  let ratio = 0
+  let sentRatio = 0
+  function updateRatio(value: number) {
+    ratio = value
+    if (!nativeLoaded || sentRatio === ratio) return
+    sentRatio = ratio
+    send({ ...command({ type: 'resolution' }), ratio } as SwfCommand)
+  }
   let pendingConfiguration: SwfBounds | undefined
   let boundsFrame: number | undefined
   let lastBounds = ''
@@ -165,6 +174,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     incoming = value.seq
     if (value.type === 'ready') {
       nativeLoaded = true
+      updateRatio(ratio)
       if (desktop && pendingConfiguration) {
         send({ ...command({ type: 'configure' }), bounds: pendingConfiguration } as SwfCommand)
         pendingConfiguration = undefined
@@ -269,7 +279,9 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
         if (disposed || loadingTask !== task) throw new Error('Playback replaced')
         // Network reads have their own idle timeout. Start the player clock once the runtime is available.
         timer = setTimeout(() => fail('Animation loading timed out'), 5 * 60_000)
-        const load = { ...command({ type: 'load' }), bytes, runtime } as SwfCommand
+        observeSwfRatio(updateRatio, loading.signal)
+        sentRatio = ratio
+        const load = { ...command({ type: 'load' }), bytes, runtime, ratio } as SwfCommand
         if (desktop) {
           if (
             typeof desktop.onFrame !== 'function' ||

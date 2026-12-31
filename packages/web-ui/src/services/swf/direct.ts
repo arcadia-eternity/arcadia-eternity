@@ -1,3 +1,4 @@
+import { observeSwfRatio } from './quality'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { validateSwfFile } from '@arcadia-eternity/schema'
 import { createSwfPlayer, prefersCanvas } from './adapter'
@@ -95,6 +96,9 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
       signal.throwIfAborted()
       try {
         movie = movieUrl(data)
+        observeSwfRatio(ratio => {
+          Object.assign(window, { __arcadiaSwfRatio: ratio })
+        }, signal)
         player = ruffle.createPlayer()
         player.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none;background:transparent'
         if (bounds) configure(bounds)

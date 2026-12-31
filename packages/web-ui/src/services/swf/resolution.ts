@@ -7,12 +7,13 @@ export function mobileSwfDevice(browser: Navigator & { userAgentData?: { mobile?
   )
 }
 
-// Both pinned Ruffle cores read DPR through one WASM binding. Cap only that
+// Both pinned Ruffle cores read DPR through one WASM binding. Override only that
 // read so NO_SCALE movies retain their stage coordinates and the page keeps
 // its native DPR. Leave unfamiliar builds untouched.
-export function limitSwfPixelRatio(bytes: ArrayBuffer) {
+export function bindSwfPixelRatio(bytes: ArrayBuffer) {
   const source = new TextDecoder().decode(bytes)
   const binding = /return (e|We\(e\))\.devicePixelRatio(?=})/g
   if (source.match(binding)?.length !== 1) return bytes
-  return new TextEncoder().encode(source.replace(binding, 'return Math.min(1,$1.devicePixelRatio)')).buffer
+  return new TextEncoder().encode(source.replace(binding, 'return globalThis.__arcadiaSwfRatio||$1.devicePixelRatio'))
+    .buffer
 }

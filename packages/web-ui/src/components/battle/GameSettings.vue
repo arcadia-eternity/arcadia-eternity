@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { swfQualityOptions } from '@/services/swf/quality'
 import DebugExport from '@/components/DebugExport.vue'
 
 import { distribution } from '@/services/mediaDistribution'
@@ -72,6 +73,11 @@ const channels = [
           <option value="image">纯图片战斗</option>
         </select></label
       >
+      <label v-if="!staticRenderer && settings.battleRenderer === 'swf'" class="row">
+        渲染分辨率<select v-model="settings.swfQuality">
+          <option v-for="(label, mode) in swfQualityOptions" :key="mode" :value="mode">{{ label }}</option>
+        </select>
+      </label>
       <label class="row"
         >动效模式<select v-model="settings.battleMotion">
           <option value="standard">标准动效</option>

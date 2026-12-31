@@ -1,0 +1,95 @@
+import { ref, watch } from 'vue'
+import { readLocalData, writeLocalData } from '../localStorage'
+import { mobileSwfDevice } from './resolution'
+
+export const swfQualityOptions = {
+  auto: '自动',
+  smooth: '流畅 · 0.75×',
+  standard: '标准 · 1×',
+  high: '高清 · 1.5×',
+  native: '原生',
+} as const
+type Quality = keyof typeof swfQualityOptions
+const fixed = { smooth: 0.75, standard: 1, high: 1.5, native: 0 } as const
+const key = 'swf.quality'
+const saved = readLocalData(key)
+export const swfQuality = ref<Quality>(saved && Object.hasOwn(swfQualityOptions, saved) ? (saved as Quality) : 'auto')
+
+// Zero delegates to Ruffle's live native DPR, including monitor and zoom changes.
+const listeners = new Set<(ratio: number) => void>()
+let ratio = 0
+let frame: number | undefined
+let start = 0,
+  previous = 0,
+  frames = 0,
+  streak = 0
+
+function publish(value: number) {
+  if (ratio === value) return
+  ratio = value
+  for (const listener of listeners) listener(value)
+}
+
+function sample(now: number) {
+  frame = requestAnimationFrame(sample)
+  if (document.hidden || !previous || now - previous > 1000) {
+    start = now
+    frames = streak = 0
+    previous = document.hidden ? 0 : now
+    return
+  }
+  previous = now
+  frames++
+  if (now - start < 1000) return
+  const fps = (frames * 1000) / (now - start)
+  start = now
+  frames = 0
+  // Require two slow or six smooth seconds. Ignore isolated loading hitches.
+  streak = fps < 26 ? Math.min(0, streak) - 1 : fps > 48 ? Math.max(0, streak) + 1 : 0
+  if (streak > -2 && streak < 6) return
+  const mobile = mobileSwfDevice(navigator)
+  const ceiling = mobile ? Math.min(1, window.devicePixelRatio) : window.devicePixelRatio
+  const current = Math.min(ratio || ceiling, ceiling)
+  const steps = [0.75, 1, 1.5].filter(value => value < ceiling)
+  const next =
+    streak < 0
+      ? (steps.filter(value => value < current).pop() ?? current)
+      : (steps.find(value => value > current) ?? ceiling)
+  streak = 0
+  publish(next === ceiling ? (mobile && ceiling === 1 ? 1 : 0) : next)
+}
+
+function reset(active = listeners.size > 0) {
+  if (frame !== undefined) cancelAnimationFrame(frame)
+  frame = undefined
+  previous = 0
+  const mode = swfQuality.value
+  if (!active) return
+  if (mode !== 'auto') return publish(fixed[mode])
+  publish(mobileSwfDevice(navigator) && window.devicePixelRatio >= 1 ? 1 : 0)
+  frame = requestAnimationFrame(sample)
+}
+
+watch(
+  swfQuality,
+  value => {
+    writeLocalData(key, value)
+    reset()
+  },
+  { flush: 'sync' },
+)
+
+export function observeSwfRatio(listener: (ratio: number) => void, signal: AbortSignal) {
+  if (signal.aborted) return
+  if (!listeners.size) reset(true)
+  listeners.add(listener)
+  listener(ratio)
+  signal.addEventListener(
+    'abort',
+    () => {
+      listeners.delete(listener)
+      if (!listeners.size) reset()
+    },
+    { once: true },
+  )
+}

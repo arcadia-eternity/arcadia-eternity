@@ -1,3 +1,4 @@
+import { swfQuality } from '@/services/swf/quality'
 import { distribution } from '@/services/mediaDistribution'
 import { defineStore } from 'pinia'
 import { reactive, ref, watch, type ComputedRef, type InjectionKey } from 'vue'
@@ -100,6 +101,7 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   return {
     reloadFromLocal,
     expeditionSwitches,
+    swfQuality,
     battleRenderer,
     battleMotion,
     mute,
