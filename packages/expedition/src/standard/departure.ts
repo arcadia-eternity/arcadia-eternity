@@ -18,10 +18,10 @@ export function standardCampaign(content: ExpeditionContent, seed: string): Camp
 }
 
 export function starterOptions(content: ExpeditionContent, profile: Profile, family: string) {
-  const species = content.family(family).starter
+  const { starter: species, archived } = content.family(family)
   const record = profile.collection[family]
   const world = content.world
-  if (!world || !record) throw Error('Unavailable partner')
+  if (!world || !record || archived) throw Error('Unavailable partner')
   const moves = [
     ...new Set([
       ...ordinaryMoves(content.index, species, world.spec.startLevel),

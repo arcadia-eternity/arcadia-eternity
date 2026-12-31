@@ -111,8 +111,8 @@ export function createHatchery(content: ExpeditionContent) {
     if (!encounter.trainer || p.eggs.length >= capacity) return p
     const target = initialFamilies.find(id => encounter.enemies.some(m => content.forSpecies(m.species)?.id === id))
     if (!target) return p
-    const offer = content.family(target).egg
-    if (!offer || (offer.requiresCollection && !p.collection[target])) return p
+    const { egg: offer, archived } = content.family(target)
+    if (archived || !offer || (offer.requiresCollection && !p.collection[target])) return p
     // Novices share a name across regions. Track the guarantee by partner line across runs.
     const marker = 'trainer-egg/' + target
     const repeat = p.defeated.includes(marker)
@@ -137,7 +137,8 @@ export function createHatchery(content: ExpeditionContent) {
     },
     {
       canExecute: (p, family) => {
-        const offer = content.find(family)?.egg
+        const target = content.find(family)
+        const offer = !target?.archived && target?.egg
         return !!offer && p.eggs.length < capacity && p.collection[family]?.candy >= offer.candy
       },
     },
@@ -164,7 +165,10 @@ export function createHatchery(content: ExpeditionContent) {
     const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
-    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
+    // Keep the serial, progress and nature focus of retired candy eggs. Resolve
+    // only at hatch time so synced saves still agree on the original target.
+    const target = e.target ? content.family(e.target) : undefined
+    const f = target && !target.archived ? target : weighted(rng, unseen.length ? unseen : pool, content)
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
     const available = Object.values(StatType).filter(stat => ivs[stat] < 31)

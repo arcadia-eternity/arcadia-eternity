@@ -190,7 +190,15 @@ export function verifyTrialRoutes(
     for (const form of rule.learners ?? [])
       assert(forms.has(form + '/' + id), 'Orphan authored trial ' + form + '/' + id)
   }
+  // Archived routes still validate saved progress, but have no active learner.
+  const archivedSkills = new Set<string>()
   for (const [form, skill] of [...originalTrials, ...objectives]) {
+    if (content.forSpecies(form)?.archived) {
+      assert(trials.get(skill)?.original?.has(form), 'Missing archived route ' + form + '/' + skill)
+      assert(index.getSpecies(form).learnable_skills.some(m => m.hidden && m.skill_id === skill))
+      archivedSkills.add(skill)
+      continue
+    }
     assert(
       forms.has(form + '/' + skill) && trials.get(skill)?.original?.has(form),
       'Orphan route ' + form + '/' + skill,
@@ -223,7 +231,7 @@ export function verifyTrialRoutes(
     for (const id of [...family.common, ...family.rare]) assert(!content.trial(id)?.exclusive, 'Trial bypass: ' + id)
     for (const skill of sorted) if (trials.has(skill)) registered.add(skill)
   }
-  assert.deepEqual(registered, new Set(trials.keys()), 'Unlearnable expedition trial')
+  assert.deepEqual(new Set([...registered, ...archivedSkills]), new Set(trials.keys()), 'Unlearnable expedition trial')
   const king = index.getSpecies('joseph-community:pet_yuese')
   assert(king.emblem.includes('joseph-community:mark_emblem_wangzhe'))
   const royal = content.forSpecies(king.id)!
