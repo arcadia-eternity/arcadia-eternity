@@ -4,11 +4,8 @@ import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { findPair } from '../run/pairs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
-import { knows, note, page, scout } from './series'
-import { reserve, reservedStop } from '../world/contracts'
+import { page } from './series'
 import { chapterFor } from '../world/schedule'
-import { encounterFor } from '../world/roster'
-import { join } from './growthEvents'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { moveMember, openingMember, type Journey } from '../run/state'
@@ -35,113 +32,6 @@ export function accept(key: string, label: string, ...stages: Stage[]): EventOpt
     apply: keep,
     contract: { stages },
   }
-}
-
-// Every branch owns its opposing team. Rescued guests and challengers are
-// deliberately separate, including when their species happen to match.
-const grass: RoadEvent = {
-  id: 'grass-defense',
-  timing: 'adventure',
-  milestone: run => !!knows(run, 'uniform') && run.path?.at(-1) === 'grass',
-  replacesWild: true,
-  recruits: [
-    { species: 'pet_fengyong', source: '信奉广场 · 草系保卫战' },
-    { species: 'pet_qingfeng', source: '碧玉森林 · 追击巴卢特' },
-  ],
-  offer(ctx) {
-    const { camp, region } = ctx
-    const openSlots = storySlots(ctx)
-    if (camp || region !== 'grass' || !openSlots.length) return
-    const stages: Stage[] = [
-      {
-        at: openSlots[0],
-        title: '帝国卫兵',
-        location: '信奉广场',
-        roster: ['pet_zhongjiadujiao'],
-        recruit: 'pet_fengyong',
-        detail: '击败重甲独角，救出蜂蛹',
-      },
-    ]
-    if (openSlots.length > 1)
-      stages.push({
-        at: openSlots[1],
-        title: '巴卢特',
-        location: '碧玉森林',
-        optional: true,
-        roster: ['pet_qingfeng'],
-        recruit: 'pet_qingfeng',
-        detail: '蜂蛹认出了车头的铃声。巴卢特还没走远。',
-      })
-    const uniform: EventOption[] = []
-    if (knows(ctx.current.run, 'uniform')) {
-      const release = join(ctx, 'pet_fengyong', '信奉广场 · 囚车', 'free', '穿上制服，改写名册')
-      uniform.push({
-        ...release,
-        detail: '消耗制服',
-        apply(c) {
-          const next = release.apply(c)
-          return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== 'uniform') } }
-        },
-      })
-    }
-    return {
-      title: '草系保卫战',
-      text: '卫兵递来名册。「三只蜂蛹，签个字。」多罗在车底敲了三下。车里回了四下。巴蒂低声说：「第四下在车头。押车的那只也被锁住了。」',
-      options: [
-        accept('rescue', '拦车救援', ...stages),
-        ...uniform,
-        {
-          key: 'pass',
-          label: '跟车找到岗哨',
-          detail: '侦察本区',
-          apply: (c: Journey) => note(scout(c, ctx.chapter), 'convoy'),
-        },
-      ],
-    }
-  },
-}
-
-const water: RoadEvent = {
-  id: 'water-source',
-  timing: 'adventure',
-  recruits: [
-    { species: 'pet_xiaoba', source: '水源之心 · 萨伦士官' },
-    { species: 'pet_azi', source: '水源之心 · 缇娜' },
-  ],
-  offer({ camp, region, openSlots, current, content, world }) {
-    if (camp || region !== 'water' || !openSlots.length) return
-    const stop = { at: openSlots[0], location: '水源之心' }
-    return {
-      title: '重夺水源之心',
-      text:
-        '缇娜把战书钉在闸上，约你到河口决斗。巴蒂：「墨还没干，纸背怎么就湿透了？」上游传来第二声开闸的钟响。' +
-        (knows(current.run, 'convoy') ? '你认出了押运记号。两路岗哨的位置一清二楚。' : ''),
-      options: [
-        accept('mouth', '夺回河口', {
-          ...stop,
-          title: '帝国士官',
-          roster: ['pet_batu'],
-          recruit: 'pet_xiaoba',
-          detail: '迎战巴图',
-        }),
-        accept('upstream', '突袭上游', {
-          ...stop,
-          title: '缇娜',
-          roster: ['pet_zidian'],
-          recruit: 'pet_azi',
-          detail: '迎战紫电',
-        }),
-        pass,
-      ].map((o: EventOption) => {
-        const run = current.run
-        if (!knows(run, 'convoy') || !o.contract || openSlots[0] !== run.wins) return o
-        const contract = reserve(run, 'water-source', o.key, o.contract)
-        const stop = reservedStop(world, { ...run, contract })!
-        const enemy = encounterFor(content, run, stop).enemies[0]
-        return { ...o, detail: o.detail + ' · 已探明首个招式', skill: enemy.skills[0] }
-      }),
-    }
-  },
 }
 
 function rayDuel(at: number): Stage {
@@ -573,4 +463,4 @@ export const thunderFire: RoadEvent = {
   },
 }
 
-export const expeditions: readonly RoadEvent[] = [grass, water, thunder, ray, kaiser, ingvar, melody, thunderFire]
+export const expeditions: readonly RoadEvent[] = [thunder, ray, kaiser, ingvar, melody, thunderFire]

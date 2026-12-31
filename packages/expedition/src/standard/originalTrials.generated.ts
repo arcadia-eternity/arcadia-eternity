@@ -487,6 +487,9 @@ export const originalTrials = [
   ['pet_wuguda', 'skill_chaojishuiqiang', 10435, 'casts', 30, 'skill_dakouxi'],
   ['pet_wuguda', 'skill_dakouxi', 10434, 'casts', 50, 'skill_xishui'],
   ['pet_wuguda', 'skill_pensheshuiqiang', 10436, 'openingDefeat', 1],
+  ['pet_wuzhuangxiluo', 'skill_heianzhiguang', 14130, 'roundVictory', 1, '10'],
+  ['pet_wuzhuangxiluo', 'skill_junhuoqianghua', 14129, 'victories', 50],
+  ['pet_wuzhuangxiluo', 'skill_mingheyunxingyu', 14132, 'battles', 80],
   ['pet_xiangpishenjun', 'skill_cachugongji', 11815, 'direct', 30, 'skill_lingqiaogongji'],
   ['pet_xiangpishenjun', 'skill_huifuxiangjiao', 11816, 'casts', 30, 'skill_zhiyuxiangjiao'],
   ['pet_xiangpishenjun', 'skill_xiangpizhongchui', 11817, 'victories', 50],
@@ -1996,6 +1999,7 @@ export const objectives = [
   ],
   ['pet_weilangpu', 'skill_hanbingfanshi', 12069, 'feat', 10, ['last'], '自己在后出手的情况下击败对手', ''],
   ['pet_wuguda', 'skill_tunyinshuiyuan', 10437, 'feat', 1, ['up'], '自己处于能力提升状态时击败对手', ''],
+  ['pet_wuzhuangxiluo', 'skill_zhongjiwuqi', 14131, 'feat', 1, ['foeDown'], '对手处于能力下降状态时击败对手', ''],
   [
     'pet_xiangpishenjun',
     'skill_gaodanxiangjiao',

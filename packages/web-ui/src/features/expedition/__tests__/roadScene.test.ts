@@ -4,7 +4,15 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { journeyBackdrop, eventScene, starMessages, storyCue, objectiveText } from '../roadScene'
+import {
+  journeyBackdrop,
+  eventScene,
+  battleSuccessScene,
+  recruitmentScene,
+  starMessages,
+  storyCue,
+  objectiveText,
+} from '../roadScene'
 import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { expeditions, phantom } from '../../../../../expedition/src/standard/expeditions'
@@ -371,4 +379,55 @@ it.each(['ray', 'thunder-rescue'])('shows the shout only for the rival thunder f
   await view.setProps({ skill: 'skill_leishentianmingshan', overlay: undefined })
   expect(view.find('img').exists()).toBe(false)
   view.unmount()
+})
+
+it('only plays the current Salun scene and recalls a rescued companion', () => {
+  const run = {
+    wins: 2,
+    phase: { kind: 'battle' },
+    team: [{ species: 'pet_fengyong' }],
+    contract: {
+      id: 'grass-defense',
+      stages: [
+        { at: 2, location: '信奉广场', recruit: 'pet_fengyong' },
+        { at: 5, location: '碧玉森林', recruit: 'pet_qingfeng' },
+      ],
+    },
+  } as Run
+  expect(recruitmentScene(run)?.text).toContain('最厉害的精灵')
+  expect(recruitmentScene({ ...run, wins: 3 })).toBeUndefined()
+  expect(recruitmentScene({ ...run, wins: 5 })?.text).toContain('队伍里传来三声')
+  expect(eventScene('officer-return', undefined, undefined, 'wind')).toMatchObject({
+    place: 'map-890',
+    species: 'pet_wuzhuangxiluo',
+  })
+})
+
+it('shows the alliance ending only after winning its own stage, without requiring a recruit', () => {
+  const start = {
+    wins: 34,
+    phase: { kind: 'battle' },
+    contract: { id: 'anti-salun', choice: 'cover', stages: [{ at: 34, location: '超能广场' }] },
+  } as Run
+  const lost = { wins: 34, phase: { kind: 'road' } } as Run
+  expect(battleSuccessScene(start, lost)).toBeUndefined()
+  const won = { ...lost, wins: 35 }
+  expect(battleSuccessScene(start, won)?.text).toContain('提尔')
+  expect(battleSuccessScene({ ...start, wins: 33 }, lost)).toBeUndefined()
+})
+
+it('gives each of Tina’s challenges a distinct ending only on recruitment', () => {
+  const start = {
+    wins: 8,
+    phase: { kind: 'battle' },
+    contract: { id: 'water-source', choice: 'bell', stages: [{ at: 8, location: '水源之心', recruit: 'pet_azi' }] },
+  } as Run
+  const timeout = { wins: 9, phase: { kind: 'road' } } as Run
+  expect(battleSuccessScene(start, timeout)).toBeUndefined()
+  const recruited = { wins: 9, phase: { kind: 'recruit' } } as Run
+  const endings = ['bell', 'tide', 'upstream'].map(
+    choice => battleSuccessScene({ ...start, contract: { ...start.contract!, choice } }, recruited)?.text,
+  )
+  expect(endings.every(Boolean)).toBe(true)
+  expect(new Set(endings).size).toBe(3)
 })

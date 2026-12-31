@@ -238,6 +238,9 @@ const events = new Map<string, Scenery>([
   ['garden', { place: maps.水仙溪口, species: 'pet_bifu' }],
   ['forge', { place: maps.风涡工房, prop: oracle }],
   ['shelter', { place: spring }],
+  ['frozen-sentry', { place: maps.冰之谷, actor: npc.巴蒂, companions: [npc.多罗], mood: 'dusk' }],
+  ['salun-factory', { place: maps.实验室, mood: 'dusk' }],
+  ['anti-salun', { place: maps.超能广场, actor: npc.巴蒂惊讶, mood: 'dusk' }],
   ['grass-defense', { place: plaza, actor: npc.巴蒂, companions: [npc.多罗], mood: 'storm' }],
   ['water-source', { place: spring, actor: npc.巴蒂惊讶, mood: 'storm' }],
   ['thunder-rescue', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
@@ -312,6 +315,8 @@ export function journeyBackdrop(region?: string, location?: string) {
 }
 
 function regionalEventScene(id: string, region?: string): Scenery | undefined {
+  if (id === 'salun-checkpoint') return { place: journeyBackdrop(region), actor: npc.多罗, companions: [npc.巴蒂] }
+  if (id === 'officer-return') return { place: journeyBackdrop(region), species: 'pet_wuzhuangxiluo', mood: 'storm' }
   if (id === 'visiting-merchant') return { place: journeyBackdrop(region), actor: npc.汪总管 }
   if (id === 'lantern-watch')
     return {
@@ -388,6 +393,86 @@ export function eventScene(
   if (speaker) return { ...art, actor: undefined, companions: undefined, species: speaker }
   const actor = page && pageActors.get(id + '/' + page)
   return actor ? { ...art, actor, species: undefined } : art
+}
+
+// Resolve against the battle we entered. A pending pursuit may share its
+// contract with ordinary route fights, so only the current stage can speak.
+export function battleSuccessScene(run: Run, settled: Run) {
+  if (settled.phase.kind === 'recruit') return recruitmentScene(run)
+  if (run.phase.kind !== 'battle' || settled.wins !== run.wins + 1) return
+  if (run.trialBooking?.stages.some(s => s.at === run.wins)) return
+  const contract = run.contract
+  if (contract?.id !== 'anti-salun' || contract.choice !== 'cover') return
+  const stage = contract.stages.find(s => s.at === run.wins)
+  if (!stage) return
+  return {
+    id: contract.id,
+    title: '反萨联盟',
+    text: '密道里，里格抓住你的胳膊。「伤着没有？」\n「队长，碎片！」提尔把手伸到他眼前。\n「我看见了。你呢？手怎么了？」\n提尔这才松开攥得发白的手指。掌心里，一小片水晶映亮了三张脸。\n里格把一张换岗表交给你。「下回走这条路。答应我，别再一个人守街口了。」',
+  }
+}
+
+export function recruitmentScene(run: Run) {
+  if (run.phase.kind !== 'battle') return
+  const trial = run.trialBooking?.stages.find(s => s.at === run.wins)
+  if (trial && run.trialBooking?.id === 'trace-shadow')
+    return {
+      id: 'trace-shadow',
+      title: '能源之潮',
+      text: '最后一枚影钩落进水里。「奇怪。明明是我在给你带路，怎么走着走着，倒成了我跟着你？」它低头看了看你的影子。「里面还挺宽敞的。」',
+    }
+  const id = run.contract?.id
+  const stage = run.contract?.stages.find(s => s.at === run.wins)
+  if (trial || !id || !stage?.recruit) return
+  const scene = (text: string) => ({ id, title: stage.location, text })
+  const grudge = run.storyFlags?.some(f => f.startsWith('officer/'))
+  const boast = grudge
+    ? '士官一手扶着瘪头盔，一手指着你。「你、你又……」'
+    : '士官捡起撞瘪的头盔。「我这次状态不好！下次我一定会带上我最厉害的精灵再回来的！」'
+  switch (id) {
+    case 'grass-defense':
+      if (stage.recruit === 'pet_dayandujiao')
+        return scene(
+          '最后一户人家过了桥。安德烈把长矛往肩上一扛。「点过了，一个没少。咦，怎么还多了一个？」一只大眼独角紧紧抱着矛杆。',
+        )
+      if (stage.recruit === 'pet_fengyong')
+        return scene(boast + '\n多罗：「喂！你的精灵怎么办？」\n重甲独角望了望士官的背影，低下头，挑开了囚车的门闩。')
+      return scene(
+        '「连这都打不过，留你有什么用！」巴卢特扔下锁链，头也不回地走了。青蜂还保持着迎战的姿势。\n' +
+          (run.team.some(m => ['pet_fengyong', 'pet_youfeng'].includes(m.species))
+            ? '队伍里传来三声轻响。过了一会儿，青蜂也敲了一下。'
+            : '多罗在树干上敲了三下。青蜂慢慢放下双臂，轻轻回了一下。'),
+      )
+    case 'salun-checkpoint':
+    case 'water-source':
+      if (stage.recruit === 'pet_xiaoba')
+        return scene(
+          boast +
+            '\n巴蒂：「喂！你的精灵怎么办？」\n巴图抽了抽鼻子。「我的主人不要我了！都是你害的！」多罗小心地递过去一块手帕。',
+        )
+      if (run.contract?.choice === 'bell')
+        return scene(
+          '钟还没响，紫电已经跑到了你身边。缇娜的鞭梢停在半空。「紫电！你倒是等我宣布完呀！」\n当——钟声和水声一起响了起来。',
+        )
+      if (run.contract?.choice === 'tide')
+        return scene(
+          '最后一道电光散去，你们还守在闸前。缇娜拔掉插销。「站得倒挺稳。紫电，回来！」\n紫电却挨着你站好，一动也不动。缇娜笑出了声。「好吧，这回算你们一队。」',
+        )
+      return scene(
+        '钟摆停了。缇娜一鞭卷起闸门的插销。「好久没玩得这么痛快了。紫电，你觉得呢？」\n紫电已经绕着你跑了三圈。\n「好啦，好啦。跟他们走吧！」',
+      )
+    case 'officer-return':
+      return scene(
+        '「你给我等着！下次我一定……」\n多罗：「带上你最厉害的精灵再回来？」\n士官跑了。武装昔洛默默收起枪管。\n' +
+          (run.team.some(m => m.species === 'pet_zhongjiadujiao')
+            ? '重甲独角往旁边挪了挪，给它腾出了一个位置。'
+            : '多罗：「他还有更厉害的精灵吗？」\n武装昔洛摇了摇头。'),
+      )
+    case 'salun-factory':
+      return scene(
+        '总闸落下，培养舱一排排打开。走廊尽头又响起那段口哨。重甲独角停下脚步，用角在舱门上把那支曲子敲完。\n重甲独角转过身，把那截电线放回多罗手里。多罗：「好啦，我不接回去就是了。」',
+      )
+  }
 }
 
 interface Chronicle {

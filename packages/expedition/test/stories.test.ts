@@ -1330,7 +1330,10 @@ it('splits the stone door loot only once across two restored pages and permits a
 
 it('uses the uniform to release the captive without repeating a fight', () => {
   const { c, choose } = sample('grass-defense', 'grass')
-  const free = choose({ ...c, run: { ...c.run, storyFlags: ['uniform'] } }, 'free')
+  const page = choose({ ...c, run: { ...c.run, storyFlags: ['uniform'] } }, 'free')
+  expect(page.run.storyFlags).toContain('uniform')
+  expect(page.run.wins).toBe(c.run.wins)
+  const free = choose(page, 'free')
   expect(free.run.team.at(-1)?.species).toBe('pet_fengyong')
   expect(free.run.storyFlags).not.toContain('uniform')
   expect(free.run.phase.kind).toBe('road')
@@ -4037,4 +4040,137 @@ it('限定出战的护送战分开派出合体成员，战后保留原配置', a
     observer.dispose()
     await system.cleanup()
   }
+})
+
+it.each([
+  ['grass-defense', 'grass', 'rescue'],
+  ['water-source', 'water', 'mouth'],
+  ['salun-checkpoint', 'fire', 'fight'],
+])('only records the officer after winning %s', async (id, region, key) => {
+  const { c, choose, win } = sample(id, region)
+  const fight = choose(c, key)
+  expect(fight.run.storyFlags).toBeUndefined()
+  const won = await win(fight)
+  expect(won.run.storyFlags).toContain('officer/' + (won.run.wins + 2))
+  expect(event('officer-return').milestone!(won.run, won.profile)).toBe(false)
+})
+
+it.each([
+  ['grass-defense', 'grass', 'guard', 'pet_dayandujiao'],
+  ['water-source', 'water', 'bell', 'pet_azi'],
+  ['water-source', 'water', 'tide', 'pet_azi'],
+])('resolves %s / %s / %s separately from the grudge', async (id, region, key, species) => {
+  const { c, choose, win, game } = sample(id, region)
+  const fight = choose(c, key)
+  expect(encounterRules(game, fight.run).continueOnDefeat).toBe(true)
+  const won = await win(fight)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species } })
+  expect(won.run.storyFlags).toBeUndefined()
+  if (key === 'bell') expect(won.run.coins).toBeGreaterThanOrEqual(c.run.coins + 200)
+})
+
+it('separates the alliance diversion from a successful defense without recruitment', async () => {
+  const { c, choose, win, game } = sample('anti-salun', 'grass', undefined, inRegion('anti-salun', 'psychic'))
+  const diversion = choose(c, 'scatter')
+  expect(roadWindow(game, diversion).event?.text).toContain('绕几圈')
+  expect(choose(diversion, 'scatter').run.storyFlags ?? []).not.toContain('convoy')
+  const won = await win(choose(c, 'cover'))
+  expect(won.run.phase.kind).not.toBe('recruit')
+  expect(won.run.storyFlags).toContain('convoy')
+  expect(won.run.coins).toBeGreaterThanOrEqual(c.run.coins + 300)
+})
+
+it('offers a single rematch after the delay, preserves the road on defeat and recruits the rookie on victory', async () => {
+  const { c, choose, win, game, reload } = sample('officer-return', 'fire', undefined, undefined, c => {
+    c.run.storyFlags = ['officer/22']
+  })
+  const early = { ...c, run: { ...c.run, storyFlags: ['officer/' + (c.run.wins + 1)] } }
+  expect(roadWindow(game, early).event).toBeUndefined()
+  expect(roadWindow(game, choose(c, 'pass')).event).toBeUndefined()
+  const start = choose(c, 'fight')
+  const input = journeyBattleInput(game, start)
+  expect(input.players[1]).toMatchObject({ team: [{ species: 'pet_wuzhuangxiluo', emblem: 'mark_emblem_daodan' }] })
+  expect(input.players[1]).not.toMatchObject({ team: [{ skills: expect.arrayContaining(['skill_mojiehebaodan']) }] })
+  const won = await win(start)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_xiluo' } })
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, host)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    await host.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.run).toMatchObject({ wins: c.run.wins, team: c.run.team, phase: { kind: 'road' } })
+    expect(lost.profile.collection.xiluo).toBeUndefined()
+    expect(roadWindow(game, lost).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})
+
+it('uses an ice sentry or a uniform to enter the factory, and a patrol timetable to shorten the escort', () => {
+  const { c } = sample('grass-defense', 'grass')
+  const offer = (state: Journey, id: string, region: string) =>
+    event(id).offer({
+      current: state,
+      content,
+      world: content.world!,
+      region,
+      chapter: 0,
+      camp: false,
+      openSlots: [state.run.wins],
+      rng: new GameRng('sentry'),
+    })!
+  c.run.coins = 100
+  const ice = offer(c, 'frozen-sentry', 'ice')
+  const help = ice.options.find(o => o.key === 'radio')!.next!.options.find(o => o.key === 'help')!
+  const friend = help.next!.options[0].apply(c)
+  expect(friend.run.coins).toBe(0)
+  expect(friend.run.storyFlags).toContain('sentry-helped')
+  const coat = ice.options.find(o => o.key === 'coat')!.next!.options[0].apply(c)
+  const factory = (state: Journey) => offer(state, 'salun-factory', 'psychic').options
+  expect(factory(c).map(o => o.key)).toEqual(['switch', 'data'])
+  expect(factory(c)[0].contract!.stages[0].recruit).toBe('pet_zhongjiadujiao')
+  const release = factory(coat)
+    .find(o => o.key === 'disguise')!
+    .next!.options[0].apply(coat)
+  expect(release.run.storyFlags).not.toContain('uniform')
+  expect(release.run.team.at(-1)?.species).toBe('pet_zhongjiadujiao')
+  const rescued = factory(friend)
+    .find(o => o.key === 'sentry')!
+    .next!.options[0].next!.options[0].apply(friend)
+  expect(rescued.run.team.at(-1)?.species).toBe('pet_zhongjiadujiao')
+  const mission = (state: Journey) => offer(state, 'anti-salun', 'psychic').options[0].contract!.stages[0].objective
+  expect(mission(c)).toEqual({ kind: 'retreat', turns: 4 })
+  const scouted = offer(c, 'grass-defense', 'grass')
+    .options.find(o => o.key === 'pass')!
+    .next!.options[0].apply(c)
+  expect(mission(scouted)).toEqual({ kind: 'retreat', turns: 2 })
+})
+
+it.each([46, 60])('武装昔洛 Lv.%i 使用通用策略，保留萨伦军火，必杀按等级开放', async level => {
+  const { game, c } = sample('officer-return', 'fire', undefined, undefined, c => {
+    c.run.storyFlags = ['officer/22']
+  })
+  const tuned = {
+    ...game,
+    world: compileWorld(
+      game.index,
+      game.forSpecies,
+      { ...world, chapters: world.chapters.map(ch => ({ ...ch, first: level, last: level, challenge: level })) },
+      game.world!.name,
+    ),
+  }
+  const road = roadWindow(tuned, c)
+  road.actions.execute(road.choose('fight'))
+  const start = road.actions.checkpoint.state
+  const rival = journeyBattleInput(tuned, start).players[1] as { team: { skills: string[] }[] }
+  expect(rival.team[0].skills.includes('skill_mojiehebaodan')).toBe(level >= 60)
+  expect(rival.team[0].skills).toContain('skill_salunjunhuo')
+  expect(encounterRules(tuned, start.run).policy).toBe(encounterRules({ events: [] }, start.run).policy)
+  const { moves } = await observeDuel(tuned, start, 3)
+  expect(moves.length).toBeGreaterThan(0)
+  for (const move of moves) expect(rival.team[0].skills).toContain(move.skill)
 })

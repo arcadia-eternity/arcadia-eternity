@@ -1190,7 +1190,10 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       expect(safe.offers[0].stop.ordinary).toBe(true)
       expect(safe.actions.canExecute(safe.proceed(safe.offers[0].key))).toBe(false)
       safe.actions.execute(safe.choose('patrol'))
-      const peaceful = safe.actions.checkpoint.state
+      const safePage = roadWindow(route, safe.actions.checkpoint.state)
+      expect(safePage.event?.options.map(o => o.label)).toEqual(['继续'])
+      safePage.actions.execute(safePage.choose('patrol'))
+      const peaceful = safePage.actions.checkpoint.state
       expect(peaceful.run).toMatchObject({ wins: wins + 1, peacefulStops: 1, phase: { kind: 'road' } })
       expect(peaceful.run.modifiers).toEqual({ ...pending, scout: 10 })
       expect(state.run.modifiers).toEqual(pending)
@@ -1202,7 +1205,10 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       outcomes.add('patrol')
       const track = roadWindow(route, state)
       track.actions.execute(track.choose('pursue'))
-      const next = track.actions.checkpoint.state
+      const trackPage = roadWindow(route, track.actions.checkpoint.state)
+      expect(trackPage.event?.options.map(o => o.label)).toEqual(['继续'])
+      trackPage.actions.execute(trackPage.choose('pursue'))
+      const next = trackPage.actions.checkpoint.state
       expect(next.run.wins).toBe(wins + Number(next.run.phase.kind === 'road'))
       outcomes.add(next.run.phase.kind)
       const save = checkpointFor(route, owner, 0, next)

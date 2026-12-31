@@ -171,6 +171,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     }
     return rival
   })
+  if (rivalLead?.emblem) rivals[0].emblem = rivalLead.emblem
   if (rivalLead?.fighter && content) {
     const spec = rivalLead.fighter(content.index.getSpecies(enemies[0].species).baseStats.hp)
     for (const skill of spec.skills ?? []) content.index.getSkill(skill)

@@ -175,6 +175,7 @@ export const standardRoster: Readonly<Record<string, readonly string[]>> = {
   dimu: ['pet_dimu', 'pet_dimusen'],
   youming: ['pet_youming', 'pet_chiyiyouming', 'pet_huanyiyouming'],
   yida: ['pet_yida', 'pet_yiluda'],
+  xiluo: ['pet_xiluo', 'pet_jijiaxiluo', 'pet_wuzhuangxiluo'],
   hetong: ['pet_hetong', 'pet_lvwenhetong'],
   balusi: ['pet_balusi', 'pet_balujinsi'],
   ailisi: ['pet_ailisi'],

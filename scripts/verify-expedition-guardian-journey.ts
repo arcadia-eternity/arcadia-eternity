@@ -255,6 +255,8 @@ export async function verifyGuardianJourney(
     }
     if (roadWindow(content, c).event?.id === 'false-guardian') {
       c = choose(c, 'patrol')
+      assert.equal(roadWindow(content, c).event?.options[0].label, '继续')
+      c = choose(c, 'patrol')
       assert.equal(c.run.wins, wins + 1)
     }
     function checkRageCost(entered: Journey) {

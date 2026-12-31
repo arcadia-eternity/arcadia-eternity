@@ -60,7 +60,7 @@ import BattleRecovery from './BattleRecovery.vue'
 import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene } from './roadScene'
+import { eventScene, battleSuccessScene } from './roadScene'
 import CaptureDock from './CaptureDock.vue'
 import type { ExpeditionEnvironment } from './environment'
 
@@ -106,9 +106,10 @@ const active = () => !disposed
 const ready = ref(false)
 const busy = ref(false)
 const hatches = shallowRef<Reveal[]>([])
+const farewell = ref<ReturnType<typeof battleSuccessScene>>()
 const showInterlude = computed(() => {
   const phase = save.value.campaign.run?.phase.kind
-  return !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
+  return !farewell.value && !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
 })
 const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
@@ -183,11 +184,6 @@ watch(
     }
   },
 )
-const shadowTrial =
-  departure.run.phase.kind === 'battle' &&
-  departure.run.trialBooking?.id === 'trace-shadow' &&
-  departure.run.trialBooking.stages[0].at === departure.run.wins
-const farewell = ref(shadowTrial)
 const rules = departure.run.phase.kind === 'battle' ? encounterRules(content, departure.run) : undefined
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
 let releaseBattleUpdate: (() => void) | undefined
@@ -341,6 +337,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (!arena && previous.campaign.run?.phase.kind === 'battle') {
+      farewell.value = battleSuccessScene(departure.run, updated.run)
       const unlocked = updated.profile.unlockedFusions?.find(
         key => !previous.campaign.profile.unlockedFusions?.includes(key),
       )
@@ -456,15 +453,22 @@ onBeforeUnmount(() => {
   <DefineOutcome>
     <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
     <RoadVignette
-      v-else-if="farewell && save.campaign.run?.phase.kind === 'recruit'"
+      v-else-if="farewell"
       class="guide-farewell"
-      :scene="eventScene('trace-shadow', save.campaign.run.phase.target.species, '能源之潮')"
-      title="能源之潮"
-      text="最后一枚影钩落进水里。「奇怪。明明是我在给你带路，怎么走着走着，倒成了我跟着你？」它低头看了看你的影子。「里面还挺宽敞的。」"
+      :scene="
+        eventScene(
+          farewell.id,
+          save.campaign.run?.phase.kind === 'recruit' ? save.campaign.run.phase.target.species : undefined,
+          farewell.title,
+          departure.run.path?.at(-1),
+        )
+      "
+      :title="farewell.title"
+      :text="farewell.text"
       fullscreen
       interactive
     >
-      <button class="battle-control" @click="farewell = false">继续</button>
+      <button class="battle-control" @click="farewell = undefined">继续</button>
     </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"

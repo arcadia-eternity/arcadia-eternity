@@ -117,7 +117,7 @@ export function standardPack(source: StandardSources) {
       ],
     ])
     const eggs = readEggPools(source.eggPools)
-    const recruitFirst = new Set([90, 234, 440, 448, 451].map(family))
+    const recruitFirst = new Set([90, 234, 440, 448, 451, 625].map(family))
     const costs = readDepartureCosts(source.departureCosts)
     const families: Family[] = groups.map(({ id, species }) => {
       const [starter] = species
