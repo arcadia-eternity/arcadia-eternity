@@ -130,3 +130,18 @@ it('reads live resolution overrides in both installed cores without changing nat
     }
   }
 })
+
+it('loads and reuses the verified playback runtime from the packaged Electron origin', async () => {
+  vi.stubGlobal('location', new URL('arcadia-client://app/index.html'))
+  const fetcher = vi.fn(async (url: string) => new Response(installedRuffleBytes(url)))
+  vi.stubGlobal('fetch', fetcher)
+  const { readSwfRuntime, swfRuntimeSnapshot } = await import('../assets')
+  const signal = new AbortController().signal
+  const first = await readSwfRuntime(signal, 'playback')
+  const second = await readSwfRuntime(signal, 'playback')
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(
+    Object.keys(first).map(name => 'arcadia-client://app/ruffle/' + name),
+  )
+  expect(second['ruffle.js']).toBe(first['ruffle.js'])
+  expect(swfRuntimeSnapshot()).toMatchObject({ playbackFilesReady: true, cachedRuntimeFiles: 3, hits: 3 })
+})
