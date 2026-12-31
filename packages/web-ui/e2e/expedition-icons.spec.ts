@@ -23,6 +23,7 @@ test('expedition gems and emblems load transparent artwork and missing gems show
     'training.iv.high',
     'training.iv.supreme',
     'flywheel',
+    'yite-king-badge',
     'resonance-crystal',
     'star-circuit',
     'undying-flame',

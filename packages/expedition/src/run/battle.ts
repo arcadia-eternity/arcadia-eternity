@@ -104,7 +104,14 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     const ally = encounter.ally
     const autonomous = ally && encounter.allyRole !== 'partner'
     const doubles = !!(ally || encounter.lineup)
-    const benefits = doubles && content?.rewards.benefits(run)
+    // Friendly doubles keep equipped relics but reserve temporary opening effects for the scheduled battle.
+    const benefits =
+      doubles &&
+      content?.rewards.benefits({
+        modifiers: { relics: run.modifiers.relics },
+        team: run.team,
+        wins: run.wins,
+      })
     return {
       players: [
         { id: player, name: '远征队', team: participants.map(fighter) },
@@ -122,13 +129,19 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
               encounter.allyRole !== 'partner' && {
                 players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns, encounter.allyRole)] } },
               }),
-            // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
             pets: Object.fromEntries(
               participants
                 .filter(m => m !== ally)
                 .map(m => [
                   m.id,
-                  { hp: { ratio: m.hp }, marks: [...gemOpening(m), ...(benefits ? relicOpening(m, benefits) : [])] },
+                  {
+                    hp: { ratio: m.hp },
+                    marks: [
+                      ...gemOpening(m),
+                      ...(benefits ? relicOpening(m, benefits) : []),
+                      ...(benefits && m === participants[0] ? benefits.leadMarks : []),
+                    ],
+                  },
                 ]),
             ),
           },

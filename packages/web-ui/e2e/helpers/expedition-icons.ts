@@ -22,6 +22,7 @@ export async function mountExpeditionIcons() {
           'training.iv.high',
           'training.iv.supreme',
           'flywheel',
+          'yite-king-badge',
           'resonance-crystal',
           'star-circuit',
           'undying-flame',

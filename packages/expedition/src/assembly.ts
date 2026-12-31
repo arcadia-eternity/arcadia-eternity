@@ -154,7 +154,7 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-11',
+      revision: standardEconomy.revision + '-journey-12',
       partnerShare: 0.55,
       legendaryPartnerShare: 1 / 3,
       drawWeight(item, wins, team) {

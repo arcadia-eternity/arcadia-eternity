@@ -159,7 +159,7 @@ export function chipRewards(index: ContentIndex, nameOf: (species: string) => st
     chip,
     id: 'chip.' + chip.to,
     category: 'chip',
-    favored: run => run.wins <= 56 && !!regions.get(chip.to)?.includes(run.path?.at(-1) ?? ''),
+    variantWeight: run => (run.wins <= 56 && regions.get(chip.to)?.includes(run.path?.at(-1) ?? '') ? 2 : 1),
     rarity: chip.level === 41 ? 'epic' : 'rare',
     title: chip.stone + '之芯 · ' + nameOf(chip.to),
     detail: chip.to === 'pet_yite' ? '恢复原形 · 保留培养与招式改造' : '立即进化',
