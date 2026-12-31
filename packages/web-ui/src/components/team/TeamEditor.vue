@@ -87,7 +87,9 @@
               <SeerButton text circle :icon="InfoFilled" aria-label="队伍操作帮助" @click="showHelp = true" />
             </div>
             <slot name="environment" />
-            <label v-if="currentTeam.length > 1" class="seer-field"><input v-model="sortLocked" type="checkbox" class="seer-switch" aria-label="锁定顺序" />锁定拖动</label>
+            <label v-if="currentTeam.length > 1" class="seer-field"
+              ><input v-model="sortLocked" type="checkbox" class="seer-switch" aria-label="锁定顺序" />锁定拖动</label
+            >
           </template>
           <div class="space-y-2" :inert="environmentBusy">
             <Sortable
@@ -227,7 +229,12 @@
             修改原精灵会同步到：{{ delegate.affected.value.join('、') }}
           </div>
           <div class="team-actions">
-            <SeerButton v-if="delegate.save" :disabled="delegate.stale?.value" type="primary" @click="saveCurrentTeam()">
+            <SeerButton
+              v-if="delegate.save"
+              :disabled="delegate.stale?.value"
+              type="primary"
+              @click="saveCurrentTeam()"
+            >
               {{ delegate.affected?.value.length ? '复制一只给本队' : delegate.saveLabel || '保存' }}
             </SeerButton>
             <SeerButton
@@ -320,10 +327,17 @@
                   </el-text>
                 </div>
                 <div>
-                  <SeerButton size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)">设置首发</SeerButton>
-                  <SeerButton size="small" type="danger" plain :icon="Delete" @click="handleDeletePet(selectedPet.id)">{{
-                    delegate.removeLabel || '移出队伍'
-                  }}</SeerButton>
+                  <SeerButton size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)"
+                    >设置首发</SeerButton
+                  >
+                  <SeerButton
+                    size="small"
+                    type="danger"
+                    plain
+                    :icon="Delete"
+                    @click="handleDeletePet(selectedPet.id)"
+                    >{{ delegate.removeLabel || '移出队伍' }}</SeerButton
+                  >
                 </div>
               </div>
             </template>
@@ -331,7 +345,13 @@
               <!-- 第一行：精灵名称和种族 -->
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <el-form-item label="精灵名称">
-                  <el-input class="seer-textbox" v-model="selectedPet.name" aria-label="精灵名称" type="text" placeholder="输入精灵名称" />
+                  <el-input
+                    class="seer-textbox"
+                    v-model="selectedPet.name"
+                    aria-label="精灵名称"
+                    type="text"
+                    placeholder="输入精灵名称"
+                  />
                 </el-form-item>
                 <el-form-item label="种族">
                   <el-select-v2
@@ -361,14 +381,17 @@
                       </div>
                     </template>
                   </el-select-v2>
-                  <SeerButton v-if="canUndoSpecies" link type="primary" @click="restoreSpecies">撤销更换种族</SeerButton>
+                  <SeerButton v-if="canUndoSpecies" link type="primary" @click="restoreSpecies"
+                    >撤销更换种族</SeerButton
+                  >
                 </el-form-item>
               </div>
 
               <!-- 第二行：基础属性 -->
               <div class="basic-dimensions">
                 <el-form-item label="等级">
-                  <el-input-number class="seer-stepper"
+                  <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="等级"
@@ -403,7 +426,8 @@
                   </el-select-v2>
                 </el-form-item>
                 <el-form-item label="身高">
-                  <el-input-number class="seer-stepper"
+                  <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="身高"
@@ -418,7 +442,8 @@
                   />
                 </el-form-item>
                 <el-form-item label="体重">
-                  <el-input-number class="seer-stepper"
+                  <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="体重"
@@ -540,7 +565,7 @@
                 <TeamSkillSlot
                   v-for="slot in group.slots"
                   :key="slot.category + '-' + slot.index"
-                  :slot="slot"
+                  :entry="slot"
                   :saved-order="group.savedOrder"
                   :inherited="!!slot.id && slot.id === selectedPet.inheritedSkill"
                   :full="selectedPet.skills.length >= maxEquippedSkills"
@@ -667,7 +692,14 @@
                   }}
                 </span>
               </fieldset>
-              <TrainingStats :pet="selectedPet" :initial-stats="initialStats" :computed-stats="computedStats" />
+              <TrainingStats
+                :pet="selectedPet"
+                v-model:evs="selectedPet.evs"
+                v-model:ivs="selectedPet.ivs"
+                v-model:iv-max="selectedPet.ivMax"
+                :initial-stats="initialStats"
+                :computed-stats="computedStats"
+              />
             </div>
           </el-card>
         </div>
@@ -1172,12 +1204,7 @@ import { useValidationStore } from '@/stores/validation'
 import { resolveLearnset, isEligible } from '@arcadia-eternity/content-sdk/environment-rules'
 import { type PetSchemaType } from '@arcadia-eternity/schema'
 import { useTranslation } from 'i18next-vue'
-import {
-  canUseEnhancementStage,
-  Gender,
-  trainingLimits,
-  maxEquippedSkills,
-} from '@arcadia-eternity/const'
+import { canUseEnhancementStage, Gender, trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
 import { Sortable } from 'sortablejs-vue3'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
 import BuildRecommendations from './BuildRecommendations.vue'

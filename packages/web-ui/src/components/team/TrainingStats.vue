@@ -12,18 +12,24 @@ import { statList, statNames as statChineseMap, type StatKey, type buildStatStep
 
 type Stats = ReturnType<typeof buildStatSteps>
 const props = defineProps<{ pet: PetSchemaType; initialStats: Stats; computedStats: Stats }>()
+const evs = defineModel<PetSchemaType['evs']>('evs', { required: true })
+const ivs = defineModel<PetSchemaType['ivs']>('ivs', { required: true })
+const ivMax = defineModel<PetSchemaType['ivMax']>('ivMax')
 const gameDataStore = useGameDataStore()
 const currentSpecies = computed(() => gameDataStore.getSpecies(props.pet.species))
 const { effortTotal: effortBudget, effortStep } = trainingLimits
 const effortMax = Math.floor(trainingLimits.effort / effortStep) * effortStep
 function resetTraining() {
-  for (const stat of statList) props.pet.evs[stat] = 0
+  evs.value = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
 }
 function maximizeIVs() {
-  for (const stat of statList) editIndividualValue(stat, individualMax.value)
+  const max = individualMax.value
+  if (statList.every(stat => displayedIVs.value[stat] === max)) return
+  ivMax.value = individualValueSpread(max)
+  ivs.value = individualValueSpread(max)
 }
 const handleEVUpdate = (stat: StatKey, value: number) => {
-  const otherEVSum = statList.reduce((sum, key) => (key === stat ? sum : sum + props.pet.evs[key]), 0)
+  const otherEVSum = statList.reduce((sum, key) => (key === stat ? sum : sum + evs.value[key]), 0)
   let maxAllowed = Math.max(0, Math.min(effortMax, effortBudget - otherEVSum))
 
   maxAllowed = Math.floor(maxAllowed / effortStep) * effortStep
@@ -31,18 +37,19 @@ const handleEVUpdate = (stat: StatKey, value: number) => {
   const roundedValue = Math.round(value / effortStep) * effortStep
   const clampedValue = Math.min(Math.max(0, roundedValue), maxAllowed)
 
-  props.pet.evs[stat] = clampedValue
+  evs.value = { ...evs.value, [stat]: clampedValue }
 }
 
 const statFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6, useGrouping: false })
 const individualMax = computed(() => resolveEnvironmentMechanics(gameDataStore.rules).individualValues.max)
-const displayedIVs = computed(() => scaledIndividualValues(props.pet, individualMax.value))
+const displayedIVs = computed(() =>
+  scaledIndividualValues({ ...props.pet, ivs: ivs.value, ivMax: ivMax.value }, individualMax.value),
+)
 function editIndividualValue(stat: StatKey, value: number) {
-  const pet = props.pet
   if (value === displayedIVs.value[stat]) return
-  pet.ivMax ??= individualValueSpread(individualMax.value)
-  pet.ivMax[stat] = individualMax.value
-  pet.ivs[stat] = value
+  const nextIvMax = { ...(ivMax.value ?? individualValueSpread(individualMax.value)), [stat]: individualMax.value }
+  ivMax.value = nextIvMax
+  ivs.value = { ...ivs.value, [stat]: value }
 }
 
 function statDelta(stat: StatKey) {
@@ -78,10 +85,10 @@ const getNatureMultiplier = (id: string, stat: StatKey) => gameDataStore.getNatu
             <el-slider
               class="seer-slider"
               tooltip-class="seer-popper-tip"
-              :model-value="pet.evs[stat]"
+              :model-value="evs[stat]"
               :aria-label="statChineseMap[stat] + '学习力'"
               :min="0"
-              :max="Math.max(effortMax, pet.evs[stat])"
+              :max="Math.max(effortMax, evs[stat])"
               :step="effortStep"
               @update:model-value="
                 value => {
@@ -94,7 +101,7 @@ const getNatureMultiplier = (id: string, stat: StatKey) => gameDataStore.getNatu
               :controls="false"
               size="small"
               :aria-label="statChineseMap[stat] + '学习力数值'"
-              :model-value="pet.evs[stat]"
+              :model-value="evs[stat]"
               :min="0"
               :max="effortMax"
               :step="effortStep"

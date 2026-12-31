@@ -9,7 +9,7 @@ import ContentDescription from '@/components/ContentDescription'
 import SeerButton from '@/components/SeerButton.vue'
 
 const props = defineProps<{
-  slot: EditorSkillSlot
+  entry: EditorSkillSlot
   choices: { id: string; inherited?: boolean; reason?: string }[]
   savedOrder?: boolean
   inherited?: boolean
@@ -19,7 +19,7 @@ const emit = defineEmits<{ change: [id: string | undefined]; removeMissing: [] }
 const { i18next } = useTranslation()
 const data = useGameDataStore()
 const skillCategoryLabel = { normal: '普通技能', climax: '必杀技能', missing: '技能槽' }
-const skill = computed(() => (props.slot.id ? data.getSkill(props.slot.id) : undefined))
+const skill = computed(() => (props.entry.id ? data.getSkill(props.entry.id) : undefined))
 const description = (id: string) =>
   i18next.t(id + '.description', { ns: 'skill', nsSeparator: false, defaultValue: '' })
 const options = computed(() =>
@@ -39,41 +39,41 @@ const options = computed(() =>
 </script>
 
 <template>
-  <div class="seer-bag-skill seer-loadout-card" :class="{ critical: slot.category === 'climax' }">
+  <div class="seer-bag-skill seer-loadout-card" :class="{ critical: entry.category === 'climax' }">
     <div class="seer-loadout-caption seer-field-heading text-xs">
       <span>{{
-        savedOrder ? `技能槽 ${slot.position + 1}` : `${skillCategoryLabel[slot.category]} ${slot.index + 1}`
+        savedOrder ? `技能槽 ${entry.position + 1}` : `${skillCategoryLabel[entry.category]} ${entry.index + 1}`
       }}</span>
       <el-tag v-if="inherited" size="small">遗传</el-tag>
-      <el-tag v-if="slot.overflow" size="small" type="danger">超出槽位</el-tag>
-      <span v-else-if="slot.required">必选</span>
+      <el-tag v-if="entry.overflow" size="small" type="danger">超出槽位</el-tag>
+      <span v-else-if="entry.required">必选</span>
       <button
-        v-if="slot.id && slot.category !== 'missing'"
+        v-if="entry.id && entry.category !== 'missing'"
         type="button"
         class="seer-field-clear"
-        :aria-label="'移除' + skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
+        :aria-label="'移除' + skillCategoryLabel[entry.category] + ' ' + (entry.index + 1)"
         @click="emit('change', undefined)"
       />
     </div>
     <div
-      v-if="slot.category === 'missing'"
-      :data-team-field="'skills.' + slot.position"
+      v-if="entry.category === 'missing'"
+      :data-team-field="'skills.' + entry.position"
       class="flex items-center gap-2"
       data-testid="missing-skill-slot"
     >
-      <el-text type="warning" class="break-all">缺失技能 · {{ slot.id }}</el-text>
-      <SeerButton link :aria-label="`移除缺失技能 ${slot.id}`" @click="emit('removeMissing')">移除</SeerButton>
+      <el-text type="warning" class="break-all">缺失技能 · {{ entry.id }}</el-text>
+      <SeerButton link :aria-label="`移除缺失技能 ${entry.id}`" @click="emit('removeMissing')">移除</SeerButton>
     </div>
     <el-select-v2
       v-bind="seerSelect"
       v-else
-      :model-value="slot.id"
-      :aria-label="skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
-      :data-testid="slot.category + '-skill-' + slot.index"
+      :model-value="entry.id"
+      :aria-label="skillCategoryLabel[entry.category] + ' ' + (entry.index + 1)"
+      :data-testid="entry.category + '-skill-' + entry.index"
       :data-team-field="inherited ? 'inheritedSkill' : undefined"
       :options="options"
-      :disabled="!slot.id && (full || !options.length)"
-      :placeholder="'选择' + skillCategoryLabel[slot.category]"
+      :disabled="!entry.id && (full || !options.length)"
+      :placeholder="'选择' + skillCategoryLabel[entry.category]"
       filterable
       class="w-full"
       :height="320"
@@ -102,7 +102,7 @@ const options = computed(() =>
         </div>
       </template>
     </el-select-v2>
-    <div v-if="slot.id && skill" class="seer-move-summary">
+    <div v-if="entry.id && skill" class="seer-move-summary">
       <div class="seer-move-metrics">
         <ElementIcon :element="skill.element" :size="18" />
         <span
@@ -117,8 +117,8 @@ const options = computed(() =>
       </div>
       <ContentDescription
         namespace="skill"
-        :content-id="slot.id"
-        :fallback="description(slot.id)"
+        :content-id="entry.id"
+        :fallback="description(entry.id)"
         :context="{ skill: skill }"
       />
     </div>

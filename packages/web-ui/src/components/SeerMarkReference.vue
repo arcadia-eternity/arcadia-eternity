@@ -51,13 +51,13 @@ const facts = computed(() => {
   align-items: center;
   vertical-align: middle;
   gap: 0.2em;
-  color: #8feaff;
+  color: var(--seer-mark-name, #8feaff);
   cursor: help;
   font-weight: 650;
   border-bottom: 1px dotted currentColor;
 }
 .seer-mark-reference[data-description-kind='status'] {
-  color: #ffbc86;
+  color: var(--seer-mark-status, #ffbc86);
 }
 .seer-mark-reference :deep(img) {
   width: 2em !important;

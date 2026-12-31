@@ -1,5 +1,7 @@
 .author-page {
   color-scheme: light dark;
+  --seer-mark-name: light-dark(#006077, #8feaff);
+  --seer-mark-status: light-dark(#9b4300, #ffbc86);
   --author-bg: light-dark(#f5f7fa, var(--ae-bg-base));
   --author-panel: light-dark(#fff, var(--ae-bg-surface));
   --author-soft: light-dark(#edf2f8, var(--ae-bg-elevated));

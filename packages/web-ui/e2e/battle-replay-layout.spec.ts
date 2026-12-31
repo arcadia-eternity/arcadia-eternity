@@ -41,7 +41,7 @@ test('imports local reports from either button and replays a saved file after re
   await expect(page.locator('.report-card')).toHaveCount(1)
   await chooseFile('导入战报', '乙')
   await expect(page.locator('.report-card')).toHaveCount(2)
-  await expect(page.locator('.stats-section').getByText('2', { exact: true })).toBeVisible()
+  await expect(page.locator('#report-count')).toHaveJSProperty('value', 2)
   await expect(page.locator('.local-battle-reports input[type=file]')).toHaveValue('')
   await chooseFile('导入战报', '乙')
   await expect(page.getByText('这场战斗的战报已存在')).toBeVisible()
@@ -110,7 +110,7 @@ test('seeking through a long replay keeps the battlefield and the log in place',
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await expect(progress).toBeEnabled()
   await page.getByRole('button', { name: '返回本地战报' }).click()
-  await expect(page.getByRole('heading', { name: '本地战报管理' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '本地战报' })).toBeVisible()
 })
 
 test('replay tooltips show durations, pet presence hints and final-tick dimming', async ({ page }) => {

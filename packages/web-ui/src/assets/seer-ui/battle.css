@@ -145,8 +145,10 @@ button.seer-geo:hover:not(:disabled) {
   background: var(--seer-edge);
   /* Only the straight rails stretch. Both corner masks stay at 54 × 24. */
   mask:
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M1 24V14L14 1H37' fill='none' stroke='white' stroke-width='1.35'/><path d='M2 8V2H8ZM41 .25h6v1.5h-6zm9 0h3v1.5h-3z' fill='white'/></svg>") left top / 54px 24px,
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M53 0V10L40 23H17' fill='none' stroke='white' stroke-width='1.35'/><path d='M52 16v6h-6z' fill='white'/></svg>") right bottom / 54px 24px,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M1 24V14L14 1H37' fill='none' stroke='white' stroke-width='1.35'/><path d='M2 8V2H8ZM41 .25h6v1.5h-6zm9 0h3v1.5h-3z' fill='white'/></svg>")
+      left top / 54px 24px,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M53 0V10L40 23H17' fill='none' stroke='white' stroke-width='1.35'/><path d='M52 16v6h-6z' fill='white'/></svg>")
+      right bottom / 54px 24px,
     var(--seer-line) right 0 top 0.5px / calc(100% - 37px) 1px,
     var(--seer-line) left 0 bottom 0.5px / calc(100% - 37px) 1px,
     var(--seer-line) left 0.5px bottom 0 / 1px calc(100% - 24px),
@@ -160,7 +162,7 @@ button.seer-geo:hover:not(:disabled) {
   z-index: -1;
   pointer-events: none;
   background: var(--seer-edge);
-  opacity: .025;
+  opacity: 0.025;
   clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
 }
 button.seer-cut:active::before {
@@ -168,10 +170,10 @@ button.seer-cut:active::before {
 }
 
 :is(.seer-rich, .seer-effects) [data-description-kind='markName'] {
-  color: #55ebff;
+  color: var(--seer-mark-name, #55ebff);
 }
 :is(.seer-rich, .seer-effects) [data-description-kind='status'] {
-  color: #ffb768;
+  color: var(--seer-mark-status, #ffb768);
 }
 :is(.seer-rich, .seer-effects) [data-description-kind='guaranteedHit'] {
   color: #c6f661;
@@ -187,9 +189,21 @@ button.seer-cut:active::before {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.seer-rich [data-description-kind='heal'] { color: #80ef86; }
-.seer-rich [data-description-kind='shield'] { color: #53dcff; }
-.seer-rich [data-description-kind='buff'] { color: #39efb0; }
-.seer-rich [data-description-kind='rage'] { color: #ffe355; }
-.seer-rich [data-description-kind='strong'] { font-weight: bold; }
-.seer-rich [data-description-kind='emphasis'] { font-style: italic; }
+.seer-rich [data-description-kind='heal'] {
+  color: #80ef86;
+}
+.seer-rich [data-description-kind='shield'] {
+  color: #53dcff;
+}
+.seer-rich [data-description-kind='buff'] {
+  color: #39efb0;
+}
+.seer-rich [data-description-kind='rage'] {
+  color: #ffe355;
+}
+.seer-rich [data-description-kind='strong'] {
+  font-weight: bold;
+}
+.seer-rich [data-description-kind='emphasis'] {
+  font-style: italic;
+}

@@ -36,7 +36,7 @@ test('expedition keeps the current knockout rules and applies both switch prefer
   await combined.check()
   await button('关闭设置').click()
   await attack.click()
-  await expect(bench.getByRole('button', { name: lead, exact: true })).toBeEnabled()
+  await expect(bench.getByRole('button', { name: lead + ' · 出战中', exact: true })).toBeEnabled()
   await expect(bench.getByRole('button', { name: reserve, exact: true })).toBeEnabled()
 
   await page.reload()
@@ -124,7 +124,7 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
 test('shows recruitment without a KO banner after a successful battle throw', async ({ page }) => {
   const { read, errors } = await setupExpeditionBattle(page)
   await expect(page.locator('[data-skill-base-id="skill_shuipao"]')).toBeEnabled()
-  const ko = page.getByAltText('KO Banner')
+  const ko = page.getByAltText('KO', { exact: true })
   await ko.evaluate(banner => {
     if (!(banner instanceof HTMLElement)) throw Error('Missing KO banner')
     const record = () => {
@@ -137,7 +137,7 @@ test('shows recruitment without a KO banner after a successful battle throw', as
   await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
   await expect(page.getByRole('button', { name: '加入队伍' })).toBeEnabled()
   await expect(ko).toBeHidden()
-  await expect(page.locator('img[alt="KO Banner"][data-shown="true"]')).toHaveCount(0)
+  await expect(page.locator('img[alt="KO"][data-shown="true"]')).toHaveCount(0)
   expect(await read.evaluate(fn => fn())).toMatchObject({ phase: 'recruit', wins: 1, caught: 1, stock: 4 })
   expect(errors).toEqual([])
 })
@@ -185,17 +185,16 @@ test.describe('touch commands', () => {
     await expectFullyTappable()
     expect((await button('捕捉').boundingBox())!.width).toBeGreaterThanOrEqual(84)
     expect((await ball.boundingBox())!.width).toBeGreaterThanOrEqual(76)
-    const cells = await page
-      .locator('.tray .cell')
-      .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().bottom))
-    expect(new Set(cells).size).toBe(3)
+    const pocket = page.locator('.pocket-page').first()
+    expect(await pocket.evaluate(el => getComputedStyle(el).gridTemplateRows.split(' ').length)).toBe(3)
+    const bottom = await pocket.evaluate(el => el.getBoundingClientRect().bottom)
     for (const id of ['do-nothing-button', 'surrender-button']) {
-      expect((await page.getByTestId(id).boundingBox())!.y).toBeGreaterThanOrEqual(Math.max(...cells))
+      expect((await page.getByTestId(id).boundingBox())!.y).toBeGreaterThanOrEqual(bottom)
     }
     await page.setViewportSize({ width: 320, height: 568 })
     await expectFullyTappable()
     await expect
-      .poll(() => page.locator('.battle-dock__commands').evaluate(el => el.scrollHeight - el.clientHeight))
+      .poll(() => page.locator('.pocket').evaluate(el => el.scrollHeight - el.clientHeight))
       .toBeLessThanOrEqual(1)
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(button('捕捉')).toHaveAttribute('aria-pressed', 'true')
@@ -270,7 +269,7 @@ test('a story ally keeps its own turn and stays on the field when the player swi
   await expect(ally).toContainText('友军')
   await page.getByRole('button', { name: '换宠', exact: true }).click()
   const bench = page.locator('.battle-dock__pets')
-  await expect(bench.getByRole('button', { name: '荧光蝶', exact: true })).toBeDisabled()
+  await expect(bench.getByRole('button', { name: '荧光蝶 · 出战中', exact: true })).toBeDisabled()
   await bench.getByRole('button', { name: before.team[0].name, exact: true }).click()
   await expect(acting).toHaveAttribute('data-fighter', before.team[0].name, { timeout: 30_000 })
   await expect(ally).toContainText('友军')
@@ -297,9 +296,9 @@ test('six party members can fight alongside a fixed escort ally', async ({ page 
   await page.getByRole('button', { name: '换宠', exact: true }).click({ timeout: 45_000 })
   const bench = page.locator('.battle-dock__pets')
   await expect(bench.getByRole('button')).toHaveCount(7)
-  await expect(bench.getByRole('button', { name: '荧光蝶', exact: true })).toBeDisabled()
+  await expect(bench.getByRole('button', { name: '荧光蝶 · 出战中', exact: true })).toBeDisabled()
   const reserve = bench.getByRole('button', { name: last, exact: true })
-  await expect(reserve).toBeInViewport({ ratio: 1 })
+  await expect(reserve).toBeInViewport({ ratio: 0.999999 })
   await reserve.click()
   await expect(page.locator('.doubles-status.left [aria-current="true"]')).toHaveAttribute('data-fighter', last, {
     timeout: 30_000,

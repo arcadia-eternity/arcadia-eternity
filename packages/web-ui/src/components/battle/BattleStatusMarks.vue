@@ -200,6 +200,10 @@ details[open] summary,
   bottom: calc(100% + var(--panel-gap, 6px));
   top: auto;
 }
+.battle-portrait .partner .more-panel {
+  /* The partner HUD is scaled up; four rows must still clear the opposite marks. */
+  --mark-size: 24px;
+}
 .battle-portrait .partner [dir='ltr'] .more-panel {
   right: 0;
   left: auto;

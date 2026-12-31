@@ -28,7 +28,13 @@ import ExpeditionSkillView from '@/features/expedition/ExpeditionSkillView.vue'
 import ArchiveCase from '@/features/expedition/ArchiveCase.vue'
 import BattleLogEntry from '@/components/battle/BattleLogEntry.vue'
 import RerollButton from '@/features/expedition/RerollButton.vue'
-import { effectiveElements, BattleMessageType as Message, AttackTargetOpinion, Gender, type SkillMessage } from '@arcadia-eternity/const'
+import {
+  effectiveElements,
+  BattleMessageType as Message,
+  AttackTargetOpinion,
+  Gender,
+  type SkillMessage,
+} from '@arcadia-eternity/const'
 import SpeciesPreview from '@/components/dex/SpeciesPreview.vue'
 import GenderIcon from '@/components/GenderIcon.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
@@ -65,21 +71,39 @@ const marks = data.marks
 const selectedMark = ref('mark_ruodianjihao')
 
 const pages = {
-  buttons: '按钮控件', windows: '窗口底纹', battle: '战斗组件', rich: '富文本', type: '徽章字色',
-  controls: '设置扭蛋', bag: '精灵背包', voyage: '远征补给',
+  buttons: '按钮控件',
+  windows: '窗口底纹',
+  battle: '战斗组件',
+  rich: '富文本',
+  type: '徽章字色',
+  controls: '设置扭蛋',
+  bag: '精灵背包',
+  voyage: '远征补给',
 }
 const page = ref<keyof typeof pages>('buttons')
 // Only the gallery imports the SFC source. Keep examples and their snippets together.
 const props = defineProps<{ source: string }>()
 const search = ref('')
 const catalog = ref<HTMLElement>()
-const componentSources = [...props.source.matchAll(/^import (\w+) from '@\/((?:components|features)\/[^']+)'/gm)]
-  .map(([, name, path]) => ({ name, path: 'src/' + path + (path.endsWith('.vue') ? '' : '.ts') }))
-const examples = [...props.source.matchAll(/^ +<figure\b[^>]*>([\s\S]*?)<figcaption>.*?>([^<]*)<\/button><\/figcaption>/gm)].map(([full, body, label], index) => {
-  const code = body.replace(/^\s*\n/, '').trimEnd().replace(/^        /gm, '')
+const componentSources = [...props.source.matchAll(/^import (\w+) from '@\/((?:components|features)\/[^']+)'/gm)].map(
+  ([, name, path]) => ({ name, path: 'src/' + path + (path.endsWith('.vue') ? '' : '.ts') }),
+)
+const examples = [
+  ...props.source.matchAll(/^ +<figure\b[^>]*>([\s\S]*?)<figcaption>.*?>([^<]*)<\/button><\/figcaption>/gm),
+].map(([full, body, label], index) => {
+  const code = body
+    .replace(/^\s*\n/, '')
+    .trimEnd()
+    .replace(/^        /gm, '')
   const tags = new Set([...body.matchAll(/<([A-Z]\w*)\b/g)].map(match => match[1]))
   const paths = componentSources.filter(item => tags.has(item.name)).map(item => item.path)
-  const kind = label.startsWith('样式示例') ? '样式示例' : paths.length ? '真实组件' : [...tags].some(tag => tag.startsWith('El')) ? '表单控件' : '样式示例'
+  const kind = label.startsWith('样式示例')
+    ? '样式示例'
+    : paths.length
+      ? '真实组件'
+      : [...tags].some(tag => tag.startsWith('El'))
+        ? '表单控件'
+        : '样式示例'
   return { label, code, index, paths, terms: [kind, full, ...paths].join(' ').toLowerCase() }
 })
 const matches = computed(() => {
@@ -181,10 +205,18 @@ const rarity = ref<keyof typeof rarities>()
     <div class="seer-hex seer-hex--frame" aria-hidden="true"></div>
     <h1 class="seer-title"><span class="seer-art seer-art--silver">约瑟传说</span> 界面样式库</h1>
     <div class="preview-tools">
-      <span>交互预览 <b>{{ pages[page] }}</b></span>
-      <input v-model="search" class="seer-input catalog-search" type="search" aria-label="查找元件"
-        placeholder="查找元件、源码路径或“样式示例”" @keydown.esc="search = ''"
-        @keydown.enter.prevent="search.trim() && matches.length && locate(matches[0].index)" />
+      <span
+        >交互预览 <b>{{ pages[page] }}</b></span
+      >
+      <input
+        v-model="search"
+        class="seer-input catalog-search"
+        type="search"
+        aria-label="查找元件"
+        placeholder="查找元件、源码路径或“样式示例”"
+        @keydown.esc="search = ''"
+        @keydown.enter.prevent="search.trim() && matches.length && locate(matches[0].index)"
+      />
       <label class="seer-field">
         窄屏预览
         <input v-model="narrow" class="seer-switch" type="checkbox" />
@@ -201,7 +233,9 @@ const rarity = ref<keyof typeof rarities>()
       <p>模板片段来自 SeerUiPreview.vue，变量和事件请接入自己的数据。</p>
       <template #footer>
         <SeerButton variant="reflect" @click="current = undefined">关闭</SeerButton>
-        <SeerButton v-if="canCopy" variant="reflect" tone="gold" @click="copyExample">{{ copied ? '已复制' : '复制模板' }}</SeerButton>
+        <SeerButton v-if="canCopy" variant="reflect" tone="gold" @click="copyExample">{{
+          copied ? '已复制' : '复制模板'
+        }}</SeerButton>
       </template>
     </SeerDialog>
     <nav aria-label="元件分类">
@@ -219,7 +253,9 @@ const rarity = ref<keyof typeof rarities>()
           </div>
           <output aria-live="polite">{{ fullTeam ? '6 / 6 · 队伍已满' : '5 / 6 · 可加入' }}</output>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">满队禁用｜SeerButton · primary / danger</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">满队禁用｜SeerButton · primary / danger</button>
+        </figcaption>
       </figure>
       <figure>
         <div class="state-example">
@@ -229,14 +265,18 @@ const rarity = ref<keyof typeof rarities>()
           </div>
           <label class="seer-field">加载中<input v-model="saving" type="checkbox" class="seer-switch" /></label>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">加载、恢复｜SeerButton · loading</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">加载、恢复｜SeerButton · loading</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <SeerButton variant="reflect">取消</SeerButton>
           <SeerButton variant="reflect" tone="gold">开始匹配</SeerButton>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">同组悬停对照｜SeerButton · reflect / gold</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">同组悬停对照｜SeerButton · reflect / gold</button>
+        </figcaption>
       </figure>
       <figure>
         <div><SeerButton variant="amber">确 定</SeerButton></div>
@@ -248,21 +288,30 @@ const rarity = ref<keyof typeof rarities>()
           <SeerButton type="warning" plain>警告</SeerButton>
           <SeerButton type="danger" link>移除</SeerButton>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">状态色和行内操作｜SeerButton · plain / link</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">状态色和行内操作｜SeerButton · plain / link</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
-          <SeerButton variant="glass">战斗</SeerButton><SeerButton variant="glass" aria-pressed="true">换宠</SeerButton><SeerButton variant="glass" disabled>空过</SeerButton>
+          <SeerButton variant="glass">战斗</SeerButton><SeerButton variant="glass" aria-pressed="true">换宠</SeerButton
+          ><SeerButton variant="glass" disabled>空过</SeerButton>
         </div>
         <figcaption><button class="sample-code" @click="inspect($event)">SeerButton · glass</button></figcaption>
       </figure>
       <figure>
         <div><button class="seer-glass-surface" style="padding: 6px 18px">返回营地</button></div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-glass-surface · 仅材质，字号和间距由控件决定</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            .seer-glass-surface · 仅材质，字号和间距由控件决定
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div><SeerButton variant="outline">本地战报</SeerButton><SeerButton variant="clear">导出</SeerButton></div>
-        <figcaption><button class="sample-code" @click="inspect($event)">SeerButton · outline / clear</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">SeerButton · outline / clear</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -270,7 +319,9 @@ const rarity = ref<keyof typeof rarities>()
           ><button class="seer-btn seer-btn--round" disabled>－</button
           ><button class="seer-btn seer-btn--close" aria-label="关闭按钮示例"></button>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-btn--round / .seer-btn--close</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-btn--round / .seer-btn--close</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -278,21 +329,31 @@ const rarity = ref<keyof typeof rarities>()
           <SeerButton variant="outline" tone="gold">标准</SeerButton>
           <SeerButton variant="outline" tone="gold" size="large">大型</SeerButton>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">金色描边 · small / default / large</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">金色描边 · small / default / large</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>全局导航</h2>
       <figure>
         <div>
           <nav class="seer-navigation seer-controls" aria-label="导航样式预览">
             <div class="seer-nav-main">
-              <button v-for="(label, i) in ['队伍', '远征', '图鉴']" :key="label" type="button"
-                class="seer-nav-link" :aria-current="navigation === i ? 'page' : undefined" @click="navigation = i">
+              <button
+                v-for="(label, i) in ['队伍', '远征', '图鉴']"
+                :key="label"
+                type="button"
+                class="seer-nav-link"
+                :aria-current="navigation === i ? 'page' : undefined"
+                @click="navigation = i"
+              >
                 {{ label }}
               </button>
             </div>
           </nav>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">样式示例 · 全局导航 / 当前页｜src/App.vue</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">样式示例 · 全局导航 / 当前页｜src/App.vue</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>选择和检索</h2>
       <figure>
@@ -300,7 +361,9 @@ const rarity = ref<keyof typeof rarities>()
           <label class="seer-tab"><input type="radio" name="kind" checked />全部</label
           ><label class="seer-tab seer-tab--gold"><input type="radio" name="kind" />收藏</label>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-tab / .seer-tab--gold</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-tab / .seer-tab--gold</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -315,7 +378,9 @@ const rarity = ref<keyof typeof rarities>()
             ><input type="search" class="seer-input" aria-label="搜索精灵" placeholder="搜索精灵名或 ID"
           /></label>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-search / .seer-input</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-search / .seer-input</button>
+        </figcaption>
       </figure>
     </section>
     <section class="windows">
@@ -356,14 +421,18 @@ const rarity = ref<keyof typeof rarities>()
             <hr class="seer-divider" />
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-title / .seer-divider</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-title / .seer-divider</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <div class="seer-beam" style="width: 100%">携带的精灵</div>
           <div class="seer-trapezoid">能力分配</div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-beam / .seer-trapezoid</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-beam / .seer-trapezoid</button>
+        </figcaption>
       </figure>
       <figure>
         <div><span class="seer-ticks"></span><span class="seer-pill">首发</span><span class="seer-ticks"></span></div>
@@ -375,7 +444,9 @@ const rarity = ref<keyof typeof rarities>()
       </figure>
       <figure>
         <div><div class="seer-matrix pattern" style="width: 90%"></div></div>
-        <figcaption><button class="sample-code" @click="inspect($event)">面板下沿点缀｜.seer-matrix</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">面板下沿点缀｜.seer-matrix</button>
+        </figcaption>
       </figure>
       <figure class="preview-frame">
         <div>
@@ -397,7 +468,11 @@ const rarity = ref<keyof typeof rarities>()
             <span class="seer-arena__page">1 / 1</span>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-arena · 可选 .seer-arena__tabs / .seer-arena__page</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            .seer-arena · 可选 .seer-arena__tabs / .seer-arena__page
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -413,7 +488,11 @@ const rarity = ref<keyof typeof rarities>()
           <div class="seer-radar"></div>
           <div class="seer-radar seer-radar--segments"></div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">细线定位环、分段展示环｜.seer-radar / .seer-radar--segments</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            细线定位环、分段展示环｜.seer-radar / .seer-radar--segments
+          </button>
+        </figcaption>
       </figure>
     </section>
     <section class="battle">
@@ -434,7 +513,11 @@ const rarity = ref<keyof typeof rarities>()
             <label class="seer-tab seer-tab--check"><input v-model="acting" type="checkbox" />行动中</label>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">调节水位，满怒时切换行动状态｜RageWater / SeerRange</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            调节水位，满怒时切换行动状态｜RageWater / SeerRange
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div class="state-example">
@@ -458,7 +541,9 @@ const rarity = ref<keyof typeof rarities>()
           </div>
           <SeerRange v-model="health" aria-label="体力展示值" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">同值对照｜.seer-meter / --orange / --geo</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">同值对照｜.seer-meter / --orange / --geo</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>战斗信息</h2>
       <figure>
@@ -467,19 +552,27 @@ const rarity = ref<keyof typeof rarities>()
             <SkillButton :skill="battleSkill('skill_zhongzibaodan')" :type-effectiveness="2" />
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">种子爆弹 · 悬停或点击详情｜SkillButton</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">种子爆弹 · 悬停或点击详情｜SkillButton</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <BattleSkillCard :skill="battleSkill('skill_ruodianbiaoji')" style="width: min(250px, 100%)" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">战斗详情 · 普通｜BattleSkillCard · .seer-cut</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">战斗详情 · 普通｜BattleSkillCard · .seer-cut</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <BattleSkillCard :skill="battleSkill('skill_wujindaxuanwo')" style="width: 100%" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">战斗详情 · 必杀｜BattleSkillCard · .seer-cut seer-cut--gold</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            战斗详情 · 必杀｜BattleSkillCard · .seer-cut seer-cut--gold
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -495,7 +588,9 @@ const rarity = ref<keyof typeof rarities>()
             0{{ n }}
           </button>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-slot / button.seer-slot</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-slot / button.seer-slot</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>对战操作</h2>
       <figure>
@@ -524,9 +619,13 @@ const rarity = ref<keyof typeof rarities>()
             :class="{ 'seer-geo--gold': form === i }"
             :aria-pressed="form === i"
             @click="form = i"
-          >{{ name }}</button>
+          >
+            {{ name }}
+          </button>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">递进选择、当前阶段｜.seer-geo / .seer-geo--gold</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">递进选择、当前阶段｜.seer-geo / .seer-geo--gold</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -542,15 +641,24 @@ const rarity = ref<keyof typeof rarities>()
         <div>
           <SeerMarkReference id="mark_ruodianjihao" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">弱点记号｜SeerMarkReference</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">弱点记号｜SeerMarkReference</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
-          <ElSelectV2 v-bind="seerSelect" v-model="selectedMark" filterable aria-label="选择印记 ID"
-            :options="marks.allIds.map(id => ({ value: id, label: id }))" />
+          <ElSelectV2
+            v-bind="seerSelect"
+            v-model="selectedMark"
+            filterable
+            aria-label="选择印记 ID"
+            :options="marks.allIds.map(id => ({ value: id, label: id }))"
+          />
           <SeerMarkReference :id="selectedMark" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">按 ID 切换印记｜SeerMarkReference</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">按 ID 切换印记｜SeerMarkReference</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -559,26 +667,34 @@ const rarity = ref<keyof typeof rarities>()
             <SeerRichText text="使<mark>mark_ruodianjihao</mark>换场继承" nested />
           </SeerTooltip>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">自定义提示｜SeerTooltip / SeerRichText</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">自定义提示｜SeerTooltip / SeerRichText</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>印记引用 · 悬停或点按查看说明</h2>
       <figure>
         <div>
           <ContentDescription namespace="skill" content-id="skill_ruodianbiaoji" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">技能 · 弱点标记｜ContentDescription</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">技能 · 弱点标记｜ContentDescription</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <ContentDescription namespace="mark" content-id="mark_ability_zhongjie" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">特性 · 终结｜ContentDescription</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">特性 · 终结｜ContentDescription</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <ContentDescription namespace="mark" content-id="mark_emblem_zhuiji" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">纹章 · 追击｜ContentDescription</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">纹章 · 追击｜ContentDescription</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>数值和语义色</h2>
       <figure>
@@ -586,19 +702,27 @@ const rarity = ref<keyof typeof rarities>()
           <ContentDescription namespace="mark" content-id="mark_yishang" :context="{ stack: stacks }" />
           <SeerRange v-model="stacks" :min="1" :max="100" aria-label="易伤层数" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">易伤 · 调整层数｜ContentDescription</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">易伤 · 调整层数｜ContentDescription</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <SeerRichText text="<heal>恢复30点体力</heal>，获得<shield>50点护盾</shield>和<rage>10点怒气</rage>" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">回复 · 护盾 · 怒气｜SeerRichText</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">回复 · 护盾 · 怒气｜SeerRichText</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
-          <SeerRichText text="<guaranteedHit>必中</guaranteedHit>，<buff>强化自身物攻1级</buff>，<debuff>弱化对手物防1级</debuff>，使对手<status>烧伤</status>" />
+          <SeerRichText
+            text="<guaranteedHit>必中</guaranteedHit>，<buff>强化自身物攻1级</buff>，<debuff>弱化对手物防1级</debuff>，使对手<status>烧伤</status>"
+          />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">命中 · 强化 · 弱化 · 异常｜SeerRichText</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">命中 · 强化 · 弱化 · 异常｜SeerRichText</button>
+        </figcaption>
       </figure>
     </section>
 
@@ -629,7 +753,9 @@ const rarity = ref<keyof typeof rarities>()
           <span class="seer-badge seer-badge--gold">胜</span><span class="seer-badge seer-badge--red">负</span
           ><span class="seer-badge">平</span>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-badge / --gold / --red</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-badge / --gold / --red</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>字体和配色</h2>
       <figure>
@@ -660,31 +786,61 @@ const rarity = ref<keyof typeof rarities>()
       <h2><span class="seer-ticks"></span>表单状态</h2>
       <figure>
         <div class="state-example">
-          <ElInput v-model="query" class="seer-textbox" clearable :disabled="frozen" aria-label="精灵搜索示例" placeholder="输入精灵名" />
+          <ElInput
+            v-model="query"
+            class="seer-textbox"
+            clearable
+            :disabled="frozen"
+            aria-label="精灵搜索示例"
+            placeholder="输入精灵名"
+          />
           <div class="sample-row">
             <button class="seer-tab" @click="query = '精灵名称超长时检查输入框和右侧清除按钮是否挤压'">长文本</button>
             <button class="seer-tab" @click="query = ''">留空</button>
             <label class="seer-tab seer-tab--check"><input v-model="frozen" type="checkbox" />禁用</label>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">聚焦、清除、溢出｜ElInput · .seer-textbox</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">聚焦、清除、溢出｜ElInput · .seer-textbox</button>
+        </figcaption>
       </figure>
       <figure>
         <div class="state-example">
           <label class="seer-field">
             等级
-            <ElInputNumber v-model="level" class="seer-stepper" controls-position="right" :min="1" :max="100" :value-on-clear="1" aria-label="等级" />
+            <ElInputNumber
+              v-model="level"
+              class="seer-stepper"
+              controls-position="right"
+              :min="1"
+              :max="100"
+              :value-on-clear="1"
+              aria-label="等级"
+            />
           </label>
           <label class="seer-field">
             纯数值
-            <ElInputNumber v-model="level" class="seer-stepper" size="small" :controls="false" :min="1" :max="100" :value-on-clear="1" aria-label="纯数值" />
+            <ElInputNumber
+              v-model="level"
+              class="seer-stepper"
+              size="small"
+              :controls="false"
+              :min="1"
+              :max="100"
+              :value-on-clear="1"
+              aria-label="纯数值"
+            />
           </label>
           <div class="sample-row">
             <button class="seer-tab" @click="level = 1">最低 1</button>
             <button class="seer-tab" @click="level = 100">最高 100</button>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">同值联动、边界禁用｜ElInputNumber · .seer-stepper</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            同值联动、边界禁用｜ElInputNumber · .seer-stepper
+          </button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>游戏设置</h2>
       <figure>
@@ -700,7 +856,9 @@ const rarity = ref<keyof typeof rarities>()
           />
           秒
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">ElInputNumber · .seer-stepper</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">ElInputNumber · .seer-stepper</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -736,7 +894,9 @@ const rarity = ref<keyof typeof rarities>()
             <ElSlider v-model="volume" class="seer-slider" aria-label="音量" />
           </label>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">带数值提示的滑块 · ElSlider / .seer-slider</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">带数值提示的滑块 · ElSlider / .seer-slider</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>远征</h2>
       <figure>
@@ -744,7 +904,9 @@ const rarity = ref<keyof typeof rarities>()
           <DrawTicket ticket="regular" :remaining="3" :free="10" />
           <DrawTicket ticket="premium" :remaining="0" :free="10" disabled />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">DrawTicket · 抽取次数和余券</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">DrawTicket · 抽取次数和余券</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -777,7 +939,9 @@ const rarity = ref<keyof typeof rarities>()
             <div class="seer-field">精元蛋 <span class="seer-pill">12 / 99</span></div>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-console / .seer-hex--frame</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-console / .seer-hex--frame</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -800,7 +964,11 @@ const rarity = ref<keyof typeof rarities>()
             </template>
           </SeerDialog>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">SeerDialog / SeerSelect · 普通选择、禁用、键盘 Esc 关闭</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            SeerDialog / SeerSelect · 普通选择、禁用、键盘 Esc 关闭
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -810,18 +978,27 @@ const rarity = ref<keyof typeof rarities>()
             <template #footer><SeerButton type="primary" @click="showTasks = false">关闭</SeerButton></template>
           </SeerDialog>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">SeerDialog · 长列表独立滚动，标题和操作区固定</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">SeerDialog · 长列表独立滚动，标题和操作区固定</button>
+        </figcaption>
       </figure>
     </section>
     <section class="bag">
       <h2><span class="seer-ticks"></span>精灵图鉴</h2>
       <figure>
         <div>
-          <ArchiveCase v-if="page === 'bag'" :species="specimen.id" :number="specimen.num" name="休罗斯"
+          <ArchiveCase
+            v-if="page === 'bag'"
+            :species="specimen.id"
+            :number="specimen.num"
+            name="休罗斯"
             :elements="effectiveElements(specimen, data.rules?.mechanics?.dualElements)"
-            :entry="{ captured: 3, hatched: 1, candy: 5 }" />
+            :entry="{ captured: 3, hatched: 1, candy: 5 }"
+          />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">ArchiveCase · 档案陈列框 / 收集统计</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">ArchiveCase · 档案陈列框 / 收集统计</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -832,7 +1009,11 @@ const rarity = ref<keyof typeof rarities>()
             <span class="seer-avatar-frame"><span class="seer-unknown-pet"></span></span>
           </button>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-avatar / .seer-avatar-frame / .seer-pet-icon / .seer-unknown-pet</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            .seer-avatar / .seer-avatar-frame / .seer-pet-icon / .seer-unknown-pet
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -844,7 +1025,9 @@ const rarity = ref<keyof typeof rarities>()
           >
             <ExpeditionSkillView :skill="data.getSkill('skill_shuipao')" compact :level="1" />
           </button>
-          <div id="normal-tip" class="seer-tooltip" :hidden="!normalOpen"><ContentDescription namespace="skill" content-id="skill_shuipao" /></div>
+          <div id="normal-tip" class="seer-tooltip" :hidden="!normalOpen">
+            <ContentDescription namespace="skill" content-id="skill_shuipao" />
+          </div>
           <button
             class="seer-skill"
             :aria-expanded="climaxOpen"
@@ -853,49 +1036,72 @@ const rarity = ref<keyof typeof rarities>()
           >
             <ExpeditionSkillView :skill="data.getSkill('skill_wujindaxuanwo')" compact />
           </button>
-          <div id="climax-tip" class="seer-tooltip" :hidden="!climaxOpen"><ContentDescription namespace="skill" content-id="skill_wujindaxuanwo" /></div>
+          <div id="climax-tip" class="seer-tooltip" :hidden="!climaxOpen">
+            <ContentDescription namespace="skill" content-id="skill_wujindaxuanwo" />
+          </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">远征技能简卡｜ExpeditionSkillView · compact</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">远征技能简卡｜ExpeditionSkillView · compact</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>精灵培养</h2>
       <figure>
         <div>
           <div class="w-full space-y-3">
             <TrainingBudget :evs="trainingPet.evs" />
-            <TrainingStats :pet="trainingPet" :initial-stats="initialTrainingStats" :computed-stats="trainingStats" />
+            <TrainingStats
+              :pet="trainingPet"
+              v-model:evs="trainingPet.evs"
+              v-model:ivs="trainingPet.ivs"
+              v-model:iv-max="trainingPet.ivMax"
+              :initial-stats="initialTrainingStats"
+              :computed-stats="trainingStats"
+            />
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">能力值配置 · 学习力｜TrainingStats / TrainingBudget</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            能力值配置 · 学习力｜TrainingStats / TrainingBudget
+          </button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <TeamSkillSlot
             id="loadout-demo"
             style="width: 100%"
-            :slot="{ id: move ?? '', position: 0, category: 'normal', index: 0 }"
+            :entry="{ id: move ?? '', position: 0, category: 'normal', index: 0 }"
             :choices="skillChoices.normal"
             @change="move = $event"
           />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">普通技能槽 · TeamSkillSlot</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">普通技能槽 · TeamSkillSlot</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <TeamSkillSlot
             id="climax-demo"
             style="width: 100%"
-            :slot="{ id: climax ?? '', position: 0, category: 'climax', index: 0 }"
+            :entry="{ id: climax ?? '', position: 0, category: 'climax', index: 0 }"
             :choices="skillChoices.climax"
             @change="climax = $event"
           />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">必杀技能槽 · TeamSkillSlot</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">必杀技能槽 · TeamSkillSlot</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <SpeciesPreview v-if="page === 'bag'" :species="data.getSpecies('pet_xiuluosi')" style="width: 100%" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">精灵展示｜SpeciesPreview · 皮肤 / 战斗模型 / 立绘 / 动作</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            精灵展示｜SpeciesPreview · 皮肤 / 战斗模型 / 立绘 / 动作
+          </button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>精灵仓库</h2>
       <figure>
@@ -904,14 +1110,19 @@ const rarity = ref<keyof typeof rarities>()
             class="seer-storage-rack"
             style="width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"
           >
-            <StoragePetCard :pet="storedPet" species-label="always"
+            <StoragePetCard
+              :pet="storedPet"
+              species-label="always"
               @menu="storageAction = '更多操作 · ' + storedPet.name"
-              @move="storageAction = '移动 · ' + storedPet.name" />
+              @move="storageAction = '移动 · ' + storedPet.name"
+            />
             <StorageEmptySlot />
             <small class="col-span-2" aria-live="polite">{{ storageAction }}</small>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">精灵仓库｜StoragePetCard / StorageEmptySlot</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">精灵仓库｜StoragePetCard / StorageEmptySlot</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>对战匹配</h2>
       <figure>
@@ -921,23 +1132,25 @@ const rarity = ref<keyof typeof rarities>()
             <p role="status">正在寻找对手</p>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">样式示例 · 匹配等待 / 状态脉冲｜src/components/MatchmakingPanel.vue</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            样式示例 · 匹配等待 / 状态脉冲｜src/components/MatchmakingPanel.vue
+          </button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>队伍整备</h2>
       <figure>
         <div>
           <PartyPosition :position="position" :size="lineup.length" @move="position = $event" />
           <div class="seer-scroll seer-scan sample-roster" tabindex="0" role="region" aria-label="精灵名单">
-            <div
-              v-for="(name, index) in lineup"
-              :key="name"
-              :aria-current="index === position"
-            >
+            <div v-for="(name, index) in lineup" :key="name" :aria-current="index === position">
               {{ name }}
             </div>
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">PartyPosition · .seer-picker / .seer-scroll</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">PartyPosition · .seer-picker / .seer-scroll</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -945,7 +1158,9 @@ const rarity = ref<keyof typeof rarities>()
             <BattleLogEntry v-for="(row, i) in logRows" :key="i" :message="row" />
           </div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">BattleLogEntry · 战斗记录 / .seer-scroll-compact</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">BattleLogEntry · 战斗记录 / .seer-scroll-compact</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -954,7 +1169,9 @@ const rarity = ref<keyof typeof rarities>()
             <option v-for="cost in 12" :key="cost" :value="cost">{{ cost }} 费</option>
           </SeerSelect>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-select::picker(select)</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-select::picker(select)</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -962,7 +1179,9 @@ const rarity = ref<keyof typeof rarities>()
           <GenderIcon :gender="Gender.Female" />
           <GenderIcon :gender="Gender.NoGender" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">GenderIcon · .seer-gender-icon</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">GenderIcon · .seer-gender-icon</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -979,7 +1198,9 @@ const rarity = ref<keyof typeof rarities>()
             </template>
           </ElSelectV2>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">单行性别 · ElSelectV2 / .seer-menu</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">单行性别 · ElSelectV2 / .seer-menu</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -997,7 +1218,11 @@ const rarity = ref<keyof typeof rarities>()
             <ExpeditionSkillView :skill="data.getSkill('skill_dixiulazhinu')" />
           </button>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">远征技能详情｜ExpeditionSkillView · .seer-bag-skill</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">
+            远征技能详情｜ExpeditionSkillView · .seer-bag-skill
+          </button>
+        </figcaption>
       </figure>
     </section>
     <section class="voyage">
@@ -1027,7 +1252,9 @@ const rarity = ref<keyof typeof rarities>()
           </dl>
           <div class="seer-notice" style="width: 96%">每场胜利推进所有精元蛋的孵化进度</div>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-sky / .seer-notice / .seer-fields</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-sky / .seer-notice / .seer-fields</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>道具收藏柜</h2>
       <figure>
@@ -1055,7 +1282,9 @@ const rarity = ref<keyof typeof rarities>()
           />
           <InventorySlot :card="{ first: { id: '' }, name: '', rarity: '', isUnlocked: false }" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">InventorySlot · 稀有度 / 未解锁</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">InventorySlot · 稀有度 / 未解锁</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
@@ -1063,13 +1292,26 @@ const rarity = ref<keyof typeof rarities>()
           <span class="seer-currency">100</span>
           <span class="seer-currency seer-counter"><SeerDigits tone="gold" value="400" /> 赛尔豆</span>
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">.seer-bean / .seer-currency / SeerDigits</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">.seer-bean / .seer-currency / SeerDigits</button>
+        </figcaption>
       </figure>
       <h2><span class="seer-ticks"></span>战后补给</h2>
       <figure>
         <div>
-          <RewardCard :reward="{ from: 'free', rarity: 'rare', name: '高级体力药剂', art: rewardIcon('potion.large') }" />
-          <RewardCard :reward="{ from: 'shop', rarity: 'legendary', name: '招式宝石', art: rewardIcon('aim.starlight'), price: 200, disabled: true }" />
+          <RewardCard
+            :reward="{ from: 'free', rarity: 'rare', name: '高级体力药剂', art: rewardIcon('potion.large') }"
+          />
+          <RewardCard
+            :reward="{
+              from: 'shop',
+              rarity: 'legendary',
+              name: '招式宝石',
+              art: rewardIcon('aim.starlight'),
+              price: 200,
+              disabled: true,
+            }"
+          />
         </div>
         <figcaption><button class="sample-code" @click="inspect($event)">RewardCard · 免费 / 禁用</button></figcaption>
       </figure>
@@ -1078,16 +1320,22 @@ const rarity = ref<keyof typeof rarities>()
           <RerollButton :price="150" />
           <RerollButton :price="0" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">RerollButton · 免费 / 付费重抽</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">RerollButton · 免费 / 付费重抽</button>
+        </figcaption>
       </figure>
       <figure>
         <div>
           <StageBanner :battle="2" />
           <RoutePreview :scene="journeyBackdrop('fire', '焰之森')" region="火幻氏族" location="焰之森" />
         </div>
-        <figcaption><button class="sample-code" @click="inspect($event)">StageBanner / RoutePreview · 远征场景</button></figcaption>
+        <figcaption>
+          <button class="sample-code" @click="inspect($event)">StageBanner / RoutePreview · 远征场景</button>
+        </figcaption>
       </figure>
     </section>
-    <footer><span>悬停查看高光，点击示例下方的名称查看并复制模板。</span><code>src/assets/seer-ui/index.css</code></footer>
+    <footer>
+      <span>悬停查看高光，点击示例下方的名称查看并复制模板。</span><code>src/assets/seer-ui/index.css</code>
+    </footer>
   </main>
 </template>

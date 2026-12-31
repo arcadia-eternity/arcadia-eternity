@@ -405,7 +405,7 @@ test('keeps the active environment through warehouse visits and releases a super
   await page.getByRole('button', { name: '仓库管理', exact: true }).click()
   await expect(
     page
-      .locator('div.border-b')
+      .locator('.seer-storage-panel-head')
       .filter({ has: page.getByRole('heading', { name: '当前队伍' }) })
       .getByRole('combobox'),
   ).toBeVisible()

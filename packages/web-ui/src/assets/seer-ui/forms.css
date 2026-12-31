@@ -242,7 +242,10 @@
   scrollbar-width: auto;
   scrollbar-color: auto;
 }
-.seer-scroll::-webkit-scrollbar,
+.seer-scroll::-webkit-scrollbar {
+  width: 14px;
+  height: 12px;
+}
 .seer-select::picker(select)::-webkit-scrollbar {
   width: 14px;
   height: 12px;
@@ -271,14 +274,26 @@
     scrollbar-width: thin;
   }
 }
-.seer-scroll::-webkit-scrollbar-track:vertical,
+.seer-scroll::-webkit-scrollbar-track:vertical {
+  --track: repeating-linear-gradient(#0198b2 0 3px, transparent 3px 5px);
+  background:
+    var(--track) 5px center / 1px 100% no-repeat,
+    var(--track) 9px center / 1px 100% no-repeat;
+}
 .seer-select::picker(select)::-webkit-scrollbar-track:vertical {
   --track: repeating-linear-gradient(#0198b2 0 3px, transparent 3px 5px);
   background:
     var(--track) 5px center / 1px 100% no-repeat,
     var(--track) 9px center / 1px 100% no-repeat;
 }
-.seer-scroll::-webkit-scrollbar-thumb:vertical,
+.seer-scroll::-webkit-scrollbar-thumb:vertical {
+  background:
+    linear-gradient(#44f5ff 0 0) center / 6px 3px no-repeat,
+    #031321;
+  border-radius: 4px;
+  border: 1px solid #33e4ef;
+  min-height: 23px;
+}
 .seer-select::picker(select)::-webkit-scrollbar-thumb:vertical {
   background:
     linear-gradient(#44f5ff 0 0) center / 6px 3px no-repeat,
@@ -287,11 +302,19 @@
   border: 1px solid #33e4ef;
   min-height: 23px;
 }
-.seer-scroll::-webkit-scrollbar-thumb:hover,
+.seer-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #075669;
+}
 .seer-select::picker(select)::-webkit-scrollbar-thumb:hover {
   background-color: #075669;
 }
-.seer-scroll::-webkit-scrollbar-button:vertical:single-button,
+.seer-scroll::-webkit-scrollbar-button:vertical:single-button {
+  display: block;
+  height: 14px;
+  border: 1px solid #34e8f3;
+  border-radius: 2px;
+  background: #031321 center / 9px 8px no-repeat;
+}
 .seer-select::picker(select)::-webkit-scrollbar-button:vertical:single-button {
   display: block;
   height: 14px;
@@ -299,11 +322,15 @@
   border-radius: 2px;
   background: #031321 center / 9px 8px no-repeat;
 }
-.seer-scroll::-webkit-scrollbar-button:vertical:single-button:decrement,
+.seer-scroll::-webkit-scrollbar-button:vertical:single-button:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M0 8 5 0 10 8Z' fill='%232de6ec'/%3E%3C/svg%3E");
+}
 .seer-select::picker(select)::-webkit-scrollbar-button:vertical:single-button:decrement {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M0 8 5 0 10 8Z' fill='%232de6ec'/%3E%3C/svg%3E");
 }
-.seer-scroll::-webkit-scrollbar-button:vertical:single-button:increment,
+.seer-scroll::-webkit-scrollbar-button:vertical:single-button:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M0 0 5 8 10 0Z' fill='%232de6ec'/%3E%3C/svg%3E");
+}
 .seer-select::picker(select)::-webkit-scrollbar-button:vertical:single-button:increment {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M0 0 5 8 10 0Z' fill='%232de6ec'/%3E%3C/svg%3E");
 }
@@ -341,7 +368,9 @@
   padding: 0 38px;
   min-height: 36px;
   background: linear-gradient(#020912, #072131);
-  box-shadow: inset 0 0 0 1px #28758a, inset 0 3px 6px #000b;
+  box-shadow:
+    inset 0 0 0 1px #28758a,
+    inset 0 3px 6px #000b;
 }
 .seer-stepper.el-input-number.is-controls-right .el-input__wrapper {
   padding: 0 35px 0 6px;
@@ -381,7 +410,8 @@
   background: linear-gradient(#396079, #102b40 46%, #03111e 48%, #0c374a);
   font-size: 16px;
 }
-.seer-stepper.el-input-number:not(.is-disabled) :is(.el-input-number__decrease, .el-input-number__increase):hover:not(.is-disabled) {
+.seer-stepper.el-input-number:not(.is-disabled)
+  :is(.el-input-number__decrease, .el-input-number__increase):hover:not(.is-disabled) {
   color: var(--seer-green);
   border-color: currentColor;
 }
@@ -477,7 +507,9 @@
   border: 1px solid currentColor;
   border-radius: 50%;
   background: linear-gradient(#602538, #310e20 46%, #170b19 48%, #380f21);
-  box-shadow: 0 1px 0 #01040b, inset 0 1px #ffb2aa66;
+  box-shadow:
+    0 1px 0 #01040b,
+    inset 0 1px #ffb2aa66;
 }
 .seer-field-clear::after {
   width: 10px;
@@ -492,7 +524,7 @@
   outline: 1px solid var(--seer-light);
 }
 .seer-field-clear:active {
-  scale: .92;
+  scale: 0.92;
 }
 .seer-combobox.el-select .is-disabled {
   opacity: 0.56;

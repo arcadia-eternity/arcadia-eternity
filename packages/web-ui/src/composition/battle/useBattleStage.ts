@@ -709,11 +709,16 @@ export function useBattleStage(props: {
               assertExecution(execution)
             }
           }
-          if (msg === firstHit && msg.type === BattleMessageType.Damage && !store.isApplied(msg)) {
+          // Shake once per cast, but flash on the strike that actually crits.
+          if (
+            msg.type === BattleMessageType.Damage &&
+            (msg === firstHit || (cue && msg.data.isCrit && msg.data.damage > 0)) &&
+            !store.isApplied(msg)
+          ) {
             const attacker = store.getPetById(useSkill.data.user)!
             playImpact(
               getTargetSide(msg.data.target),
-              totalDamage,
+              msg === firstHit ? totalDamage : 0,
               attacker.maxHp,
               msg.data.isCrit,
               category === Category.Physical,

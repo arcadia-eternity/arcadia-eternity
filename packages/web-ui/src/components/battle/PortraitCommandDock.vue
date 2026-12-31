@@ -53,12 +53,9 @@ const detail = ref<{ start: number; side?: 'pets' | 'opponents' }>()
 const inspected = computed(() => (detail.value?.side === undefined ? undefined : teams.value[detail.value.side]))
 const actor = computed(() => props.switchPreview?.name ?? props.actingPet?.name ?? teams.value.opponents.foe?.name)
 const notice = computed(() => waitingLabel.value || previewLabel.value || actorLabel.value)
-watch(
-  [() => props.waiting, () => props.panel, () => props.replacing],
-  () => {
-    detail.value = undefined
-  },
-)
+watch([() => props.waiting, () => props.panel, () => props.replacing], () => {
+  detail.value = undefined
+})
 function chargeLabel(cost: number, unavailable: boolean) {
   if (rage.value < cost) return '怒气不足'
   return unavailable ? '暂不可用' : '可以释放'
@@ -166,11 +163,7 @@ function chargeLabel(cost: number, unavailable: boolean) {
             <button
               class="team-member"
               :aria-label="pet.isUnknown ? '未知精灵' : pet.name"
-              @click="
-                canSwitch(tab.id, pet.id)
-                  ? emit('pet', pet.id)
-                  : (detail = { start: j, side: tab.id })
-              "
+              @click="canSwitch(tab.id, pet.id) ? emit('pet', pet.id) : (detail = { start: j, side: tab.id })"
             >
               <PortraitPet :pet="pet" :foe="tab.foe" />
             </button>
@@ -183,13 +176,22 @@ function chargeLabel(cost: number, unavailable: boolean) {
             </button>
           </div>
         </div>
-        <div v-else class="extra" :inert="disabled(tab.id)"><slot name="extra" :tab="tab.id" :close="selectPanel" /></div>
+        <div v-else class="extra" :inert="disabled(tab.id)">
+          <slot name="extra" :tab="tab.id" :close="selectPanel" />
+        </div>
       </div>
     </PortraitPager>
     <footer>
       <GameSettings>
         <template #trigger="{ show }">
-          <button type="button" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="show">
+          <button
+            type="button"
+            class="gear"
+            aria-label="游戏设置"
+            title="游戏设置"
+            aria-haspopup="dialog"
+            @click="show"
+          >
             <Setting aria-hidden="true" />设置
           </button>
         </template>
@@ -308,6 +310,9 @@ button:focus-visible {
 }
 .battle-tabs:has(.wing button + button) {
   grid-template-columns: minmax(0, 1fr) 86px minmax(0, 1fr);
+}
+.battle-tabs:has(.wing:first-child > button:only-child):has(.wing:last-child button + button) {
+  grid-template-columns: minmax(0, 1fr) 86px minmax(0, 1.5fr);
 }
 .battle-tabs:before {
   content: '';

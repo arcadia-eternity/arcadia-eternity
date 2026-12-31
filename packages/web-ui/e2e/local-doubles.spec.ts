@@ -152,10 +152,11 @@ test('local doubles offers each actor once, reserves distinct switches and keeps
       .toBe(8)
     await expectFieldOrder()
     if (portrait) {
-      const summary = await page.locator('.battle-summary').evaluate(el => el.getBoundingClientRect())
       const actor = page.locator('.battle-actor')
       await expect(actor).toHaveText('行动 · 卡特罗')
-      const label = await actor.evaluate(el => el.getBoundingClientRect())
+      const [summary, label] = await page
+        .locator('.battle-summary, .battle-actor')
+        .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect()))
       expect(label.left).toBeGreaterThan(summary.right)
       expect(label.top).toBeGreaterThanOrEqual(summary.top)
       expect(label.bottom).toBeLessThanOrEqual(summary.bottom)

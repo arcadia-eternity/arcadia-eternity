@@ -10,7 +10,13 @@
     >
       <span class="connection-label">{{ statusText }}</span>
     </SeerButton>
-    <SeerDialog v-if="showDialog" title="服务器连接" style="--seer-dialog-width: 440px" @close="showDialog = false">
+    <SeerDialog
+      v-if="showDialog"
+      title="服务器连接"
+      close-label="关闭连接设置"
+      style="--seer-dialog-width: 440px"
+      @close="showDialog = false"
+    >
       <div class="space-y-4">
         <p role="status">{{ statusDetail }}</p>
         <p v-if="!battleClientStore.isConnected" class="text-sm break-all">
@@ -38,7 +44,8 @@
         <SeerButton variant="reflect" @click="showDialog = false">关闭</SeerButton>
         <SeerButton
           v-if="!battleClientStore.isConnected"
-          variant="reflect" tone="gold"
+          variant="reflect"
+          tone="gold"
           :aria-busy="busy"
           :disabled="busy || !battleClientStore.initComplete"
           @click="connect"

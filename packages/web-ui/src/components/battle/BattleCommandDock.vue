@@ -114,10 +114,12 @@ const view = useBattleViewStore()
       <BattleLogPanel :compact="portrait" />
     </div>
     <div class="battle-dock__commands">
-      <div v-if="spectator" class="battle-dock__spectator">
-        <BattleGlyph name="shield" /><span>正在观看对战</span
-        ><button class="battle-control seer-glass-surface" @click="$emit('exit')">退出观战</button>
-      </div>
+      <slot v-if="spectator" name="spectator">
+        <div class="battle-dock__spectator">
+          <BattleGlyph name="shield" /><span>正在观看对战</span
+          ><button class="battle-control seer-glass-surface" @click="$emit('exit')">退出观战</button>
+        </div>
+      </slot>
       <template v-else>
         <slot v-if="extra" name="extra" :tab="extra.id" :close="selectPanel" />
         <div v-show="panel === 'skills'" class="battle-dock__skills">

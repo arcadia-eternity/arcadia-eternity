@@ -38,7 +38,9 @@ const shields = computed(() =>
 const portraitTint = computed(() => {
   const other = props.side === 'left' ? battleStore.opponent : battleStore.currentPlayer
   const foe = other && battleStore.getPetById(other.activePet)
-  if (activePet.value && foe) return getPetEffectiveness(activePet.value, foe, gameDataStore.elementMultipliers).bgColor
+  return activePet.value && foe
+    ? getPetEffectiveness(activePet.value, foe, gameDataStore.elementMultipliers).bgColor
+    : undefined
 })
 </script>
 

@@ -157,7 +157,7 @@ const durationDescription = computed(() =>
 .battle-mark__stack {
   position: absolute;
   right: 0;
-  bottom: 0;
+  bottom: 1px;
   color: #fff;
   font:
     700 clamp(12px, calc(var(--mark-size, 36px) * 0.41), 18px) / 1 Arial,

@@ -49,7 +49,12 @@ function saveFinishedReport() {
       <span v-else class="battle-result__neutral">{{ battleResult }}</span>
     </h2>
     <img v-if="outcome === 'defeat'" :src="defeatFlag" class="battle-result__hint" alt="" />
-    <img v-if="outcome === 'victory'" src="../../assets/battle/result/result-team.svg" class="battle-result__team" alt="" />
+    <img
+      v-if="outcome === 'victory'"
+      src="../../assets/battle/result/result-team.svg"
+      class="battle-result__team"
+      alt=""
+    />
     <div class="battle-result__actions">
       <button
         class="battle-control seer-glass-surface"
@@ -79,7 +84,10 @@ function saveFinishedReport() {
   border-image: url('../../assets/battle/result/result-back.png') 120 176 88 fill / 60px 88px 44px;
 }
 .battle-result h2 {
+  position: absolute;
+  inset: 0;
   margin: 0;
+  pointer-events: none;
   color: var(--battle-gold);
   font: 38px/1.3 var(--battle-title);
 }
