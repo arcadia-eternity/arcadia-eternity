@@ -50,7 +50,7 @@ const totals = computed(() => {
     战斗胜利: p.wins,
     捕捉: sum(collection.map(c => c.captured)),
     孵化: sum(collection.map(c => c.hatched)),
-    收集家族: collection.length + ' / ' + props.content.families.length,
+    收集家族: props.content.families.filter(f => p.collection[f.id]).length + ' / ' + props.content.families.length,
   }
 })
 const records = computed(() => {

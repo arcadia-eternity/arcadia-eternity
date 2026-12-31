@@ -154,6 +154,7 @@ export function collect(
   origin?: string,
 ): Profile {
   const f = content.family(pet.family)
+  if (f.archived) throw Error('Unavailable partner')
   if (f.finale && source !== 'hatch' && (source !== 'capture' || !content.canCapture(f, p, 'final')))
     throw Error('Finale partner locked')
   ivs.parse(pet.ivs)

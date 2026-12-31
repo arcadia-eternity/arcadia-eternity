@@ -52,7 +52,8 @@ export function createDiscount(content: ExpeditionContent) {
     {
       canExecute: (p, key) => {
         const record = p.collection[key]
-        const offer = record && content.find(key)?.discounts[record.discounts]
+        const family = content.find(key)
+        const offer = record && !family?.archived && family?.discounts[record.discounts]
         return !!offer && record.candy >= offer.price
       },
     },
@@ -61,7 +62,7 @@ export function createDiscount(content: ExpeditionContent) {
 
 export function hiddenCandyPrice(content: ExpeditionContent, family: string, skill: string) {
   const f = content.find(family)
-  if (!f || content.trial(skill)?.exclusive) return
+  if (!f || f.archived || content.trial(skill)?.exclusive) return
   if (f.common.includes(skill)) return 2
   if (f.rare.includes(skill)) return 3
 }

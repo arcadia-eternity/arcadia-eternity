@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { readDepartureCosts } from '../src/standard/departureCosts'
 
 describe('standard departure costs', () => {
+  it('prices only the six shadows and stargazer for departure', () => {
+    const source = readFileSync(new URL('../departure-costs.yaml', import.meta.url), 'utf8')
+    const costs = readDepartureCosts(source)
+    const prefix = 'star-shadow-community:pet_'
+    expect(source.split('\n').filter(line => line.startsWith(prefix))).toHaveLength(7)
+    expect(costs.take(prefix + 'xingzhiquying')).toBe(9)
+    for (const part of ['shou', 'bi', 'zu', 'bei', 'xin'])
+      expect(costs.take(prefix + 'xingzhi' + part + 'ying')).toBe(8)
+    expect(costs.take(prefix + 'guanxingzhe')).toBe(10)
+  })
+
   it('keeps namespaced starters distinct', () => {
     const costs = readDepartureCosts('pet_a: 2\nother:pet_a: 8')
     expect(costs.take('pet_a')).toBe(2)

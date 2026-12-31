@@ -47,10 +47,14 @@ function stream(p: Profile, serial: number, phase: string) {
   return new GameRng(JSON.stringify(['hatchery', p.seed, serial, phase]))
 }
 
-export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
+export function validEggTarget(content: ExpeditionContent, profile: Profile, egg: Egg) {
   if (!egg.target) return egg.source !== 'candy' && egg.source !== 'trainer'
   const offer = content.find(egg.target)?.egg
   return offer?.tier === egg.tier && (!offer.requiresCollection || !!profile.collection[egg.target])
+}
+
+export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
+  return !(egg.target && content.find(egg.target)?.archived) && validEggTarget(content, profile, egg)
 }
 
 export function createHatchery(content: ExpeditionContent) {
@@ -137,7 +141,8 @@ export function createHatchery(content: ExpeditionContent) {
     },
     {
       canExecute: (p, family) => {
-        const offer = content.find(family)?.egg
+        const target = content.find(family)
+        const offer = !target?.archived && target?.egg
         return !!offer && p.eggs.length < capacity && p.collection[family]?.candy >= offer.candy
       },
     },

@@ -3,6 +3,9 @@ import { loadout } from '../packages/expedition/src/world/roster'
 import assert from 'node:assert/strict'
 import {
   addCapsules,
+  createHatchery,
+  checkpointFor,
+  readCheckpoint,
   continueOrdinaryEncounter,
   captureWindow,
   createMember,
@@ -40,6 +43,36 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
   const legacy = save(content, { ...first, run: { ...first.run, storyChoice: undefined, story: 'satan' } })
   assert.equal(legacy.run.story, 'satan')
   const { rare, guards } = world.story('stargazer')
+  assert.equal(rare.length, 6)
+  assert.deepEqual(
+    rare.map(site => site.species),
+    guards,
+  )
+  assert.deepEqual([...soloStars.keys()], guards)
+  assert(!content.families.some(f => f.id.endsWith('shengtu')))
+  const hatchery = createHatchery(content)
+  const archived = content.index.species.filter(s => s.id.endsWith('shengtu'))
+  assert.equal(archived.length, 6)
+  for (const species of archived) {
+    const family = content.forSpecies(species.id)!
+    assert(family.archived && !content.canCapture(family, first.profile, 'wild'))
+    const entry = { ...first.profile.collection[initialFamilies[0]], candy: 10 }
+    const profile = {
+      ...first.profile,
+      collection: { ...first.profile.collection, [family.id]: entry },
+      serial: 1,
+      eggs: [{ serial: 0, target: family.id, tier: 'epic' as const, source: 'candy' as const, remaining: 1 }],
+    }
+    const restored = save(content, { ...first, profile }).profile
+    assert.equal(restored.collection[family.id].candy, 10)
+    assert.throws(() => starterOptions(content, restored, family.id), /Unavailable/)
+    assert.throws(
+      () => launch(content, { ...initial, profile: restored }, 'legacy', [{ ...starters[0], family: family.id }]),
+      /Unavailable/,
+    )
+    assert(!hatchery.exchange.canExecute(restored, [family.id]))
+    assert.deepEqual(hatchery.victory(restored).profile.eggs, profile.eggs)
+  }
   const own = (profile: Journey['profile'], species: string) =>
     collect(
       content,
@@ -59,7 +92,7 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
     assert(!canSelect(partial))
     assert(!content.canCapture(boss, partial, 'final'))
     const pair = selectStarPair(content, partial, first.run.seed)
-    assert.equal(pair, Math.floor(index / 2))
+    assert.equal(pair, index)
     const complete = own(partial, missing.species)
     const caught = own(complete, stargazer)
     assert(
@@ -81,7 +114,7 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       const encounter = encounterFor(content, cursor.run, stop)
       const rules = encounterRules(content, { ...cursor.run, phase: { kind: 'battle', encounter } })
       if (wins < 58) {
-        const expected = rare[2 * pair + wins - 56].species
+        const expected = rare[(pair + wins - 56) % rare.length].species
         assert.equal(rules.policy, soloPolicy)
         assert.equal(stop.level, 100)
         assert.equal(encounter.enemies.length, 1)
@@ -147,7 +180,7 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       for (const state of [c, { ...c, profile: shadowOnly }]) {
         const r = roadWindow(content, save(content, state))
         const [, alternative] = r.offers
-        assert(guards.includes(alternative.stop.roster[0]) === (state === c))
+        assert(guards.includes(alternative.stop.roster[0]))
         if (state === c) assert.deepEqual(alternative, challenge)
         r.actions.execute(r.proceed(alternative.key))
         const entered = save(content, r.actions.checkpoint.state)
@@ -167,8 +200,22 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
     }
   }
   assert.equal(invites.length, 6)
+  const old = invites[0]
+  const owner = { platform: 'toy', account: 'retired-invite' } as const
+  const slot = checkpointFor(content, owner, 0, old)
+  const run = slot.campaign.run!
+  assert(run.phase.kind === 'battle')
+  const target = { ...run.phase.encounter.enemies[0], species: archived[0].id }
+  run.phase.encounter.enemies = [target]
+  const resume = () => readCheckpoint(content, owner, { ...slot, revision: 'previous' }).save.campaign.run!
+  assert.equal(resume().phase.kind, 'road')
+  assert.equal(resume().contract, undefined)
+  run.wins++
+  run.phase = { kind: 'recruit', target, attempt: 0 }
+  assert.equal(resume().phase.kind, 'reward')
+  assert.equal(resume().wins, run.wins)
   console.log(
-    'Verified 6 star pairs, 12 final prerequisites, script selection, legacy saves and cross-story invitations',
+    'Verified 6 star pairs, 6 final prerequisites, script selection, legacy saves and cross-story invitations',
   )
   return invites
 }
@@ -232,7 +279,7 @@ export async function verifyStarBattles(
   const { rare } = world.story('stargazer')
   let profile = journey.profile
   for (const site of rare)
-    if (site !== rare[1])
+    if (site !== rare[0])
       profile = collect(
         content,
         profile,
@@ -265,12 +312,13 @@ export async function verifyStarBattles(
     if (n === 56 || n === 57 || n === 58 || n === 60) {
       assert.equal(state.run.phase.kind, 'capture')
       const r = captureWindow(content, state)
-      r.actions.execute(n <= 57 ? r.pass() : r.throwBall('master'))
+      const capture = n === 57 || n === 60
+      r.actions.execute(capture ? r.throwBall('master') : r.pass())
       state = save(r.actions.checkpoint.state)
-      if (n > 57) state = keep(state)
+      if (capture) state = keep(state)
     }
     if (n === 59) assert.equal(state.run.phase.kind, 'reward')
-    assert.equal(content.canCapture(content.forSpecies(stargazer)!, state.profile, 'final'), n >= 58)
+    assert.equal(content.canCapture(content.forSpecies(stargazer)!, state.profile, 'final'), n >= 57)
     if (n < 60) state = save(shop(state))
   }
   assert.equal(state.run.phase.kind, 'cleared')

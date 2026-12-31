@@ -13,9 +13,10 @@ import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
-import { canHatchEgg } from './profile/hatchery'
+import { validEggTarget } from './profile/hatchery'
 import { journeyKey } from './profile/profile'
 import {
+  afterCapture,
   standardLength,
   campaignSchema,
   runSchema,
@@ -94,6 +95,19 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 function resumeChoices(content: ExpeditionContent, current: Journey) {
   resumeArena(content, current.run)
   const { run } = current
+  // Retired encounters can still be pending in either an active or a parked slot.
+  // Reopen the route before combat, or keep the win after combat.
+  const phase = run.phase
+  if (phase.kind === 'battle' && phase.encounter.enemies.some(m => content.forSpecies(m.species)?.archived)) {
+    if (run.contract?.id === 'star-invitation') delete run.contract
+    run.phase = { kind: 'road' }
+  } else if (
+    (phase.kind === 'capture' || phase.kind === 'recruit') &&
+    content.forSpecies(phase.target.species)?.archived
+  ) {
+    if (run.contract?.id === 'star-invitation') delete run.contract
+    run.phase = afterCapture(run)
+  }
   const recall = run.recall
   if (recall) {
     const choices = recall.transfer ? transferChoices : getRecallChoices
@@ -161,7 +175,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   for (const egg of profile.eggs) {
     if (!egg.target) continue
     if (egg.source === 'trainer' && !initialFamilies.some(id => id === egg.target)) throw Error('Invalid trainer egg')
-    if (!canHatchEgg(content, profile, egg)) throw Error('Invalid egg target')
+    if (!validEggTarget(content, profile, egg)) throw Error('Invalid egg target')
   }
   for (const record of profile.history) {
     if (record.serial >= attempts || record.starters.some(key => !profile.collection[key]))
