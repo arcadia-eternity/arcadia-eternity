@@ -1,4 +1,5 @@
 import { installedRuffleBytes } from './runtimeFixture'
+import { runInNewContext } from 'node:vm'
 import { webcrypto } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -101,4 +102,29 @@ it('retries only the failed runtime file and reuses its successful siblings', as
   await expect(readSwfRuntime(signal)).rejects.toThrow('878d548199cddef07035.wasm')
   await readSwfRuntime(signal)
   expect([...calls.values()]).toEqual([1, 1, 1, 2, 1])
+})
+
+it.each([
+  ['iPhone', 5, true],
+  ['Android', 5, true],
+  ['Macintosh', 5, true],
+  ['Macintosh', 0, false],
+  ['Windows NT', 5, false],
+])('selects SWF resolution for %s with %i touch points', async (userAgent, maxTouchPoints, mobile) => {
+  const { readSwfRuntime } = await import('../assets')
+  vi.stubGlobal('navigator', { userAgent, maxTouchPoints })
+  vi.stubGlobal('fetch', async (url: string) => new Response(installedRuffleBytes(url)))
+  const runtime = await readSwfRuntime(new AbortController().signal)
+  const cores = Object.keys(runtime).filter(name => name.startsWith('core.'))
+  expect(cores).toHaveLength(2)
+  for (const name of cores) {
+    const source = new TextDecoder().decode(runtime[name])
+    const original = new TextDecoder().decode(installedRuffleBytes('https://fixture.test/' + name))
+    if (!mobile) expect(source).toBe(original)
+    const binding = source.match(/__wbg_devicePixelRatio_\w+:(function\(e\){[^}]+})/)?.[1]
+    expect(binding).toBeDefined()
+    const readRatio = runInNewContext(`(${binding})`, { We: (value: unknown) => value })
+    expect(readRatio({ devicePixelRatio: 3 })).toBe(mobile ? 1 : 3)
+    expect(readRatio({ devicePixelRatio: 0.75 })).toBe(0.75)
+  }
 })

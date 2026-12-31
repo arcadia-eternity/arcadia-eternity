@@ -6,6 +6,7 @@ import { withPreloadBackoff } from '../mediaPreloadRetry'
 import { waitForMediaPriority } from '../mediaPriority'
 import { SharedReads } from '../sharedRead'
 import { playbackFiles } from './playbackFiles'
+import { limitSwfPixelRatio, mobileSwfDevice } from './resolution'
 
 const runtimeFiles = Object.keys(__RUFFLE_RUNTIME_SHA256__)
 const reloadFiles = new Set<string>()
@@ -39,9 +40,11 @@ async function readPlayerFile(name: string, signal: AbortSignal) {
         if (runtimeBytes + bytes.byteLength > 64 * 1024 * 1024) throw new Error('Bundled runtime exceeds limit')
         runtimeBytes += bytes.byteLength
       }
-      ready.set(name, bytes.buffer)
+      const buffer =
+        name.startsWith('core.ruffle.') && mobileSwfDevice(navigator) ? limitSwfPixelRatio(bytes.buffer) : bytes.buffer
+      ready.set(name, buffer)
       reloadFiles.delete(name)
-      return bytes.buffer
+      return buffer
     })
     .join(signal)
 }
