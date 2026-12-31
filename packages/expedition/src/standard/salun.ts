@@ -378,7 +378,6 @@ const factory: RoadEvent = {
     })
     return {
       title: '帝国军工厂',
-      speaker: 'pet_zhongjiadujiao',
       text: '「重甲独角，服从性测试。第七十三次，失败。第七十四次……」\n多罗拔掉了播音器的电线。玻璃后面，一只重甲独角还在用角顶着舱门。\n走廊里一声口哨，它忽然安静下来。两名卫兵守在总闸旁。控制台上，下一轮测试的倒计时已经开始。',
       options: [
         ...infiltration(

@@ -461,6 +461,7 @@ onBeforeUnmount(() => {
           save.campaign.run?.phase.kind === 'recruit' ? save.campaign.run.phase.target.species : undefined,
           farewell.title,
           departure.run.path?.at(-1),
+          'success',
         )
       "
       :title="farewell.title"

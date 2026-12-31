@@ -18,7 +18,20 @@ const valley = 'valley'
 const chef = 'chef'
 const hunter = 'hunter'
 const fisher = 'fisher'
+const helmet = 'items-100477'
 const npc = {
+  伊娃: 'npc-2_0',
+  巴卢特: 'npc-15_0',
+  萨伦士官: 'npc-32_0',
+  萨伦哨兵: 'npc-32_1',
+  萨伦小兵哭泣: 'npc-32_2',
+  安德烈: 'npc-38_0',
+  缇娜: 'npc-39_0',
+  缇娜微笑: 'npc-39_1',
+  提尔: 'npc-821_0',
+  提尔微笑: 'npc-821_1',
+  里格: 'npc-1016_0',
+  里格微笑: 'npc-1016_1',
   斯坦因: 'npc-106_0',
   克拉克: 'npc-6_0',
   巴蒂: 'npc-10_0',
@@ -155,7 +168,9 @@ const maps = {
   虫穴地牢: 'map-1220',
   翼灵空岛: 'map-1250',
   天空竞技场: 'map-1300',
+  秘密基地: 'map-3827',
   灵能通径: 'map-3828',
+  帝国军工厂: 'map-3836',
   超能广场: 'map-3830',
   虫林仙境: 'map-3838',
   能量之源: 'map-3846',
@@ -238,11 +253,11 @@ const events = new Map<string, Scenery>([
   ['garden', { place: maps.水仙溪口, species: 'pet_bifu' }],
   ['forge', { place: maps.风涡工房, prop: oracle }],
   ['shelter', { place: spring }],
-  ['frozen-sentry', { place: maps.冰之谷, actor: npc.巴蒂, companions: [npc.多罗], mood: 'dusk' }],
-  ['salun-factory', { place: maps.实验室, mood: 'dusk' }],
-  ['anti-salun', { place: maps.超能广场, actor: npc.巴蒂惊讶, mood: 'dusk' }],
-  ['grass-defense', { place: plaza, actor: npc.巴蒂, companions: [npc.多罗], mood: 'storm' }],
-  ['water-source', { place: spring, actor: npc.巴蒂惊讶, mood: 'storm' }],
+  ['frozen-sentry', { place: maps.冰之谷, actor: npc.萨伦小兵哭泣, companions: [npc.多罗], mood: 'dusk' }],
+  ['salun-factory', { place: maps.帝国军工厂, mood: 'dusk' }],
+  ['anti-salun', { place: maps.超能广场, companions: [npc.里格], actor: npc.提尔, mood: 'dusk' }],
+  ['grass-defense', { place: plaza, actor: npc.安德烈, species: 'pet_qingfeng', mood: 'storm' }],
+  ['water-source', { place: spring, actor: npc.缇娜, species: 'pet_zidian', mood: 'storm' }],
   ['thunder-rescue', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
   ['invasion', { place: lake, mood: 'dusk', prop: shadow }],
   ['phoenix-fishing', { place: valley, actor: fisher }],
@@ -315,8 +330,9 @@ export function journeyBackdrop(region?: string, location?: string) {
 }
 
 function regionalEventScene(id: string, region?: string): Scenery | undefined {
-  if (id === 'salun-checkpoint') return { place: journeyBackdrop(region), actor: npc.多罗, companions: [npc.巴蒂] }
-  if (id === 'officer-return') return { place: journeyBackdrop(region), species: 'pet_wuzhuangxiluo', mood: 'storm' }
+  if (id === 'salun-checkpoint') return { place: journeyBackdrop(region), actor: npc.萨伦士官, companions: [npc.多罗] }
+  if (id === 'officer-return')
+    return { place: journeyBackdrop(region), actor: npc.萨伦士官, species: 'pet_wuzhuangxiluo', mood: 'storm' }
   if (id === 'visiting-merchant') return { place: journeyBackdrop(region), actor: npc.汪总管 }
   if (id === 'lantern-watch')
     return {
@@ -342,6 +358,60 @@ const pageActors = new Map([
   ['thunder-rescue/wire', npc.巴蒂惊讶],
 ])
 
+// Show the combatant from the dialogue even when the recruit is its earlier form.
+function salunScene(id: string, art: Scenery, page?: string, speaker?: string): Scenery | undefined {
+  const victory = page === 'success'
+  switch (id) {
+    case 'false-guardian':
+      if (page === 'dream') return { place: maps.朽木桥, cast: ['pet_zhongjiadujiao', 'pet_qingfeng'] }
+      if (page === 'pursue') return { ...art, prop: helmet }
+      break
+    case 'grass-defense':
+      if (speaker === 'pet_qingfeng') return { place: maps.碧玉森林, actor: npc.巴卢特, species: speaker }
+      if (speaker === 'pet_fengyong')
+        return { ...art, actor: npc.萨伦士官, cast: ['pet_zhongjiadujiao', speaker], species: undefined }
+      if (speaker === 'pet_dayandujiao') return { ...art, species: speaker }
+      if (page === 'free') return { ...art, actor: npc.巴蒂, species: 'pet_fengyong', prop: helmet }
+      if (page === 'pass') return { ...art, actor: npc.巴蒂 }
+      break
+    case 'water-source':
+      if (speaker === 'pet_xiaoba') return { ...art, actor: npc.萨伦士官, species: 'pet_batu' }
+      if (victory) return { ...art, actor: npc.缇娜微笑 }
+      break
+    case 'frozen-sentry':
+      if (page)
+        return {
+          ...art,
+          actor: page === 'radio' ? npc.萨伦小兵哭泣 : npc.萨伦哨兵,
+          companions: [npc.巴蒂],
+          prop: page === 'coat' ? helmet : undefined,
+        }
+      break
+    case 'salun-checkpoint':
+      if (victory) return { place: art.place, actor: npc.萨伦士官, species: 'pet_batu' }
+      if (page === 'talk') return { ...art, companions: [npc.巴蒂] }
+      if (page === 'detour' || page === 'map') return { place: art.place, actor: npc.巴蒂, companions: [npc.多罗] }
+      if (page)
+        return {
+          place: art.place,
+          actor: npc.萨伦哨兵,
+          companions: [npc.巴蒂],
+          prop: page === 'disguise' ? helmet : undefined,
+        }
+      break
+    case 'officer-return':
+      return victory ? { ...art, actor: npc.多罗 } : art
+    case 'salun-factory':
+      if (page === 'copy') return { place: maps.实验室, actor: npc.伊娃 }
+      if (page === 'sentry') return { ...art, actor: npc.萨伦哨兵, companions: [npc.巴蒂] }
+      return { ...art, actor: npc.多罗, species: 'pet_zhongjiadujiao', prop: page === 'disguise' ? helmet : undefined }
+    case 'anti-salun':
+      if (victory || page === 'scatter')
+        return { place: maps.秘密基地, companions: [npc.里格微笑], actor: npc.提尔微笑 }
+      break
+  }
+}
+
 export function eventScene(
   id: string,
   speaker?: string,
@@ -362,6 +432,8 @@ export function eventScene(
   const place = location ? backdropByLocation.get(location) : undefined
   const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
   const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)
+  const salun = salunScene(id, art, page, speaker)
+  if (salun) return salun
   if (id === 'guest-stories' && speaker === 'pet_naiputulong' && location === '脉流之瀑')
     return { ...art, focusX: 35, species: speaker, portraits: { pet_naipu: { scale: 0.54 } } }
   const visit = context?.visit

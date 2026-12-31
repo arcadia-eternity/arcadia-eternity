@@ -431,3 +431,55 @@ it('gives each of Tina’s challenges a distinct ending only on recruitment', ()
   expect(endings.every(Boolean)).toBe(true)
   expect(new Set(endings).size).toBe(3)
 })
+
+it('moves the alliance from the square to the hideout with both original portraits', async () => {
+  const ids = ['map-3830', 'map-3827', 'npc-1016_0', 'npc-821_0', 'npc-1016_1', 'npc-821_1']
+  const resources = ids.map(id => ({
+    id: 'expedition-' + id,
+    source: 'expedition/assets/' + id + '.webp',
+    kind: 'file' as const,
+    bytes: 1,
+    mime: 'image/webp',
+    sha256: '1'.repeat(64),
+  }))
+  const unregister = registerExpeditionArt(
+    { version: 2, bindings: [], locales: {}, defaultLocale: 'zh-CN', resources },
+    new URL('https://example.test/app/'),
+  )
+  const scene = (page?: string) => eventScene('anti-salun', undefined, undefined, 'psychic', page)
+  const view = mount(RoadVignette, { props: { scene: scene(), title: '反萨联盟', text: '提尔', fullscreen: true } })
+  try {
+    const images = () => view.findAll('.setting, .speaker').map(img => img.attributes('src')?.split('/').at(-1))
+    await flushPromises()
+    expect(images()).toEqual(['map-3830.webp', 'npc-1016_0.webp', 'npc-821_0.webp'])
+    await view.setProps({ scene: scene('success') })
+    await flushPromises()
+    expect(images()).toEqual(['map-3827.webp', 'npc-1016_1.webp', 'npc-821_1.webp'])
+    expect(scene('scatter')).toEqual(scene('success'))
+  } finally {
+    view.unmount()
+    unregister()
+  }
+})
+
+it('keeps Salun combatants, recruits and disguise pages visually distinct', () => {
+  expect(eventScene('false-guardian', undefined, undefined, 'grass', 'pursue').prop).toBe('items-100477')
+  expect(eventScene('grass-defense').actor).toBe('npc-38_0')
+  expect(eventScene('grass-defense', 'pet_qingfeng')).toMatchObject({
+    place: 'map-101',
+    actor: 'npc-15_0',
+    species: 'pet_qingfeng',
+  })
+  expect(eventScene('water-source', 'pet_azi', '水源之心', 'water', 'success')).toMatchObject({
+    actor: 'npc-39_1',
+    species: 'pet_zidian',
+  })
+  expect(eventScene('frozen-sentry').actor).toBe('npc-32_2')
+  expect(eventScene('salun-checkpoint', undefined, undefined, 'fire', 'sentry').actor).toBe('npc-32_1')
+  expect(eventScene('officer-return', 'pet_wuzhuangxiluo').actor).toBe('npc-32_0')
+  expect(eventScene('salun-factory').place).toBe('map-3836')
+  expect(eventScene('salun-factory', undefined, undefined, 'psychic', 'copy')).toMatchObject({
+    place: 'map-20',
+    actor: 'npc-2_0',
+  })
+})
