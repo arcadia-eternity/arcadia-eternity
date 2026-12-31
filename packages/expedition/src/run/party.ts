@@ -134,7 +134,8 @@ export function depart(
     throw Error('Story is not unlocked')
   const story = selected ?? drawStory(seed, rules.stories)
   const team = choices.map(({ family, name, skills, nature, gender }, i) => {
-    const starter = content.family(family).starter
+    const { starter, archived } = content.family(family)
+    if (archived) throw Error('Unavailable partner')
     const record = c.profile.collection[family]
     const species = content.index.getSpecies(starter)
     const genders = starterGenders(species.genderRatio, record.genders)

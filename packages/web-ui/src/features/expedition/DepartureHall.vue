@@ -61,7 +61,8 @@ const fee = ref('')
 const capturedOnly = ref(false)
 const unearnedOnly = ref(false)
 const ribbons = computed(() => starterRibbons(props.profile))
-const hasCaptures = computed(() => Object.values(props.profile.collection).some(o => o.captured > 0))
+const available = computed(() => Object.keys(props.profile.collection).filter(id => !content.family(id).archived))
+const hasCaptures = computed(() => available.value.some(id => props.profile.collection[id].captured > 0))
 const grid = ref<HTMLElement>()
 const details = ref<HTMLElement>()
 provide(battleTooltipPortalKey, { container: ref(null), scale: ref(1), toggleOnTap: true })
@@ -88,7 +89,7 @@ function natureLabel(id: string) {
 const team = ref<string[]>([])
 const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
 const remaining = computed(() => budget - cost.value)
-const current = ref(Object.keys(props.profile.collection)[0])
+const current = ref(available.value[0])
 const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
 const selected = computed(() => starterOptions(content, props.profile, current.value))
@@ -106,14 +107,14 @@ const joined = computed(() => team.value.includes(current.value))
 const names = new Map<string, string[]>()
 for (const s of content.index.species) {
   const id = content.forSpecies(s.id)?.id
-  if (!id || !Object.hasOwn(props.profile.collection, id)) continue
+  if (!id || !available.value.includes(id)) continue
   const terms = names.get(id) ?? [id]
   terms.push(world.name(s.id), String(s.num))
   names.set(id, terms)
 }
-const compact = computed(() => Object.keys(props.profile.collection).length <= 6)
+const compact = computed(() => available.value.length <= 6)
 const roster = computed(() =>
-  Object.keys(props.profile.collection).map(id => {
+  available.value.map(id => {
     const s = content.index.getSpecies(content.family(id).starter)
     return { id, s, name: world.name(s.id), price: departureCost(content, props.profile, id) }
   }),
@@ -174,7 +175,7 @@ function select(key: string) {
 select(current.value)
 
 function availableTeam(ids: readonly string[]) {
-  return [...new Set(ids)].filter(id => Object.hasOwn(props.profile.collection, id)).slice(0, 6)
+  return [...new Set(ids)].filter(id => available.value.includes(id)).slice(0, 6)
 }
 const previousTeam = computed(() => availableTeam(props.previous ?? []))
 function selectTeam() {

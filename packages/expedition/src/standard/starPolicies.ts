@@ -56,7 +56,6 @@ function single(c: DecisionContext) {
   const { me, foe, first, pick, used, last, climax } = ctx
   const hurt = foe.currentHp < 0.4 * foe.maxHp
   const enhanced = highest(foe, 'up') > 0
-  const attack = stage(foe, 'atk_up') || stage(foe, 'spa_up')
   if (climax && c.self.rage >= 100) return climax
   switch (me.speciesID) {
     case 'star-shadow-community:pet_xingzhishouying':
@@ -105,61 +104,6 @@ function single(c: DecisionContext) {
         pick('xingpo')
       )
     }
-    case 'star-shadow-community:pet_sainaliusishengtu': {
-      const own = stage(me, 'spe_down'),
-        rival = stage(foe, 'spe_down')
-      return (
-        first('xinggui') ??
-        (own && rival && own + rival < 6 ? pick('tongzhoushuangxing') : undefined) ??
-        (own + rival >= 2 && !last('guangdehongyuwei') ? pick('guangdehongyuwei') : undefined) ??
-        (rival && !last('xingxuanzhen') ? pick('xingxuanzhen') : undefined) ??
-        pick('tongzhoushuangxing') ??
-        pick('xingxuanzhen') ??
-        pick('xinggui')
-      )
-    }
-    case 'star-shadow-community:pet_nafaliaoshengtu':
-      return (
-        first('suchenquxing') ??
-        (stage(foe, 'def_up') || stage(foe, 'spd_up') ? pick('xingshidingcai') : undefined) ??
-        (attack || last('xingguzhou') ? pick('shuangxingyinliu') : undefined) ??
-        pick('xingguzhou') ??
-        pick('shuangxingyinliu')
-      )
-    case 'star-shadow-community:pet_kuiersailashengtu':
-      return (
-        first('yousuibixing') ??
-        (mark(foe, 'mark_dongshang') ? pick('liuhanxingren') : undefined) ??
-        pick('xuhuishuangxing') ??
-        pick('xingxuan')
-      )
-    case 'star-shadow-community:pet_nuokesasishengtu':
-      return (
-        first('xingbu') ??
-        (hurt ? pick('fengshixingxi') : undefined) ??
-        (last('fengshixingxi') || attack ? pick('yanwuxingdou') : undefined) ??
-        pick('fengshixingxi') ??
-        pick('xingjian')
-      )
-    case 'star-shadow-community:pet_aobixiusishengtu':
-      return (
-        first('xingni') ??
-        (used('shidexianyuyin') && !used('anduoxingxie') && stage(foe, 'spd_down')
-          ? pick('anduoxingxie')
-          : undefined) ??
-        (!last('shidexianyuyin') && !hurt ? pick('shidexianyuyin') : undefined) ??
-        pick('xingwu_fushang') ??
-        pick('xingni')
-      )
-    case 'star-shadow-community:pet_taierruisishengtu':
-      return (
-        first('xinghemishuo') ??
-        (!used('xinghefushe') && foe.currentHp > foe.maxHp * 0.5 && me.currentHp < me.maxHp * 0.5
-          ? pick('xinghefushe')
-          : undefined) ??
-        pick('luoxiuxingshi') ??
-        pick('xingzhi_baodi')
-      )
   }
 }
 

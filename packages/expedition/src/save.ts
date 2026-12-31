@@ -7,6 +7,7 @@ import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-et
 import { getRecallChoices, transferChoices } from './standard/memory'
 import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
+import { resumeRetiredEncounter } from './world/retirement'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { resumeArena } from './standard/arena'
@@ -94,6 +95,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 function resumeChoices(content: ExpeditionContent, current: Journey) {
   resumeArena(content, current.run)
   const { run } = current
+  resumeRetiredEncounter(content, current)
   const recall = run.recall
   if (recall) {
     const choices = recall.transfer ? transferChoices : getRecallChoices

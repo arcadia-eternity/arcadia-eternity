@@ -194,7 +194,7 @@ const { vRosterIcon, showIcon } = useRosterIcons('110px')
         <RosterFilters v-model:element="element" v-model:fee="fee" :elements="elements" :prices="prices" />
       </div>
       <div class="book-count">
-        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong>
+        <strong>已收集 {{ guide.filter(g => profile.collection[g.family]).length }} / {{ guide.length }}</strong>
         <strong class="ribbon-total"><ClearRibbon />通关 {{ earned }} / {{ guide.length }}</strong>
         <span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
       </div>

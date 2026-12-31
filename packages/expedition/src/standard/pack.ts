@@ -1,5 +1,5 @@
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
-import { standardRoster } from './roster'
+import { archivedRoster, standardRoster } from './roster'
 import { readEggPools } from './eggPools'
 import { readDepartureCosts } from './departureCosts'
 import { originalExperience } from './originalExperience.generated'
@@ -14,7 +14,7 @@ import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, resolveHabitats, type Site } from './habitats'
-import { starPairs } from './starRoster'
+import { starShadows } from './starRoster'
 import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
@@ -76,7 +76,7 @@ export const standardProgression = {
 export function standardPack(source: StandardSources) {
   return (index: ContentIndex): ExpeditionPack => {
     const { groups, familyBySpecies, byNumber, growth, chipLevels } = resolveRoster(
-      standardRoster,
+      { ...standardRoster, ...Object.fromEntries([...archivedRoster].map(([id, f]) => [id, f.species])) },
       index,
       source.baseGroups,
       source.communityGroups,
@@ -107,7 +107,7 @@ export function standardPack(source: StandardSources) {
     const roster = [
       ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
     ]
-    const stars = starPairs.flat().map(family)
+    const stars = starShadows.map(family)
     const requirements = new Map<string, NonNullable<Family['finale']>>([
       [family(503), { required: stars, roster: stars, minimum: stars.length }],
       [family(1000), { required: northern.map(h => family(h.trial![0])), roster, minimum: roster.length }],
@@ -133,18 +133,21 @@ export function standardPack(source: StandardSources) {
       ]
       const finale = requirements.get(id)
       const eventRecruit = recruitFirst.has(id)
-      const cost = costs.take(starter)
+      // Keep prior discounts and targeted eggs readable without adding a draw or departure entry.
+      const archived = archivedRoster.get(id)
+      const cost = archived?.cost ?? costs.take(starter)
       return {
         id,
         starter,
         cost,
+        ...(archived && { archived: true as const }),
         discounts: [
           { price: 5, cost: cost - 1 },
           { price: 10, cost: Math.max(0.5, cost - 2) },
         ],
         ...hiddenTiers(index, hidden),
         ...(eventRecruit && { recruitFirst: true as const }),
-        egg: eggs.take(starter),
+        egg: archived ? archived.egg : eggs.take(starter),
         finale,
       }
     })

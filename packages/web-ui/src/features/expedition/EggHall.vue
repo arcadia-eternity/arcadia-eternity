@@ -30,7 +30,7 @@ const names = { common: '普通', rare: '稀有', epic: '史诗', legendary: '�
 function eggName(egg: Egg) {
   const family = egg.target && props.content.find(egg.target)
   return (
-    (family ? props.content.world!.name(family.starter) : names[egg.tier]) +
+    (family && !family.archived ? props.content.world!.name(family.starter) : names[egg.tier]) +
     '精元蛋' +
     (egg.focus ? ' · ' + stats[egg.focus] + '↑' : '')
   )

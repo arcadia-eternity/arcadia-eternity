@@ -1,3 +1,5 @@
+import type { Family } from '../content'
+
 // Stable collection IDs in draw order. List each playable form explicitly, starter first.
 // Evolution levels and branch relations still come from the installed packs.
 export const standardRoster: Readonly<Record<string, readonly string[]>> = {
@@ -256,11 +258,23 @@ export const standardRoster: Readonly<Record<string, readonly string[]>> = {
   'star-shadow-community:xingzhizuying': ['star-shadow-community:pet_xingzhizuying'],
   'star-shadow-community:xingzhibeiying': ['star-shadow-community:pet_xingzhibeiying'],
   'star-shadow-community:xingzhixinying': ['star-shadow-community:pet_xingzhixinying'],
-  'star-shadow-community:sainaliusishengtu': ['star-shadow-community:pet_sainaliusishengtu'],
-  'star-shadow-community:nafaliaoshengtu': ['star-shadow-community:pet_nafaliaoshengtu'],
-  'star-shadow-community:kuiersailashengtu': ['star-shadow-community:pet_kuiersailashengtu'],
-  'star-shadow-community:nuokesasishengtu': ['star-shadow-community:pet_nuokesasishengtu'],
-  'star-shadow-community:aobixiusishengtu': ['star-shadow-community:pet_aobixiusishengtu'],
-  'star-shadow-community:taierruisishengtu': ['star-shadow-community:pet_taierruisishengtu'],
   'star-shadow-community:guanxingzhe': ['star-shadow-community:pet_guanxingzhe'],
 }
+
+// Resolve historical saves without offering these families in new runs.
+type ArchivedFamily = Pick<Family, 'cost' | 'egg'> & { species: readonly string[] }
+
+const saint = (name: string): ArchivedFamily => ({
+  species: ['star-shadow-community:pet_' + name],
+  cost: 8,
+  egg: { tier: 'epic', weight: 1, candy: 5, requiresCollection: true },
+})
+
+export const archivedRoster: ReadonlyMap<string, ArchivedFamily> = new Map([
+  ['star-shadow-community:sainaliusishengtu', saint('sainaliusishengtu')],
+  ['star-shadow-community:nafaliaoshengtu', saint('nafaliaoshengtu')],
+  ['star-shadow-community:kuiersailashengtu', saint('kuiersailashengtu')],
+  ['star-shadow-community:nuokesasishengtu', saint('nuokesasishengtu')],
+  ['star-shadow-community:aobixiusishengtu', saint('aobixiusishengtu')],
+  ['star-shadow-community:taierruisishengtu', saint('taierruisishengtu')],
+])
