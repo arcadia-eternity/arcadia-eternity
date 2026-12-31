@@ -1,5 +1,23 @@
 # Changelog
 
+## [7.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.9.0...content-sdk-v7.10.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **expedition:** score move synergies and script Ray’s event duels ([bc45418](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc45418c6ceefb1aae42b95648cc2b658179b37b))
+* **expedition:** 使用影灵的幻视社区发行包并按施术者结算暗影追踪 ([cabf3ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/cabf3cefa2f7ac6d02b0631bef715f0bc173ac89))
+* **expedition:** 加入观星者终章、星图邀战与剧本自选 ([a6d39e2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6d39e29043c4eb66f10bc400f7fe721fa32400c))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** enforce decision deadlines, release phases and replay changing rosters ([baeb202](https://github.com/arcadia-eternity/arcadia-eternity/commit/baeb202e2d3a156298693cc7b96510affe8f8092))
+* **battle:** 双打战败精灵和血条保留至替换，避免升位时闪回立绘 ([e96773c](https://github.com/arcadia-eternity/arcadia-eternity/commit/e96773c5c789a752db14ea0b90791a3f7bee3644))
+* **content:** require compatible hosts and SDK for base effects ([1099fe6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1099fe6bd31ab528b59f1c5744c45df4b5057854))
+* **content:** validate and share prepared materials and bound authoring jobs ([b39bd41](https://github.com/arcadia-eternity/arcadia-eternity/commit/b39bd41bbb158d92f61d3708cc2bc3dd5676ffc5))
+* **server:** protect restores, reconcile operations and bound room and account admission ([b4a00a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4a00a6a174854d18158ab4d348ba1d0b56b237a))
+
 ## [7.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.8.0...content-sdk-v7.9.0) (2026-12-28)
 
 
