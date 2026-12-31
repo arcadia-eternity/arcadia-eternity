@@ -2,11 +2,10 @@
 import type { FusionOption, Member, Run } from '@arcadia-eternity/expedition'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import { provide, toRef } from 'vue'
-import { bagRun } from './labels'
+import { bagRun, natureName } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
 const props = defineProps<{
@@ -34,7 +33,7 @@ const emit = defineEmits<{ select: [id: string] }>()
             <PartnerArt :key="member.species" :species="member.species" />
           </div>
           <span class="nature"
-            >性格　<b>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</b></span
+            >性格　<b>{{ natureName(member.nature, data) }}</b></span
           >
           <slot name="profile" />
         </div>

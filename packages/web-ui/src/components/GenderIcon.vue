@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Gender } from '@arcadia-eternity/const'
 import { genderNames } from '@/utils/genderLabels'
-import male from '@/assets/seer-gender-male.svg'
-import female from '@/assets/seer-gender-female.svg'
-import neutral from '@/assets/seer-gender-neutral.svg'
+import male from '@/assets/icons/seer-gender-male.svg'
+import female from '@/assets/icons/seer-gender-female.svg'
+import neutral from '@/assets/icons/seer-gender-neutral.svg'
 
 defineProps<{ gender: Gender }>()
 

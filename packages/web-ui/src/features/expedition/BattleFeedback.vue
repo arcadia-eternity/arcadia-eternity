@@ -75,6 +75,21 @@ onBeforeUnmount(() => clearTimeout(timer))
   color: var(--battle-cyan);
   font-style: normal;
 }
+.battle-portrait .exp-chain {
+  top: calc((100% - var(--dock-height)) / 2);
+  font-size: 14px;
+  width: max-content;
+  max-width: 100%;
+}
+.battle-portrait.battle-doubles .exp-chain {
+  top: calc(var(--status-bottom) + 38px);
+  gap: 2px;
+  line-height: 17px;
+}
+.battle-portrait.battle-doubles .exp-chain span {
+  padding: 2px 16px;
+  gap: 6px;
+}
 @keyframes arrive {
   from {
     opacity: 0;

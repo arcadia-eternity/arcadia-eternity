@@ -4,8 +4,10 @@ import { useElementSize } from '@vueuse/core'
 import type { SpeciesSchemaType } from '@arcadia-eternity/schema'
 import { portraitStyle, resolveSpeciesPortraitUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
 import { useTranslation } from 'i18next-vue'
+import { useBattleViewStore } from '@/stores/battleView'
 import { useGameDataStore } from '@/stores/gameData'
 import { skinsForSpecies, skinForForm, type InstalledSkin } from '@/services/skins'
+import SeerPetStage from '../SeerPetStage.vue'
 import PetSprite from '../battle/PetSprite.vue'
 import ResourceImage from '../ResourceImage.vue'
 const props = defineProps<{ species?: SpeciesSchemaType; skin?: InstalledSkin }>()
@@ -41,66 +43,58 @@ const original = computed(() => resolveSpeciesSpriteAsset(species.value))
 const portrait = computed(
   () => (!broken.value && appearance.value?.portrait) || resolveSpeciesPortraitUrl(species.value),
 )
-const zoom = computed(() => Math.min(width.value / 610, height.value / 530, 1))
+const { BATTLE_VIEW_WIDTH, BATTLE_VIEW_HEIGHT } = useBattleViewStore()
+const sceneStyle = computed(() => ({
+  width: BATTLE_VIEW_WIDTH + 'px',
+  height: BATTLE_VIEW_HEIGHT + 'px',
+  scale: Math.min(width.value / BATTLE_VIEW_WIDTH, height.value / BATTLE_VIEW_HEIGHT, 1),
+}))
 watch([species, appearance], () => {
   broken.value = false
 })
 </script>
 <template>
-  <div class="preview">
-    <div class="flex flex-wrap gap-2 justify-center">
-      <el-radio-group
-        v-if="formIds.length > 1"
-        :model-value="formId"
-        size="small"
-        aria-label="预览形态"
-        @change="selected = String($event)"
-      >
-        <el-radio-button v-for="id in formIds" :key="id" :value="id">
+  <SeerPetStage v-model="model">
+    <template v-if="formIds.length > 1" #forms>
+      <div class="seer-choices" role="group" aria-label="预览形态">
+        <button
+          v-for="id in formIds"
+          :key="id"
+          type="button"
+          class="seer-tab"
+          :aria-pressed="formId === id"
+          @click="selected = id"
+        >
           {{ i18next.t(id + '.name', { ns: 'species', nsSeparator: false, defaultValue: id }) }}
-        </el-radio-button>
-      </el-radio-group>
-      <el-radio-group v-model="model" size="small" aria-label="预览方式"
-        ><el-radio-button :value="true">战斗模型</el-radio-button
-        ><el-radio-button :value="false">立绘</el-radio-button></el-radio-group
-      >
-    </div>
+        </button>
+      </div>
+    </template>
     <div ref="stage" class="stage">
-      <div v-if="model" class="scene" :style="{ transform: 'scale(' + zoom + ')' }">
-        <PetSprite ref="sprite" :presentation="original" :skin="appearance" preview />
+      <div v-if="model" class="scene" :style="sceneStyle">
+        <PetSprite ref="sprite" :presentation="original" :skin="appearance" />
       </div>
       <ResourceImage v-else :src="portrait" :style="portraitStyle(portrait)" alt="精灵立绘" @error="broken = true" />
     </div>
-    <div v-if="model" class="flex flex-wrap gap-1 justify-center">
-      <el-button v-for="state in sprite?.availableState" :key="state" size="small" @click="sprite?.setState(state)">{{
-        state
-      }}</el-button>
-    </div>
-  </div>
+    <template #actions>
+      <button
+        v-for="state in sprite?.availableState"
+        :key="state"
+        type="button"
+        class="seer-btn seer-btn--clear"
+        @click="sprite?.setState(state)"
+      >{{ state }}</button>
+    </template>
+  </SeerPetStage>
 </template>
 <style scoped>
-.preview {
-  min-width: 0;
-  padding: 12px;
-  background: var(--el-fill-color-lighter);
-  border-radius: 10px;
-}
 .stage {
-  width: 100%;
-  aspect-ratio: 610 / 530;
-  max-height: clamp(220px, 36vh, 410px);
-  position: relative;
-  overflow: hidden;
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
 }
 .scene {
   position: absolute;
-  left: calc(50% - 415px);
-  top: calc(50% - 420px);
-  width: 1600px;
-  height: 900px;
-  transform-origin: 415px 420px;
   pointer-events: none;
 }
 .stage img {
@@ -108,8 +102,5 @@ watch([species, appearance], () => {
   width: 88%;
   height: 88%;
   object-fit: contain;
-}
-.preview .el-button {
-  margin: 0;
 }
 </style>

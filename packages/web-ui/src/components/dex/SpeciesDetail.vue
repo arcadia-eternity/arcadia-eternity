@@ -30,14 +30,7 @@
               {{ getElementName() }}
             </span>
           </div>
-          <label v-if="skinOptions.length" class="flex items-center gap-3 text-sm text-(--seer-text)">
-            皮肤
-            <SeerSelect v-model="skinKey" class="min-w-0 flex-1">
-              <option value="">默认皮肤</option>
-              <option v-for="{ skin } in skinOptions" :key="skin.key" :value="skin.key">{{ skin.name }}</option>
-            </SeerSelect>
-          </label>
-          <SkinPreview :species="species" :skin="previewSkin" />
+          <SpeciesPreview :species="species" />
           <ContentDescription
             class="text-sm leading-relaxed text-(--seer-text) empty:hidden"
             namespace="species"
@@ -208,17 +201,15 @@
 <script setup lang="ts">
 import GenderIcon from '@/components/GenderIcon.vue'
 import { Gender } from '@arcadia-eternity/const'
-import SeerSelect from '@/components/SeerSelect.vue'
+import SpeciesPreview from './SpeciesPreview.vue'
 import { effectiveElements } from '@arcadia-eternity/const'
 import DexBackLink from './DexBackLink.vue'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
-import SkinPreview from '@/components/team/SkinPreview.vue'
-import { skinsForSpecies } from '@/services/skins'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { ChevronRightIcon } from '@heroicons/vue/24/outline'
 
@@ -233,13 +224,6 @@ const species = computed(() => {
   const id = route.params.id as string
   return gameDataStore.species.byId[id] || null
 })
-const skinKey = ref('')
-const skinOptions = computed(() => (species.value ? skinsForSpecies(species.value.id, { includeForms: true }) : []))
-const previewSkin = computed(() => skinOptions.value.find(({ skin }) => skin.key === skinKey.value)?.skin)
-watch(species, () => {
-  skinKey.value = ''
-})
-
 function getSpeciesName(): string {
   if (!species.value) return ''
   try {

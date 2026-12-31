@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import BattleGlyph from './BattleGlyph.vue'
@@ -170,7 +171,7 @@ onBeforeUnmount(() => {
         <span class="battle-log-detail__count"><BattleGlyph name="log" />{{ visibleCount }} 条</span>
         <h2 id="battle-log-detail-title" class="seer-title">战斗日志</h2>
         <div class="battle-log-detail__actions">
-          <button class="seer-glass" @click="copyLog">{{ copied ? '已复制' : '复制' }}</button>
+          <SeerButton variant="glass" @click="copyLog">{{ copied ? '已复制' : '复制' }}</SeerButton>
           <button
             ref="closeRef"
             class="seer-btn seer-btn--close"
@@ -195,12 +196,17 @@ onBeforeUnmount(() => {
         /></label>
       </div>
       <div class="battle-log-detail__body">
-        <nav class="battle-log-detail__turns seer-scan" aria-label="回合">
+        <nav class="battle-log-detail__turns seer-scan seer-scroll-compact" aria-label="回合">
           <button v-for="group in visibleTurns" :key="group.id" @click="jumpTo(group.id)">
             {{ turnLabel(group.turn) }}
           </button>
         </nav>
-        <div ref="listRef" class="battle-log-detail__list seer-inset seer-scan" role="log" aria-label="战斗日志详情">
+        <div
+          ref="listRef"
+          class="battle-log-detail__list seer-inset seer-scan seer-scroll-compact"
+          role="log"
+          aria-label="战斗日志详情"
+        >
           <p v-if="!visibleTurns.length" class="battle-log-detail__empty">没有记录</p>
           <section v-for="group in visibleTurns" :id="group.id" :key="group.id" class="battle-log-detail__turn">
             <h3><span class="seer-ticks" aria-hidden="true"></span>{{ turnLabel(group.turn) }}</h3>
@@ -295,8 +301,7 @@ onBeforeUnmount(() => {
 .battle-log-detail__list {
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #3386a1 transparent;
+  --seer-scroll-thumb: #3386a1;
 }
 .battle-log-detail__turns {
   display: flex;

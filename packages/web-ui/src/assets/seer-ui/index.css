@@ -1,0 +1,17 @@
+/* 约瑟传说界面样式库 · 展示页 /seer-ui.html
+ * 游戏、远征独立页和展示页共用此入口。组件内部布局留在对应的 Vue 文件。
+ */
+@import './glass.css'; /* 黑玻璃材质 */
+@import './foundation.css'; /* 字体、配色、基础面板、标题和艺术字 */
+@import './controls.css'; /* 按钮、选项卡、头像槽、进度条和翻页 */
+@import './decoration.css'; /* 徽章、六边形、矩阵、雷达和场景底纹 */
+@import './battle.css'; /* 技能牌、战斗切角和效果文字 */
+@import './forms.css'; /* 搜索、开关、滑块、下拉框、滚动条和 Element Plus 控件 */
+
+@import './expedition.css'; /* 扭蛋、货币、道具柜、补给和路线 */
+@import './overlays.css'; /* 提示框、弹窗和弹窗标题栏 */
+
+@import './navigation.css'; /* 全局导航、移动端抽屉 */
+@import './pets.css'; /* 精灵图鉴、背包、数字图标、培养和技能装配 */
+@import './lobby.css'; /* 大厅、匹配和队伍选项 */
+@import './storage.css'; /* 仓库工具栏、列表和详情 */

@@ -1,0 +1,118 @@
+.seer-tooltip {
+  --tip-fill: var(--seer-deep);
+  --tip-line: var(--seer-cyan);
+  background: var(--tip-fill);
+  color: var(--seer-text);
+  border: 1px solid var(--tip-line);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #020913;
+  padding: 9px 12px;
+}
+
+.seer-console {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--seer-rule);
+}
+.seer-console .seer-title {
+  margin-left: 44px;
+  font-size: 21px;
+}
+
+.seer-dialog {
+  width: min(var(--seer-dialog-width, 32rem), 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  overflow: hidden;
+  text-align: left;
+  font: 15px/1.45 var(--seer-body);
+}
+.seer-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.seer-dialog::backdrop {
+  background: #020b19ae;
+}
+.seer-dialog-body {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+}
+.seer-dialog-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 12px 14px;
+}
+.seer-dialog-actions .seer-btn {
+  flex: 1 1 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seer-dialog[open] {
+    animation: seer-unfold 160ms ease-out;
+  }
+}
+@keyframes seer-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* Same surface for CSS-positioned and teleported tooltip bodies. */
+.seer-tooltip--compact {
+  position: relative;
+  min-width: min(190px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
+  font: 14px/1.45 var(--seer-body);
+}
+.seer-popper-tip.el-popper:is(.is-dark, .is-light) {
+  background: var(--seer-deep);
+  color: var(--seer-text);
+  border: 1px solid #36dce6;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px #020913;
+  font: 13px/1.45 var(--seer-body);
+}
+.seer-popper-tip .el-popper__arrow {
+  display: none;
+}
+
+/* Keep Element's overlay stack for nested confirmations and poppers. */
+.el-dialog.seer-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  margin-block: 5dvh;
+  padding: 6px;
+}
+.seer-modal > .el-dialog__header {
+  padding: 10px 48px 10px 14px;
+  border-bottom: 1px solid var(--seer-rule);
+  overflow-wrap: anywhere;
+}
+.seer-modal .el-dialog__title {
+  color: var(--seer-cyan);
+  font: 21px/1.25 var(--seer-title);
+}
+.seer-modal .el-dialog__headerbtn .el-dialog__close {
+  color: var(--seer-green);
+  font-size: 24px;
+}
+.seer-modal .el-dialog__headerbtn:hover .el-dialog__close {
+  color: #ffbc32;
+  scale: 1.05;
+}
+.seer-modal > .el-dialog__body {
+  min-height: 0;
+  color: var(--seer-text);
+}
+.seer-modal > .el-dialog__footer {
+  padding: 8px 14px 12px;
+}

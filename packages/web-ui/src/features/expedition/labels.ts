@@ -1,4 +1,7 @@
+import { contentText } from '@/i18n/serverContent'
 import i18next from 'i18next'
+import { gameplayName } from '@/i18n/environment'
+import type { useGameDataStore } from '@/stores/gameData'
 import {
   acquisitionCandy,
   clearCandyPerMember,
@@ -8,7 +11,9 @@ import {
   type Run,
   type ExpeditionContent,
   type GemPreview,
+  type Rarity,
   type Reward,
+  expeditionRelics,
   type Member,
   type ModifierView,
 } from '@arcadia-eternity/expedition'
@@ -23,12 +28,8 @@ export function hiddenSkillName(content: ExpeditionContent, family: string, id: 
     ? skillName(id) + '（' + forms.map(content.world.name).join('、') + '专属）'
     : skillName(id)
 }
-const markNamespaces = ['mark', 'mark_ability', 'mark_emblem', 'mark_global']
-export function emblemDescription(key: string) {
-  return i18next.t(key + '.description', { ns: markNamespaces, defaultValue: '' })
-}
 export function emblemName(key: string) {
-  return i18next.t(key + '.name', { ns: markNamespaces, defaultValue: key })
+  return contentText('mark', key, 'name')
 }
 export const stats: Record<string, string> = {
   hp: '体力',
@@ -38,7 +39,29 @@ export const stats: Record<string, string> = {
   spd: '特防',
   spe: '速度',
 }
-import { expeditionRelics } from '@arcadia-eternity/expedition'
+
+type GameData = ReturnType<typeof useGameDataStore>
+
+export function elementName(id: string, data: GameData) {
+  return gameplayName('element', id, data.getElement(id)?.name)
+}
+
+export function natureName(id: string, data: GameData) {
+  return gameplayName('nature', id, data.getNature(id)?.name)
+}
+
+export const rarities: Record<Rarity, string> = {
+  common: '普通',
+  rare: '稀有',
+  epic: '史诗',
+  legendary: '传说',
+  mythic: '神话',
+}
+
+export function itemName(item: Reward, data: GameData) {
+  return item.nature ? '性格药剂 · ' + natureName(item.nature, data) : (item.title ?? rewardName(item.id))
+}
+
 const labels: Record<string, string> = {
   ...Object.fromEntries(expeditionRelics.map(r => [r.id, r.label])),
   'purse.3': '小袋赛尔豆',

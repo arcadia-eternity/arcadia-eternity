@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { ref, shallowRef, computed } from 'vue'
 import { diagnosticReport, diagnosticSummary, revision } from '@/services/diagnostics'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
+import SeerDialog from './SeerDialog.vue'
 
-const dialog = ref<HTMLDialogElement>()
 const preview = ref<HTMLTextAreaElement>()
 const report = shallowRef<ReturnType<typeof diagnosticReport>>()
 const detailed = ref(false)
@@ -25,7 +26,6 @@ function open() {
   })
   status.value = ''
   detailed.value = false
-  dialog.value?.showModal()
 }
 
 function selectFormat(full: boolean) {
@@ -65,20 +65,8 @@ function download() {
 }
 </script>
 <template>
-  <button class="debug-action seer-glass" type="button" aria-haspopup="dialog" @click="open">导出调试信息</button>
-  <dialog
-    ref="dialog"
-    class="debug-report seer-window seer-window--metal"
-    aria-label="调试信息"
-    @close="report = undefined"
-    @click.self="dialog?.close()"
-    @keydown.stop
-  >
-    <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
-    <div class="seer-console">
-      <span class="seer-title">调试信息</span>
-      <button type="button" class="seer-btn seer-btn--close" aria-label="关闭" @click="dialog?.close()"></button>
-    </div>
+  <SeerButton variant="glass" class="debug-action" aria-haspopup="dialog" @click="open">导出调试信息</SeerButton>
+  <SeerDialog v-if="report" title="调试信息" class="debug-report" @close="report = undefined">
     <div class="debug-body">
       <div class="debug-row">
         <button
@@ -92,16 +80,16 @@ function download() {
           {{ full ? 'JSON' : '摘要' }}
         </button>
       </div>
-      <textarea ref="preview" readonly aria-label="调试信息预览" :value="text" />
+      <textarea ref="preview" class="seer-scroll-compact" readonly aria-label="调试信息预览" :value="text" />
       <div class="debug-row">
-        <button type="button" class="debug-action seer-glass" @click="copy">
+        <SeerButton variant="glass" class="debug-action" @click="copy">
           {{ detailed ? '复制 JSON' : '复制摘要' }}
-        </button>
-        <button type="button" class="debug-action seer-glass" @click="download">下载 JSON</button>
+        </SeerButton>
+        <SeerButton variant="glass" class="debug-action" @click="download">下载 JSON</SeerButton>
       </div>
       <span v-if="status" role="status">{{ status }}</span>
     </div>
-  </dialog>
+  </SeerDialog>
 </template>
 <style scoped>
 button.debug-action {
@@ -110,21 +98,11 @@ button.debug-action {
   font-size: 15px;
 }
 .debug-report {
-  box-sizing: border-box;
-  width: min(560px, 94vw);
-  max-height: 94dvh;
-  overflow: auto;
-  margin: auto;
-  text-align: left;
-  font: 15px/1.4 var(--seer-body);
-}
-.debug-report::backdrop {
-  background: #020e20aa;
+  --seer-dialog-width: 560px;
 }
 .debug-body {
   display: grid;
   gap: 12px;
-  padding: 16px;
 }
 .debug-row {
   display: flex;

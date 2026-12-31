@@ -12,26 +12,42 @@ export interface BattleFullscreen {
 
 export const battleFullscreenKey: InjectionKey<BattleFullscreen> = Symbol('battleFullscreen')
 
-export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>, allowPortrait = () => true) {
+export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>) {
   const battleViewStore = useBattleViewStore()
   let resizeObserver: ResizeObserver | null = null
 
   const size = ref({ width: 0, height: 0 })
-  // Portrait UI has its own coordinates. Only the effects scene uses 1600 × 900.
-  const portrait = computed(() => allowPortrait() && size.value.height > size.value.width && size.value.width > 0)
+  // The roster occupies both edges in landscape. Portrait crops those same margins.
+  const rosterWidth = 84
+  const rosterInset = 12
+  const portraitWidth = 390
+  const portraitMinHeight = 680
+  const fieldWidth = battleViewStore.BATTLE_VIEW_WIDTH - 2 * (rosterWidth + rosterInset)
+  const dimensions = {
+    '--scene-width': battleViewStore.BATTLE_VIEW_WIDTH + 'px',
+    '--scene-height': battleViewStore.BATTLE_VIEW_HEIGHT + 'px',
+    '--roster-width': rosterWidth + 'px',
+    '--roster-inset': rosterInset + 'px',
+    '--portrait-width': portraitWidth + 'px',
+  }
+
+  const portrait = computed(() => size.value.height > size.value.width && size.value.width > 0)
   const uiScale = computed(() =>
-    portrait.value ? Math.min(size.value.width / 390, size.value.height / 680) : battleViewStore.scale,
+    portrait.value
+      ? Math.min(size.value.width / portraitWidth, size.value.height / portraitMinHeight)
+      : battleViewStore.scale,
   )
   const shellStyle = computed(() => {
     const scale = uiScale.value
     const transform = 'translate(-50%, -50%) scale(' + scale + ')'
-    if (!portrait.value) return { transform }
-    const height = size.value.height / scale
-    const width = size.value.width / scale
-    // The map, sprites, hit feedback and capsule flight all share the same transform.
-    // Crop the two unused 84px roster rails and their 12px margins as a pair.
-    const fieldWidth = battleViewStore.BATTLE_VIEW_WIDTH - 2 * (84 + 12)
-    return { transform, width: width + 'px', height: height + 'px', '--scene-scale': Math.min(width, 390) / fieldWidth }
+    if (!portrait.value) return { ...dimensions, transform }
+    return {
+      ...dimensions,
+      transform,
+      width: size.value.width / scale + 'px',
+      height: size.value.height / scale + 'px',
+      '--scene-scale': portraitWidth / fieldWidth,
+    }
   })
   const {
     isFullscreen: vueUseIsFullscreen,

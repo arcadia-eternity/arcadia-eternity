@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="./favicon.png" />
     <title>约瑟传说 · 界面样式库</title>
-    <link rel="stylesheet" href="./src/assets/seer-ui.css" />
+    <link rel="stylesheet" href="./src/styles.css" />
     <style>
       * {
         box-sizing: border-box;
@@ -20,6 +21,14 @@
         max-width: 1120px;
         position: relative;
         isolation: isolate;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .demo-level {
         display: grid;
@@ -40,11 +49,6 @@
       }
       .controls .seer-cradle {
         width: 98px;
-        display: grid;
-        place-items: center;
-      }
-      .controls .seer-radar {
-        width: 84%;
       }
       .preview-frame {
         grid-column: 1/-1;
@@ -64,27 +68,88 @@
       h1 .seer-art {
         font-size: 32px;
       }
-      nav,
-      section,
-      footer {
+      main > nav,
+      main > section,
+      main > footer {
         margin: 14px 24px;
       }
-      nav {
+      .preview-tools {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        align-items: center;
+        margin: 0 24px;
+        color: var(--seer-sub);
+        font: 14px var(--seer-body);
+      }
+      .preview-tools b {
+        margin-left: 6px;
+        color: var(--seer-gold);
+      }
+      main.is-narrow { max-width: 390px; }
+      main.is-narrow > section { grid-template-columns: minmax(0, 1fr); }
+      main.is-narrow > nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+      main.is-narrow > nav label { font-size: 13px; padding-inline: 1px; }
+      main.is-narrow > :is(nav, section, .preview-tools) { margin: 12px; }
+      main.is-narrow h1.seer-title { font-size: 17px; }
+      main.is-narrow h1 .seer-art { font-size: 24px; }
+      figure > div.state-example {
+        flex-direction: column;
+        align-content: center;
+        width: 100%;
+      }
+      .state-example > * { max-width: 100%; }
+      .state-example .sample-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .sample-row .seer-action { margin: 0; }
+      .state-example output { color: var(--seer-green); font: 15px var(--seer-body); }
+      .state-example .seer-range { width: 94%; }
+      .meter-samples {
+        width: 100%;
         display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        justify-items: center;
+        gap: 10px;
+      }
+      .effect-surface {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 82px;
+        padding: 10px 16px;
+        overflow: hidden;
+        border-radius: 10px;
+        border: 1px solid var(--seer-cyan);
+        background: #041325;
+        color: var(--seer-light);
+        font: 15px var(--seer-body);
+      }
+      .effect-surface > :not(canvas) { position: relative; text-shadow: 1px 1px 2px #000; }
+      .effect-surface strong { font: 20px var(--seer-title); color: var(--seer-gold); }
+      button.effect-surface { cursor: pointer; }
+      .effect-surface .subdued { opacity: 0.35; }
+      .sample-roster { padding-right: 5px; text-align: center; }
+      .sample-roster [aria-current="true"] {
+        color: var(--seer-gold);
+        box-shadow: inset 0 0 0 1px currentColor;
+        border-radius: 4px;
+      }
+      main > nav {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
         gap: 12px;
       }
-      nav label {
+      main > nav label {
         min-height: 40px;
         font-size: 17px;
       }
-      label input:is([type='radio'], [type='checkbox']):not(.seer-switch) {
-        position: absolute;
-        opacity: 0;
-        width: 1px;
-        height: 1px;
-      }
-      section {
+      main > section {
         display: none;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 10px;
@@ -95,10 +160,11 @@
       main:has(#controls:checked) .controls,
       main:has(#bag:checked) .bag,
       main:has(#voyage:checked) .voyage,
+      main:has(#rich:checked) .rich,
       main:has(#type:checked) .type {
         display: grid;
       }
-      h2 {
+      main > section > h2 {
         grid-column: 1/-1;
         display: flex;
         align-items: center;
@@ -107,7 +173,7 @@
         color: var(--seer-cyan);
         margin: 8px 0 0;
       }
-      h2::after {
+      main > section > h2::after {
         content: '';
         height: 1px;
         flex: 1;
@@ -133,6 +199,38 @@
         gap: 12px;
         flex-wrap: wrap;
         min-height: 45px;
+      }
+      .preview-tools { gap: 8px; }
+      .catalog-search { flex: 1 1 220px; min-width: 0; max-width: 440px; }
+      .catalog-matches {
+        margin: 10px 20px;
+        max-height: 32vh;
+        overflow: auto;
+        display: grid;
+        gap: 4px;
+        color: var(--seer-gold);
+      }
+      .catalog-matches button, .sample-code {
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        border: 0;
+        font: inherit;
+        overflow-wrap: anywhere;
+      }
+      .catalog-matches button { text-align: left; color: var(--seer-light); padding: 6px; }
+      .sample-code::after { content: ' ‹/›'; color: var(--seer-cyan); }
+      .sample-code:hover, .catalog-matches button:hover { color: var(--seer-gold); }
+      figure:has(.sample-code:focus) { border-color: var(--seer-cyan); }
+      .catalog-source {
+        background: #020a14;
+        padding: 12px;
+        overflow: auto;
+        max-height: 50vh;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: var(--seer-light);
+        user-select: text;
       }
       figcaption {
         text-align: center;
@@ -167,23 +265,6 @@
       .windows .seer-radar {
         width: 84px;
       }
-      .battle .seer-cut {
-        width: min(250px, 100%);
-        padding: 12px 14px;
-        display: grid;
-        gap: 7px;
-        font-size: 14px;
-      }
-      .battle .seer-cut--gold {
-        width: 100%;
-      }
-      .battle strong {
-        color: var(--seer-edge);
-        font: 18px var(--seer-title);
-      }
-      .battle small {
-        color: var(--seer-sub);
-      }
       .battle .seer-meter {
         width: 80%;
         height: 10px;
@@ -192,7 +273,6 @@
         width: 66px;
         height: 66px;
         font: 22px var(--seer-number);
-        cursor: pointer;
       }
       .type .palette {
         grid-column: 1/-1;
@@ -217,7 +297,7 @@
         height: 32px;
         background: var(--swatch);
       }
-      footer {
+      main > footer {
         border-top: 1px solid #1d526b;
         padding-top: 12px;
         display: flex;
@@ -234,40 +314,26 @@
         width: 68px;
         padding: 0;
       }
-      .bag .seer-avatar-frame,
-      .bag .seer-display,
-      .bag .seer-pedestal {
+      .bag .seer-avatar-frame {
         display: grid;
         place-items: center;
       }
-      .bag .seer-display {
-        width: min(100%, 235px);
-        padding: 8px 12px;
+      .bag .book-case {
+        width: min(100%, 260px);
       }
-      .bag .seer-section-title {
-        width: 100%;
-      }
-      .bag .seer-pedestal {
-        position: relative;
-        width: 124px;
-        color: #27eaffaa;
-      }
-      .bag .seer-pedestal .seer-pet-icon {
-        position: absolute;
-        width: 44%;
-      }
-      .bag .seer-radar {
-        width: 100%;
+      .bag .seer-scroll-compact {
+        text-align: left;
+        padding: 0 12px;
+        --seer-scroll-thumb: var(--battle-line);
       }
       .bag .seer-socket {
         width: 54px;
       }
-      .bag .seer-scroll {
+      .bag :is(.sample-roster, .seer-scroll-compact) {
         height: 108px;
         width: min(220px, 100%);
         overflow-y: auto;
         color: var(--seer-light);
-        text-align: center;
         line-height: 2.25;
         overscroll-behavior: contain;
       }
@@ -277,51 +343,11 @@
         font: 15px var(--seer-body);
         padding: 9px 14px;
       }
-      .bag .skill-facts {
-        display: grid;
-      }
-      .bag .skill-metrics {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-      }
-      .voyage .seer-inventory-slot {
-        width: 46px;
-        color: var(--tint);
-        font-size: 22px;
-      }
-      .voyage .seer-locked-item {
-        width: 60%;
-      }
-      .voyage .seer-reward-card {
-        display: flex;
-        width: min(250px, 100%);
-        padding: 12px 14px;
-        gap: 14px;
-        text-align: left;
-        font: 17px/1.4 var(--seer-title);
-      }
-      .voyage .seer-reward-card small {
-        display: block;
-        color: var(--tint);
-        font: 13px var(--seer-body);
+      .voyage div > .seer-inventory-slot {
+        width: 54px;
       }
       .voyage .seer-map-preview {
-        position: relative;
         width: min(100%, 610px);
-        aspect-ratio: 3 / 1;
-        background:
-          radial-gradient(circle at 78% 50%, #fff9af 0 8%, transparent 8.5%),
-          linear-gradient(#24326c, #d66360 52%, #fca244 70%, #3c2548);
-        overflow: hidden;
-      }
-      .voyage .seer-map-preview svg {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-      }
-      .voyage .seer-stage-banner {
-        position: relative;
       }
       .voyage .demo-side {
         flex-direction: column;
@@ -340,21 +366,21 @@
         cursor: pointer;
       }
       @media (max-width: 900px) {
-        section {
+        main > section {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        nav,
-        section,
-        footer {
+        main > nav,
+        main > section,
+        main > footer {
           margin: 12px;
         }
-        nav {
+        main > nav {
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 6px;
         }
       }
       @media (max-width: 540px) {
-        section {
+        main > section {
           grid-template-columns: minmax(0, 1fr);
         }
         h1.seer-title {
@@ -363,806 +389,40 @@
         h1 .seer-art {
           font-size: 24px;
         }
-        nav .seer-tab {
+        main > nav .seer-tab {
           font-size: clamp(12px, 3.5vw, 15px);
           padding-inline: 1px;
         }
       }
+      .seer-ui [role="tooltip"].fixed {
+        position: fixed;
+        width: max-content;
+        max-width: min(320px, 90vw);
+      }
     </style>
   </head>
   <body class="seer-ui">
-    <main class="seer-window seer-window--metal">
-      <div class="seer-hex seer-hex--frame" aria-hidden="true"></div>
-      <h1 class="seer-title"><span class="seer-art seer-art--silver">约瑟传说</span> 界面样式库</h1>
-      <nav aria-label="元件分类">
-        <label class="seer-tab"><input type="radio" name="page" id="buttons" checked />按钮控件</label>
-        <label class="seer-tab"><input type="radio" name="page" id="windows" />窗口底纹</label>
-        <label class="seer-tab"><input type="radio" name="page" id="battle" />战斗组件</label>
-        <label class="seer-tab"><input type="radio" name="page" id="type" />徽章字色</label>
-        <label class="seer-tab"><input type="radio" name="page" id="controls" />设置扭蛋</label>
-        <label class="seer-tab"><input type="radio" name="page" id="bag" />精灵背包</label>
-        <label class="seer-tab"><input type="radio" name="page" id="voyage" />远征补给</label>
-      </nav>
-      <section class="buttons">
-        <h2><span class="seer-ticks"></span>主操作</h2>
-        <figure>
-          <div><button class="seer-btn seer-btn--gold">开始匹配</button></div>
-          <figcaption>.seer-btn .seer-btn--gold</figcaption>
-        </figure>
-        <figure>
-          <div><button class="seer-btn seer-btn--amber">确 定</button></div>
-          <figcaption>.seer-btn .seer-btn--amber</figcaption>
-        </figure>
-        <figure>
-          <div><button class="seer-btn seer-btn--reflect">我要变强</button></div>
-          <figcaption>.seer-btn .seer-btn--reflect</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>黑玻璃</h2>
-        <figure>
-          <div>
-            <button class="seer-glass">战斗</button><button class="seer-glass" aria-pressed="true">换宠</button
-            ><button class="seer-glass" disabled>空过</button>
-          </div>
-          <figcaption>.seer-glass</figcaption>
-        </figure>
-        <figure>
-          <div><button class="seer-btn">本地战报</button><button class="seer-btn seer-btn--clear">导出</button></div>
-          <figcaption>.seer-btn / .seer-btn--clear</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-btn seer-btn--round">＋</button
-            ><button class="seer-btn seer-btn--round" disabled>－</button
-            ><button class="seer-btn seer-btn--close" aria-label="关闭按钮示例"></button>
-          </div>
-          <figcaption>.seer-btn--round / .seer-btn--close</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>全局导航</h2>
-        <figure>
-          <div>
-            <div class="seer-navigation" style="width: 100%; border-radius: 5px; padding: 5px">
-              <button type="button" class="seer-btn seer-btn--clear seer-nav-icon" aria-label="菜单">☰</button>
-              <div class="seer-nav-main" data-choice>
-                <button type="button" class="seer-nav-link" aria-pressed="true">队伍</button>
-                <button type="button" class="seer-nav-link" aria-pressed="false">远征</button>
-                <button type="button" class="seer-nav-link" aria-pressed="false">图鉴</button>
-              </div>
-            </div>
-          </div>
-          <figcaption>.seer-navigation / .seer-nav-link</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>选择和检索</h2>
-        <figure>
-          <div>
-            <label class="seer-tab"><input type="radio" name="kind" checked />全部</label
-            ><label class="seer-tab seer-tab--gold"><input type="radio" name="kind" />收藏</label>
-          </div>
-          <figcaption>.seer-tab / .seer-tab--gold</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <label class="seer-tab seer-tab--check"><input type="checkbox" checked />技能</label
-            ><label class="seer-tab seer-tab--check"><input type="checkbox" />体力</label>
-          </div>
-          <figcaption>.seer-tab--check</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <label class="seer-search" style="width: 90%"
-              ><input type="search" class="seer-input" aria-label="搜索精灵" placeholder="搜索精灵名或 ID"
-            /></label>
-          </div>
-          <figcaption>.seer-search / .seer-input</figcaption>
-        </figure>
-      </section>
-      <section class="windows">
-        <h2><span class="seer-ticks"></span>经典框体</h2>
-        <figure>
-          <div><div class="sample seer-window">钢制窗框</div></div>
-          <figcaption>.seer-window</figcaption>
-        </figure>
-        <figure>
-          <div><div class="sample seer-window seer-window--metal">金属光带</div></div>
-          <figcaption>.seer-window--metal</figcaption>
-        </figure>
-        <figure>
-          <div><div class="sample seer-tile">斜面玻璃</div></div>
-          <figcaption>.seer-tile</figcaption>
-        </figure>
-        <figure>
-          <div><div class="sample seer-inset">内嵌阅读区</div></div>
-          <figcaption>.seer-inset</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="sample seer-tooltip seer-tooltip--compact">
-              <strong style="color: var(--seer-cyan)">追击</strong><br />使弱点记号换场继承
-            </div>
-          </div>
-          <figcaption>.seer-tooltip</figcaption>
-        </figure>
-        <figure>
-          <div><div class="sample seer-scan">扫描底纹</div></div>
-          <figcaption>.seer-scan</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>科技装饰</h2>
-        <figure>
-          <div>
-            <div style="width: 90%">
-              <div class="seer-title">精灵背包</div>
-              <hr class="seer-divider" />
-            </div>
-          </div>
-          <figcaption>.seer-title / .seer-divider</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-beam" style="width: 100%">携带的精灵</div>
-            <div class="seer-trapezoid">能力分配</div>
-          </div>
-          <figcaption>.seer-beam / .seer-trapezoid</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-ticks"></span><span class="seer-pill">首发</span><span class="seer-ticks"></span></div>
-          <figcaption>.seer-pill / .seer-ticks</figcaption>
-        </figure>
-        <figure>
-          <div><div class="seer-hex pattern" style="width: 90%"></div></div>
-          <figcaption>.seer-hex</figcaption>
-        </figure>
-        <figure>
-          <div><div class="seer-matrix pattern" style="width: 90%"></div></div>
-          <figcaption>.seer-matrix</figcaption>
-        </figure>
-        <figure class="preview-frame">
-          <div>
-            <div
-              class="seer-arena"
-              style="width: min(720px, 98%); container-type: inline-size; aspect-ratio: 2; margin: 16px 0"
-            >
-              <div class="seer-arena__tabs" data-choice>
-                <button class="seer-tab" aria-pressed="true">普通模式</button>
-                <button class="seer-tab" aria-pressed="false">50V50模式</button>
-              </div>
-              <span class="seer-arena__page">1 / 1</span>
-            </div>
-          </div>
-          <figcaption>.seer-arena · 可选 .seer-arena__tabs / .seer-arena__page</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-command-deck" style="width: 100%">
-              <button class="seer-btn seer-btn--clear">观战</button>
-              <button class="seer-btn seer-btn--hero">开始对战</button>
-            </div>
-          </div>
-          <figcaption>.seer-command-deck</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-radar"></div>
-            <div class="seer-radar seer-radar--segments"></div>
-          </div>
-          <figcaption>.seer-radar / .seer-radar--segments</figcaption>
-        </figure>
-      </section>
-      <section class="battle">
-        <h2><span class="seer-ticks"></span>战斗信息</h2>
-        <figure>
-          <div>
-            <div class="seer-cut seer-effects">
-              <strong>弱点标记</strong><span>使对手获得两个<span data-description-kind="markName">弱点记号</span></span
-              ><small>怒气 15　威力 65　命中 95</small>
-            </div>
-          </div>
-          <figcaption>.seer-cut / .seer-effects</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-cut seer-cut--gold seer-effects">
-              <strong>无尽大漩涡</strong
-              ><span
-                ><span data-description-kind="guaranteedHit">必中</span>　使对手<span data-description-kind="status"
-                  >溺水</span
-                ></span
-              ><small>怒气 100　威力 170　命中 必中</small>
-            </div>
-          </div>
-          <figcaption>.seer-cut--gold</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-slot" aria-pressed="true">01</button
-            ><button class="seer-slot" aria-pressed="false">02</button><button class="seer-slot" disabled>03</button>
-          </div>
-          <figcaption>.seer-slot</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>对战操作</h2>
-        <figure>
-          <div><button class="seer-btn seer-btn--hero">对战奖励</button></div>
-          <figcaption>.seer-btn--hero</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-pager" disabled>‹</button><span class="seer-pill">1 / 9</span
-            ><button class="seer-pager">›</button>
-          </div>
-          <figcaption>.seer-pager / .seer-pill</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-art seer-art--gold">开始对战</span></div>
-          <figcaption>.seer-art .seer-art--gold</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>竞技场</h2>
-        <figure>
-          <div><button class="seer-geo">演习</button><button class="seer-geo seer-geo--gold">宣战</button></div>
-          <figcaption>.seer-geo / .seer-geo--gold</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-geo seer-geo--diamond">切换</button
-            ><button class="seer-geo seer-geo--gold seer-geo--diamond">挑战</button>
-          </div>
-          <figcaption>.seer-geo--diamond</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <span class="seer-meter" style="--value: 85%"></span
-            ><span class="seer-meter seer-meter--orange" style="--value: 46%"></span
-            ><span class="seer-meter seer-meter--geo" style="--value: 64%"></span>
-          </div>
-          <figcaption>.seer-meter / --value</figcaption>
-        </figure>
-      </section>
-      <section class="type">
-        <h2><span class="seer-ticks"></span>艺术字</h2>
-        <figure>
-          <div><span class="seer-art seer-art--silver">永恒</span></div>
-          <figcaption>.seer-art--silver</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-art">战报回放</span></div>
-          <figcaption>.seer-art</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-art seer-art--gold">自组对战</span></div>
-          <figcaption>.seer-art--gold</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-art seer-art--orange">随机对战</span></div>
-          <figcaption>.seer-art--orange</figcaption>
-        </figure>
-        <figure>
-          <div><span class="seer-art seer-art--green">开始回放</span></div>
-          <figcaption>.seer-art--green</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <span class="seer-badge seer-badge--gold">胜</span><span class="seer-badge seer-badge--red">负</span
-            ><span class="seer-badge">平</span>
-          </div>
-          <figcaption>.seer-badge / --gold / --red</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>字体和配色</h2>
-        <figure>
-          <div><span style="font: 21px var(--seer-title)">约瑟传说</span></div>
-          <figcaption>--seer-title</figcaption>
-        </figure>
-        <figure>
-          <div><span style="font: 21px var(--seer-number)">VICTORY 99</span></div>
-          <figcaption>--seer-number</figcaption>
-        </figure>
-        <figure>
-          <div><span style="font: 16px var(--seer-body)">精灵的能力提升了！</span></div>
-          <figcaption>--seer-body</figcaption>
-        </figure>
-        <div class="palette">
-          <span style="--swatch: var(--seer-ink)">--seer-ink</span
-          ><span style="--swatch: var(--seer-rule)">--seer-rule</span
-          ><span style="--swatch: var(--seer-sub)">--seer-sub</span
-          ><span style="--swatch: var(--seer-text)">--seer-text</span
-          ><span style="--swatch: var(--seer-cyan)">--seer-cyan</span
-          ><span style="--swatch: var(--seer-rim)">--seer-rim</span
-          ><span style="--swatch: var(--seer-gold)">--seer-gold</span
-          ><span style="--swatch: var(--seer-red)">--seer-red</span
-          ><span style="--swatch: var(--seer-green)">--seer-green</span>
-        </div>
-      </section>
-      <section class="controls">
-        <h2><span class="seer-ticks"></span>游戏设置</h2>
-        <figure>
-          <div>
-            <label class="seer-field">音乐<input class="seer-switch" type="checkbox" checked /></label>
-            <label class="seer-field">音效<input class="seer-switch" type="checkbox" /></label>
-          </div>
-          <figcaption>.seer-switch</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <label class="seer-field"
-              >精灵表现<select class="seer-select">
-                <option>动态模型</option>
-                <option>纯图片战斗</option>
-              </select></label
-            >
-          </div>
-          <figcaption>.seer-select</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <label class="demo-level"
-              >音量 <output>50%</output>
-              <input type="range" class="seer-range" min="0" max="100" value="50" style="--value: 50%" />
-            </label>
-          </div>
-          <figcaption>.seer-range / --value</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>远征</h2>
-        <figure>
-          <div>
-            <button class="seer-ticket">单抽<span>余 3 张</span></button>
-            <button class="seer-ticket" disabled>10 连抽<span>余 0 张</span></button>
-          </div>
-          <figcaption>.seer-ticket</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-cradle"><div class="seer-radar"></div></div>
-            <div class="seer-cradle" style="--beam: var(--seer-gold)"><div class="seer-radar"></div></div>
-          </div>
-          <figcaption>.seer-cradle / --beam</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <progress aria-label="普通精元蛋" class="seer-progress" value="78" max="100"></progress
-            ><progress
-              aria-label="传说精元蛋"
-              class="seer-progress"
-              style="color: var(--seer-gold)"
-              value="44"
-              max="100"
-            ></progress>
-          </div>
-          <figcaption>.seer-progress</figcaption>
-        </figure>
-        <figure class="preview-frame">
-          <div>
-            <div class="seer-window seer-window--metal">
-              <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
-              <div class="seer-console">
-                <strong class="seer-title">孵化舱</strong
-                ><button class="seer-btn seer-btn--close" aria-label="关闭样例"></button>
-              </div>
-              <div class="seer-field">精元蛋 <span class="seer-pill">12 / 99</span></div>
-            </div>
-          </div>
-          <figcaption>.seer-console / .seer-hex--frame</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-btn seer-btn--reflect" type="button" id="open-sample">打开弹窗</button>
-            <dialog
-              class="seer-dialog seer-window seer-window--metal seer-ui seer-controls"
-              id="dialog-sample"
-              aria-label="队伍整备"
-            >
-              <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
-              <header class="seer-console">
-                <h2 class="seer-title">队伍整备</h2>
-                <button class="seer-btn seer-btn--close" aria-label="关闭" type="button"></button>
-              </header>
-              <div class="seer-dialog-body seer-scroll">
-                <label class="seer-field"
-                  >首发精灵
-                  <select class="seer-select seer-picker">
-                    <option>休罗斯</option>
-                    <option>迪兰特</option>
-                    <option>拉奥叶</option>
-                  </select>
-                </label>
-                <label class="seer-field"
-                  >队伍顺序<select class="seer-select" disabled>
-                    <option>第 1 位</option>
-                  </select></label
-                >
-              </div>
-              <form method="dialog" class="seer-dialog-actions">
-                <button class="seer-btn seer-btn--reflect">取消</button>
-                <button class="seer-btn seer-btn--gold">确定</button>
-              </form>
-            </dialog>
-          </div>
-          <figcaption>SeerDialog / SeerSelect · 普通选择、禁用、键盘 Esc 关闭</figcaption>
-        </figure>
-      </section>
-      <section class="bag">
-        <h2><span class="seer-ticks"></span>精灵图鉴</h2>
-        <figure>
-          <div>
-            <div class="seer-display">
-              <div class="seer-section-title">
-                <span class="seer-digits" role="img" aria-label="0047"
-                  ><img src="./src/assets/digits/cyan-0.svg" alt="" /><img
-                    src="./src/assets/digits/cyan-0.svg"
-                    alt="" /><img src="./src/assets/digits/cyan-4.svg" alt="" /><img
-                    src="./src/assets/digits/cyan-7.svg"
-                    alt=""
-                /></span>
-                精灵
-              </div>
-              <div class="seer-pedestal">
-                <div class="seer-radar seer-radar--segments"></div>
-                <span class="seer-pet-icon" aria-hidden="true"></span>
-              </div>
-            </div>
-          </div>
-          <figcaption>.seer-display / .seer-section-title / .seer-pedestal / .seer-digits</figcaption>
-        </figure>
-        <figure>
-          <div data-choice>
-            <button class="seer-avatar" aria-label="精灵" aria-pressed="true">
-              <span class="seer-avatar-frame"><span class="seer-pet-icon"></span></span>
-            </button>
-            <button class="seer-avatar" aria-label="未知精灵" aria-pressed="false">
-              <span class="seer-avatar-frame"><span class="seer-unknown-pet"></span></span>
-            </button>
-          </div>
-          <figcaption>.seer-avatar / .seer-avatar-frame / .seer-pet-icon / .seer-unknown-pet</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-skill" aria-expanded="false" aria-controls="normal-tip">
-              <span class="seer-skill-face">
-                <span class="seer-skill-type">物理</span><strong>利爪<i>Lv.1</i></strong>
-                <span class="seer-skill-stat">威力<b>45</b></span
-                ><span class="seer-skill-stat">怒气<b>0</b></span>
-              </span>
-            </button>
-            <div id="normal-tip" class="seer-tooltip" hidden>5% 概率使对手物攻下降 1 级</div>
-            <button class="seer-skill" aria-expanded="false" aria-controls="climax-tip">
-              <span class="seer-skill-face seer-skill-face--gold">
-                <span class="seer-skill-type">必杀</span><strong>沙皇翔月舞</strong>
-                <span class="seer-skill-stat">威力<b>165</b></span
-                ><span class="seer-skill-stat">怒气<b>100</b></span>
-              </span>
-            </button>
-            <div id="climax-tip" class="seer-tooltip" hidden>必中，20% 概率提升自身速度 1 级</div>
-          </div>
-          <figcaption>.seer-skill / .seer-skill-face / .seer-skill-face--gold</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>精灵培养</h2>
-        <figure>
-          <div>
-            <div class="seer-stat-grid seer-inset" style="padding: 12px; width: 100%">
-              <div id="training-demo" class="seer-training-budget">
-                <span>学习力 <b>128</b> / 510</span>
-                <progress class="seer-progress" value="128" max="510" aria-hidden="true"></progress>
-              </div>
-              <label class="seer-field" style="gap: 8px"
-                >体力
-                <input
-                  id="training-demo-range"
-                  class="seer-range"
-                  type="range"
-                  min="0"
-                  max="252"
-                  step="4"
-                  value="128"
-                  style="--value: 50.8%; flex: 1; min-width: 0"
-                />
-                <output style="color: var(--seer-gold); font-family: var(--seer-number)">128</output>
-              </label>
-            </div>
-          </div>
-          <figcaption>.seer-stat-grid / .seer-training-budget / .seer-range / .seer-slider</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div id="loadout-demo" class="seer-bag-skill seer-loadout-card" style="width: 100%">
-              <div class="seer-loadout-caption">普通技能 1</div>
-              <select class="seer-select" aria-label="技能槽示例" style="width: 100%">
-                <option data-metrics="125,30,95%" data-description="10% 概率使对手物防下降 1 级">烈焰绝袭击</option>
-                <option data-metrics="75,10,95%" data-description="使对手获得 50 点易伤">奋力突破</option>
-              </select>
-              <div class="seer-move-metrics">
-                <span aria-hidden="true" style="color: #ffad34">✦</span><span>威力 <b>125</b></span
-                ><span>怒气 <b>30</b></span
-                ><span>命中 <b>95%</b></span>
-              </div>
-              <div class="demo-move-description">10% 概率使对手物防下降 1 级</div>
-            </div>
-          </div>
-          <figcaption>.seer-loadout-card / .seer-move-metrics</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>精灵仓库</h2>
-        <figure>
-          <div>
-            <div
-              class="seer-storage-rack"
-              style="width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"
-            >
-              <div class="seer-storage-card" style="display: grid; justify-items: center">
-                <div class="seer-avatar-frame seer-storage-portrait">
-                  <span class="seer-unknown-pet"></span>
-                  <img
-                    class="seer-gender-icon seer-storage-gender"
-                    src="./src/assets/seer-gender-male.svg"
-                    alt="雄性"
-                  />
-                </div>
-                <span class="seer-storage-level">Lv.100</span>
-              </div>
-              <div class="seer-storage-empty" aria-label="空槽位">＋</div>
-            </div>
-          </div>
-          <figcaption>.seer-storage-card / .seer-storage-empty</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>对战匹配</h2>
-        <figure>
-          <div>
-            <div class="seer-match-wait" role="status">
-              <span class="seer-match-pulse" aria-hidden="true"></span>正在寻找对手
-            </div>
-          </div>
-          <figcaption>.seer-match-wait / .seer-match-pulse</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>队伍整备</h2>
-        <figure>
-          <div>
-            <select class="seer-select seer-picker" aria-label="队伍顺序">
-              <option>第 1 位</option>
-              <option>第 2 位</option>
-              <option>第 3 位</option>
-              <option>第 4 位</option>
-              <option>第 5 位</option>
-              <option>第 6 位</option>
-            </select>
-            <div class="seer-scroll seer-scan" tabindex="0" role="region" aria-label="精灵名单">
-              休罗斯<br />迪兰特<br />拉奥叶<br />拂晓兔<br />沙皇鸟<br />寒冰龟
-            </div>
-          </div>
-          <figcaption>.seer-select.seer-picker / .seer-scroll</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <select class="seer-select" aria-label="费用筛选示例">
-              <option>全部费用</option>
-              <option>1 费</option>
-              <option>2 费</option>
-              <option>3 费</option>
-              <option>4 费</option>
-              <option>5 费</option>
-              <option>6 费</option>
-              <option>7 费</option>
-              <option>8 费</option>
-              <option>9 费</option>
-              <option>10 费</option>
-              <option>11 费</option>
-              <option>12 费</option>
-            </select>
-          </div>
-          <figcaption>.seer-select::picker(select)</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <img class="seer-gender-icon" src="./src/assets/seer-gender-male.svg" alt="雄性" />
-            <img class="seer-gender-icon" src="./src/assets/seer-gender-female.svg" alt="雌性" />
-            <img class="seer-gender-icon" src="./src/assets/seer-gender-neutral.svg" alt="无性别" />
-          </div>
-          <figcaption>.seer-gender-icon</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <span class="seer-socket" aria-label="空槽"></span>
-            <span class="seer-socket charged" aria-label="已镶嵌">
-              <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
-                <path fill="#db65ff" stroke="#ffd9ff" d="M16 1 28 12 16 31 4 12Z" />
-                <path fill="#fff4ff" d="M16 1 20 12H4Z" />
-                <path fill="#8127de" d="M4 12H13L16 31Z" />
-                <path fill="#f4bfff" d="M20 12H28L16 31Z" />
-              </svg>
-            </span>
-          </div>
-          <figcaption>.seer-socket / .seer-socket.charged</figcaption>
-        </figure>
-        <figure>
-          <div class="selection" data-choice>
-            <button class="seer-bag-skill" aria-pressed="false">
-              <span class="skill-facts"
-                ><strong>烈焰绝袭击</strong>
-                <span class="skill-tags">火系 · 物理</span>
-                <span class="skill-metrics"><span>威力 125</span><span>怒气 30</span><span>命中 95%</span></span>
-              </span>
-            </button>
-            <button class="seer-bag-skill critical" aria-pressed="false">
-              <span class="skill-facts"
-                ><strong>迪休拉之怒</strong>
-                <span class="skill-tags">普通系 · 必杀</span>
-                <span class="skill-metrics"><span>威力 90</span><span>怒气 100</span><span>必中</span></span>
-              </span>
-            </button>
-          </div>
-          <figcaption>.seer-bag-skill / .seer-bag-skill.critical</figcaption>
-        </figure>
-      </section>
-      <section class="voyage">
-        <h2><span class="seer-ticks"></span>远征背景和资料</h2>
-        <figure class="preview-frame">
-          <div
-            class="seer-sky"
-            style="padding: 32px 0; display: grid; justify-items: center; grid-template-columns: minmax(0, 1fr)"
-          >
-            <dl class="seer-fields" style="width: min(60%, 280px)">
-              <div>
-                <dt>姓名</dt>
-                <dd>休罗斯</dd>
-              </div>
-              <div>
-                <dt>等级</dt>
-                <dd>100</dd>
-              </div>
-              <div>
-                <dt>体力</dt>
-                <dd>100%</dd>
-              </div>
-              <div>
-                <dt>纹章</dt>
-                <dd>炎火</dd>
-              </div>
-            </dl>
-            <div class="seer-notice" style="width: 96%">每场胜利推进所有精元蛋的孵化进度</div>
-          </div>
-          <figcaption>.seer-sky / .seer-notice / .seer-fields</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>道具收藏柜</h2>
-        <figure>
-          <div class="demo-side" data-choice>
-            <button class="seer-tab seer-side-tab" aria-pressed="true">遗物</button>
-            <button class="seer-tab seer-side-tab" aria-pressed="false">招式宝石</button>
-            <button class="seer-tab seer-side-tab" aria-pressed="false">精灵宝石</button>
-          </div>
-          <figcaption>.seer-tab.seer-side-tab</figcaption>
-        </figure>
-        <figure>
-          <div data-choice>
-            <button class="seer-slot seer-inventory-slot seer-rarity-frame" aria-pressed="false" aria-label="普通">
-              ◆
-            </button>
-            <button class="seer-slot seer-inventory-slot seer-rarity-frame rare" aria-pressed="false" aria-label="稀有">
-              ◆
-            </button>
-            <button class="seer-slot seer-inventory-slot seer-rarity-frame epic" aria-pressed="false" aria-label="史诗">
-              ◆
-            </button>
-            <button
-              class="seer-slot seer-inventory-slot seer-rarity-frame legendary"
-              aria-pressed="false"
-              aria-label="传说"
-            >
-              ◆
-            </button>
-            <button
-              class="seer-slot seer-inventory-slot seer-rarity-frame mythic"
-              aria-pressed="false"
-              aria-label="神话"
-            >
-              ◆
-            </button>
-            <span class="seer-inventory-slot seer-rarity-frame" role="img" aria-label="未解锁道具">
-              <span class="seer-locked-item"></span>
-            </span>
-          </div>
-          <figcaption>.seer-inventory-slot / .seer-rarity-frame / .seer-locked-item</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <span class="seer-bean" role="img" aria-label="赛尔豆"></span>
-            <span class="seer-currency">100</span>
-            <span class="seer-currency seer-counter"
-              ><span class="seer-digits" role="img" aria-label="400"
-                ><img src="./src/assets/digits/gold-4.svg" alt="" /><img
-                  src="./src/assets/digits/gold-0.svg"
-                  alt="" /><img src="./src/assets/digits/gold-0.svg" alt=""
-              /></span>
-              赛尔豆</span
-            >
-          </div>
-          <figcaption>.seer-bean / .seer-currency / .seer-counter</figcaption>
-        </figure>
-        <h2><span class="seer-ticks"></span>战后补给</h2>
-        <figure>
-          <div>
-            <button class="seer-slot seer-reward-card seer-rarity-frame rare">
-              <span class="seer-inventory-slot">✚</span><span><small>稀有</small>高级体力药剂</span>
-            </button>
-            <button class="seer-slot seer-reward-card seer-rarity-frame legendary">
-              <span class="seer-inventory-slot">✦</span><span><small>传说</small>招式宝石</span>
-            </button>
-          </div>
-          <figcaption>.seer-reward-card / .rare / .legendary</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <button class="seer-btn seer-btn--reflect seer-refresh">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <path d="M21 11a9 9 0 0 0-16-5L3 9m0-6v6h6M3 13a9 9 0 0 0 16 5l2-3m0 6v-6h-6" />
-              </svg>
-              重抽 <span class="seer-currency">150</span>
-            </button>
-          </div>
-          <figcaption>.seer-refresh / .seer-currency</figcaption>
-        </figure>
-        <figure>
-          <div>
-            <div class="seer-map-preview">
-              <svg viewBox="0 0 300 100" aria-hidden="true">
-                <path fill="#88435f" d="M0 44 33 28 61 55 96 41 119 62 174 36 206 67 248 50 300 59V100H0Z" />
-                <path fill="#462451" d="M0 61 42 47 93 75 145 52 199 77 257 60 300 28V100H0Z" />
-                <path fill="#170f31" d="M0 36 25 70 68 73 81 84 162 90 223 81 264 73 300 50V100H0Z" />
-                <path fill="#f5a244" d="M132 100Q94 90 142 88T161 80L140 75Q207 81 153 89T191 100Z" />
-              </svg>
-              <div class="seer-stage-banner">
-                第
-                <span class="seer-digits" role="img" aria-label="2"
-                  ><img src="./src/assets/digits/cyan-2.svg" alt=""
-                /></span>
-                战 / 60
-              </div>
-            </div>
-          </div>
-          <figcaption>.seer-stage-banner / .seer-map-preview</figcaption>
-        </figure>
-      </section>
-      <footer><span>悬停查看高光，点击切换选中状态或展开技能说明。</span><code>src/assets/seer-ui.css</code></footer>
-    </main>
-    <script>
-      const dialogSample = document.querySelector('#dialog-sample')
-      document.querySelector('#open-sample').onclick = () => dialogSample.showModal()
-      dialogSample.querySelector('.seer-btn--close').onclick = () => dialogSample.close()
-      document.querySelectorAll('[data-choice]').forEach(group => {
-        group.addEventListener('click', event => {
-          const choice = event.target.closest('button')
-          if (!choice) return
-          for (const button of group.querySelectorAll('button')) {
-            button.setAttribute('aria-pressed', String(button === choice))
-          }
-        })
-      })
-      for (const skill of document.querySelectorAll('.seer-skill[aria-controls]')) {
-        skill.addEventListener('click', () => {
-          const tip = document.getElementById(skill.getAttribute('aria-controls'))
-          tip.hidden = !tip.hidden
-          skill.setAttribute('aria-expanded', String(!tip.hidden))
-        })
-      }
-      const moveDemo = document.querySelector('#loadout-demo')
-      moveDemo.querySelector('select').addEventListener('change', event => {
-        const option = event.target.selectedOptions[0]
-        const metrics = option.dataset.metrics.split(',')
-        moveDemo.querySelectorAll('.seer-move-metrics b').forEach((node, index) => (node.textContent = metrics[index]))
-        moveDemo.querySelector('.demo-move-description').textContent = option.dataset.description
-      })
-      const train = document.querySelector('#training-demo-range')
-      train.addEventListener('input', () => {
-        train.style.setProperty('--value', (100 * Number(train.value)) / 252 + '%')
-        document.querySelector('#training-demo b').textContent = train.value
-        document.querySelector('#training-demo progress').value = train.value
-        train.nextElementSibling.value = train.value
-      })
-      const volume = document.querySelector('.demo-level input')
-      volume.addEventListener('input', () => {
-        const value = volume.value + '%'
-        volume.style.setProperty('--value', value)
-        document.querySelector('.demo-level output').value = value
-      })
+    <div id="catalog">请通过项目的 Vite 开发服务打开 /seer-ui.html。</div>
+    <script type="module">
+      import { createApp } from 'vue'
+      import { createPinia } from 'pinia'
+      import I18NextVue from 'i18next-vue'
+      import i18next from 'i18next'
+      import { initI18n } from './src/i18n/i18n'
+      import { useGameDataStore } from './src/stores/gameData'
+      import { useResourceStore } from './src/stores/resource'
+      import { loadExpeditionArt } from './src/features/expedition/expeditionArt'
+      import { loadSkins } from './src/services/skins'
+      import SeerUiPreview from './src/SeerUiPreview.vue'
+
+      import source from './src/SeerUiPreview.vue?raw'
+      const app = createApp(SeerUiPreview, { source })
+      app.use(createPinia())
+      app.use(I18NextVue, { i18next })
+      await initI18n()
+      await Promise.all([useGameDataStore().initialize(), useResourceStore().initialize()])
+      await Promise.all([loadSkins(), loadExpeditionArt()])
+      app.mount('#catalog')
     </script>
   </body>
 </html>

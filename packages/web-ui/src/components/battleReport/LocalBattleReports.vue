@@ -17,13 +17,13 @@
       </div>
       <div class="archive-actions">
         <input ref="reportFile" type="file" hidden accept=".json" @change="handleImportReport" />
-        <button class="seer-btn seer-btn--reflect" @click="reportFile?.click()">
+        <SeerButton variant="reflect" @click="reportFile?.click()">
           <el-icon><Upload /></el-icon>导入战报
-        </button>
+        </SeerButton>
 
-        <el-button type="danger" plain :icon="Delete" @click="handleClearAll" :disabled="!localBattleReports.length">
+        <SeerButton type="danger" plain :icon="Delete" @click="handleClearAll" :disabled="!localBattleReports.length">
           清空所有
-        </el-button>
+        </SeerButton>
       </div>
     </div>
 
@@ -31,16 +31,17 @@
     <div class="reports-section">
       <div v-if="localReportRead.status !== 'ready'" role="alert" class="flex flex-wrap items-center gap-3">
         <span>{{ localReportRead.status === 'corrupt' ? '本地战报已损坏' : '无法读取本地战报' }}</span>
-        <el-button @click="battleReportStore.loadLocalBattleReports()">重试读取</el-button>
+        <SeerButton @click="battleReportStore.loadLocalBattleReports()">重试读取</SeerButton>
         <template v-if="localReportRead.status === 'corrupt'">
-          <el-button type="primary" :icon="Download" @click="battleReportStore.exportRawReports()">导出原文</el-button>
-          <el-button type="danger" :icon="Delete" @click="handleClearAll">清空所有</el-button>
+          <SeerButton type="primary" :icon="Download" @click="battleReportStore.exportRawReports()">导出原文</SeerButton>
+          <SeerButton type="danger" :icon="Delete" @click="handleClearAll">清空所有</SeerButton>
         </template>
       </div>
       <div v-else-if="localBattleReports.length === 0" class="empty-state">
         <el-icon><Document /></el-icon>
         <h3 class="seer-section-label">暂无本地战报</h3>
         <p>可在战报详情中保存，或从本机导入 JSON 战报。</p>
+        <SeerButton variant="reflect" class="mt-3" @click="reportFile?.click()">导入战报文件</SeerButton>
       </div>
 
       <div v-else class="reports-grid">
@@ -106,10 +107,10 @@
           </div>
 
           <div class="card-footer">
-            <button class="seer-btn seer-btn--gold" @click="playReport(report)">
+            <SeerButton variant="reflect" tone="gold" @click="playReport(report)">
               <el-icon><VideoPlay /></el-icon>
               播放战报
-            </button>
+            </SeerButton>
           </div>
         </div>
       </div>
@@ -118,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBattleReportStore } from '@/stores/battleReport'

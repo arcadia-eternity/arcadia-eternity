@@ -73,7 +73,7 @@ function select(i: number) {
               {{ pet?.name ?? actor }}
             </div>
           </header>
-          <div class="read seer-effects">
+          <div class="read seer-effects seer-scroll-compact">
             <div class="stats">
               <span
                 >威力 <b>{{ skillStat(s, 'power') }}</b></span
@@ -145,8 +145,6 @@ header.nested {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #286783 transparent;
 }
 h3 small {
   font: 12px var(--battle-body);

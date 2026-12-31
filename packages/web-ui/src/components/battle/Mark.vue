@@ -2,7 +2,7 @@
 import { computed, inject, ref, useId } from 'vue'
 import ContentDescription from '@/components/ContentDescription'
 import { battleMarkPresentation } from './markVisibility'
-import Tooltip from './Tooltip.vue'
+import Tooltip from '../SeerTooltip.vue'
 import ResourceImage from '../ResourceImage.vue'
 import { formatMarkCounters, type MarkMessage } from '@arcadia-eternity/const'
 import { useResourceStore } from '@/stores/resource'
@@ -98,7 +98,8 @@ const durationDescription = computed(() =>
           :aria-expanded="showTooltip"
           @click="showTooltip = !showTooltip"
           class="battle-mark__trigger relative"
-          :class="`z-[${Z_INDEX.MARK}]`"
+          :class="{ 'battle-mark__trigger--pet': petMark }"
+          :style="{ zIndex: Z_INDEX.MARK }"
         >
           <img
             v-if="custom"
@@ -140,8 +141,8 @@ const durationDescription = computed(() =>
 <style scoped>
 .battle-mark__trigger {
   display: block;
-  width: 36px;
-  height: 36px;
+  width: var(--mark-size, 36px);
+  height: var(--mark-size, 36px);
   padding: 0;
   cursor: pointer;
 }
@@ -167,5 +168,22 @@ const durationDescription = computed(() =>
   line-height: 16px;
   text-align: center;
   text-shadow: 0 1px 2px #000;
+}
+.battle-mark__trigger--pet .battle-mark__stack {
+  font-size: 10px;
+  line-height: 11px;
+  min-width: 12px;
+}
+.battle-portrait.battle-doubles .battle-mark__trigger--pet .battle-mark__stack {
+  font-size: 13px;
+  line-height: 15px;
+}
+.battle-portrait .battle-mark__trigger:not(.battle-mark__trigger--pet) {
+  display: grid;
+  place-items: center;
+}
+.battle-portrait .battle-mark__trigger:not(.battle-mark__trigger--pet) .battle-mark__icon {
+  width: 26px;
+  height: 26px;
 }
 </style>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
-import ItemIcon from './ItemIcon.vue'
-import { rewardIcon } from './itemArt'
+import DrawTicket from './DrawTicket.vue'
+import EggCradle from './EggCradle.vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -53,7 +54,7 @@ watch(
   <section class="exp-screen hatchery seer-scroll">
     <EggReveal v-if="prizes.length" :results="prizes" @done="prizes = []" />
     <header :inert="!!prizes.length">
-      <button class="seer-glass" @click="emit('back')">返回</button>
+      <SeerButton variant="glass" @click="emit('back')">返回</SeerButton>
       <h2 class="seer-title">精元扭蛋机</h2>
       <GameSettings />
     </header>
@@ -70,7 +71,7 @@ watch(
           </button>
         </div>
         <div class="stage">
-          <div class="orbit seer-cradle" aria-hidden="true"><div class="seer-radar"></div></div>
+          <EggCradle :gold="machine === 'legendary'" />
           <PartnerArt v-if="machine === 'legendary'" :species="featured" />
           <ExpeditionImage v-else class="egg-art" asset="egg" alt="" />
         </div>
@@ -78,20 +79,15 @@ watch(
           {{ machine === 'legendary' ? '今日精选 · ' + content.world!.name(featured) : '孵出隐藏技能的概率提升' }}
         </div>
         <div class="tickets">
-          <button
-            v-for="(count, ticket) in pulls"
+          <DrawTicket
+            v-for="(_, ticket) in pulls"
             :key="ticket"
-            class="seer-ticket"
+            :ticket="ticket"
+            :remaining="profile.tickets[ticket]"
+            :free="free"
             :disabled="busy || !!prizes.length || !draw.canExecute(profile, [machine, ticket, day])"
             @click="emit('profile', draw.execute(profile, [machine, ticket, day]))"
-          >
-            {{ count === 1 ? '单抽' : count + ' 连抽' }}
-            <span
-              ><ItemIcon :icon="rewardIcon('voucher.' + ticket)" />{{
-                profile.tickets[ticket] && free < count ? '舱位不足' : '余 ' + profile.tickets[ticket] + ' 张'
-              }}</span
-            >
-          </button>
+          />
         </div>
         <div class="hint" role="status">{{ drawHint }}</div>
       </div>
@@ -126,6 +122,9 @@ watch(
 </template>
 <style scoped>
 .exp-screen.hatchery {
+  display: grid;
+  height: 100%;
+  font-size: clamp(15px, 1.4cqw, 21px);
   background: linear-gradient(110deg, #051022e6, #062244a8 47%, #020d1ce6);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: auto;
@@ -134,6 +133,9 @@ watch(
 }
 .hatchery > header {
   display: grid;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   grid-template-columns: 1fr minmax(0, 3fr) 1fr;
 }
 header > button:first-child {
@@ -143,9 +145,8 @@ header > button:first-child {
 header > :deep(.gear) {
   justify-self: end;
 }
-.hatchery header h2.seer-title {
-  background: none;
-  padding: 0;
+.hatchery > header > h2.seer-title {
+  text-shadow: 0 2px 6px #02091e;
   font: clamp(19px, 2.1cqw, 30px)/1.3 var(--seer-title);
 }
 .egg-hall {
@@ -189,26 +190,7 @@ header > :deep(.gear) {
   overflow: hidden;
 }
 .orbit {
-  --beam: var(--light);
   width: min(92cqh, 78cqw, 450px);
-  display: grid;
-  place-items: center;
-}
-.orbit .seer-radar {
-  clip-path: inset(-6px -6px 13%);
-  width: 87%;
-  color: color-mix(in srgb, var(--light) 38%, transparent);
-}
-.orbit .seer-radar::after {
-  content: '';
-  position: absolute;
-  left: calc(50% - 4px);
-  top: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--light);
-  box-shadow: 0 0 10px var(--light);
 }
 .stage :is(.partner-art, .egg-art) {
   position: absolute;
@@ -232,10 +214,6 @@ header > :deep(.gear) {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(5px, 1cqw, 14px);
-}
-.tickets .item-art {
-  width: 1.3em;
-  height: 1.3em;
 }
 .hint {
   text-align: center;
@@ -330,6 +308,11 @@ li span {
   grid-column: 2/-1;
   color: var(--tier);
 }
+@container (width < 750px) {
+  .hatchery > header {
+    gap: 6px;
+  }
+}
 @container (height < 450px) and (width >= 650px) {
   .exp-screen.hatchery {
     padding: 5px 2%;
@@ -369,11 +352,11 @@ li span {
   .tickets .seer-ticket {
     font-size: 15px;
   }
-  .tickets .seer-ticket > span {
+  .tickets .seer-ticket > :deep(span) {
     font-size: 12px;
     gap: 2px;
   }
-  .hatchery header h2.seer-title {
+  .hatchery > header > h2.seer-title {
     gap: 3px;
   }
   .hatchery > header {

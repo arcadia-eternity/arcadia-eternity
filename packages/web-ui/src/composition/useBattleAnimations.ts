@@ -15,17 +15,17 @@ type Motion = 'standard' | 'simple' | 'reduced'
 const sceneScale = 1600 / 1200
 const sceneTop = (900 - 660 * sceneScale) / 2
 
-// FramePlayer trajectories are authored in a 1200 × 660 scene.
+const splashY = 200
+
 function damagePlacement(side: Side, crit: boolean) {
   const left = side === 'left'
   const x = left ? 200 : 760
-  const y = 200
   const scale = crit ? 3 : 2
   // Keep the splash's visible center near the struck pet, including at critical scale.
   // DamageDisplay's background spans -14.6..136 in its local coordinates.
   const centerX = (left ? 470 : 730) + (Math.random() - 0.5) * 60
   const dx = centerX - 60.7 * scale - x
-  const dy = 65 + (Math.random() - 0.5) * 24 - y
+  const dy = 65 + (Math.random() - 0.5) * 24 - splashY
   return { x, dx, dy, scale }
 }
 
@@ -251,7 +251,7 @@ export function useBattleAnimations(
     const el = host.firstElementChild as HTMLElement
     const reduced = mode.value === 'reduced'
     el.style.left = `${x * sceneScale}px`
-    el.style.top = `${sceneTop + 200 * sceneScale}px`
+    el.style.top = `${sceneTop + splashY * sceneScale}px`
     gsap.set(el, { scale: sceneScale, transformOrigin: '0 0' })
     timeline(host)
       .to(el, {

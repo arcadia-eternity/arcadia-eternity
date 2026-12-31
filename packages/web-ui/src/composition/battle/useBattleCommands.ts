@@ -1,19 +1,14 @@
-import { computed, ref, watch, onUnmounted, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameDataStore } from '@/stores/gameData'
+import { getSkillTypeEffectiveness } from '@/utils/typeEffectiveness'
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import i18next from 'i18next'
 import {
-  matchupMultiplier,
   BattlePhase,
   BattleStatus as BattleStatusEnum,
   Category,
-  resolveTeamSelectionConfig,
   staySkillAction,
   type RegisteredActionSelection,
-  type BattleTeamSelection,
-  type TeamSelectionAction,
-  type PetMessage,
   type SkillMessage,
   type baseSkillId,
   type skillId,
@@ -45,30 +40,6 @@ export function useBattleCommands({
   const isWaitingForOpponent = computed(() => store.waitingForResponse)
 
   const panelState = ref<PanelState>(PanelState.SKILLS)
-  // 自定义确认对话框（用于全屏模式）
-  const showCustomConfirm = ref(false)
-  const customConfirmTitle = ref('')
-  const customConfirmMessage = ref('')
-  const customConfirmResolve = ref<((value: boolean) => void) | null>(null)
-
-  // 自定义确认对话框方法
-  const showCustomConfirmDialog = (title: string, message: string): Promise<boolean> => {
-    return new Promise(resolve => {
-      customConfirmTitle.value = title
-      customConfirmMessage.value = message
-      customConfirmResolve.value = resolve
-      showCustomConfirm.value = true
-    })
-  }
-
-  // 处理自定义确认对话框的确认
-  const handleCustomConfirm = (confirmed: boolean) => {
-    showCustomConfirm.value = false
-    if (customConfirmResolve.value) {
-      customConfirmResolve.value(confirmed)
-      customConfirmResolve.value = null
-    }
-  }
   // Choices can arrive before buffered events are applied, and a skill can keep playing after its last delta.
   const turnActions = computed(() =>
     battleEntered.value &&
@@ -124,45 +95,6 @@ export function useBattleCommands({
         (action.type === 'use-skill' || (action.type === 'switch-skill' && action.pet === draftPet.value)) &&
         action.skill === id,
     )
-
-  // 团队选择相关计算属性
-  const currentPlayerTeam = computed(() => {
-    const player = store.currentPlayer
-    return player?.team || []
-  })
-
-  // 团队选择相关状态
-  const selectionSubmitted = ref(false)
-  const snapshotSelection = computed(() =>
-    store.battleState?.currentPhase === BattlePhase.TeamSelectionPhase
-      ? gameDataStore.rules?.mechanics?.teamSelection
-      : undefined,
-  )
-  const teamSelectionConfig = computed(
-    () =>
-      store.teamSelectionConfig ??
-      (snapshotSelection.value?.enabled ? resolveTeamSelectionConfig(snapshotSelection.value) : null),
-  )
-  const showTeamSelectionPanel = computed(
-    () =>
-      !isReplayMode.value &&
-      !selfDisconnected.value &&
-      !selectionSubmitted.value &&
-      !!teamSelectionConfig.value &&
-      (store.teamSelectionActive || store.availableActions.some(action => action.type === 'team-selection')),
-  )
-  const currentTeamSelection = ref<BattleTeamSelection | null>(null)
-
-  // 对手团队选择状态（目前为占位符，实际应从战斗状态中获取）
-  const opponentSelectionProgress = computed(() => {
-    // TODO: 从战斗状态中获取对手的选择进度
-    return 'not_started' as 'not_started' | 'in_progress' | 'completed'
-  })
-
-  const opponentTeamSelection = computed(() => {
-    // TODO: 从战斗状态中获取对手的团队选择
-    return null as BattleTeamSelection | null
-  })
 
   // 缓存技能的原始顺序，避免在技能变身时位置发生变化
   const skillOrderCache = ref<
@@ -329,25 +261,13 @@ export function useBattleCommands({
     return stableSkills as SkillMessage[]
   })
 
-  // 获取技能的 modifier 信息
-  const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
-    // 技能的 modifier 信息直接从技能的 modifierState 中获取
-    if (!skill.modifierState) return undefined
+  const getSkillModifierInfo = (skill: SkillMessage, attribute: string) =>
+    getNumericAttributeModifier(skill.modifierState, attribute)
 
-    // 在技能的 modifierState 中查找对应的属性
-    return getNumericAttributeModifier(skill.modifierState, attributeName)
-  }
-
-  // 计算技能对敌方精灵的属性克制倍率
   const getTypeEffectiveness = (skill: SkillMessage) => {
-    // 获取敌方当前出战精灵
-    const opponentActivePet = opponentPlayer.value?.team?.find(pet => pet.id === opponentPlayer.value?.activePet)
-    if (!opponentActivePet || !skill.element) return 1
-
-    // 从ELEMENT_CHART获取克制倍率
-    return opponentActivePet.isUnknown
-      ? 1
-      : matchupMultiplier(gameDataStore.elementMultipliers, skill.element, opponentActivePet)
+    const opponent = opponentPlayer.value
+    const target = opponent?.team?.find(pet => pet.id === opponent.activePet)
+    return target ? getSkillTypeEffectiveness(skill, target, gameDataStore.elementMultipliers).multiplier : 1
   }
 
   const handleSkillClick = (skillId: string) => {
@@ -359,26 +279,21 @@ export function useBattleCommands({
     panelState.value = PanelState.SKILLS
   }
 
-  const handlePetSelect = (petId: string) => {
-    const choice = switchSkills.value.find(action => action.pet === petId)
-    if (choice) {
-      draftPet.value = choice.pet
-      panelState.value = PanelState.SKILLS
-      return
-    }
-    // 优先尝试正常的精灵切换
-    const switchAction = turnActions.value.find(a => a.type === 'switch-pet' && a.pet === petId)
-    if (switchAction) {
-      store.sendplayerSelection(switchAction)
-      panelState.value = PanelState.SKILLS
-      return
-    }
+  function petAction(id: string) {
+    const choice = switchSkills.value.find(action => action.pet === id)
+    if (choice) return choice
+    const swap = turnActions.value.find(action => action.type === 'switch-pet' && action.pet === id)
+    if (swap) return swap
+    // 击破奖励回合允许点选当前精灵空过。
+    if (!actingPet.value && id === currentPlayer.value?.activePet) return waitAction.value
+  }
 
-    // 击破奖励回合时，如果点击的是当前在场精灵，则执行空过操作
-    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
-      store.sendplayerSelection(waitAction.value)
-      panelState.value = PanelState.SKILLS
-    }
+  function handlePetSelect(id: string) {
+    const action = petAction(id)
+    if (!action) return
+    if (action.type === 'switch-skill' && action.pet === id) draftPet.value = action.pet
+    else store.sendplayerSelection(action)
+    panelState.value = PanelState.SKILLS
   }
 
   const submittingSurrender = ref(false)
@@ -397,90 +312,31 @@ export function useBattleCommands({
     )
   })
 
-  const handleEscape = async () => {
-    if (!canSurrender.value || showCustomConfirm.value) return
-    const system = store.battleInterface
-    const player = store.playerId as playerId
-    const confirmed = await showCustomConfirmDialog(
-      i18next.t('surrender-confirm-title', {
-        ns: 'battle',
-        defaultValue: '确认投降',
-      }),
-      i18next.t('surrender-confirm-message', {
-        ns: 'battle',
-        defaultValue: '确定要投降吗？投降后将直接结束战斗。',
-      }),
-    )
+  const pendingSurrender = shallowRef<{ system: typeof store.battleInterface; player: playerId }>()
 
-    if (!confirmed || !canSurrender.value || system !== store.battleInterface || player !== store.playerId) return
+  function requestSurrender() {
+    if (!canSurrender.value || pendingSurrender.value) return
+    pendingSurrender.value = { system: store.battleInterface, player: store.playerId as playerId }
+  }
+
+  async function resolveSurrender(confirmed: boolean) {
+    const pending = pendingSurrender.value
+    pendingSurrender.value = undefined
+    if (!confirmed || !pending || !canSurrender.value) return
+    if (pending.system !== store.battleInterface || pending.player !== store.playerId) return
     submittingSurrender.value = true
     try {
-      await store.sendplayerSelection({ type: 'surrender', player })
+      await store.sendplayerSelection({ type: 'surrender', player: pending.player })
     } finally {
       submittingSurrender.value = false
     }
   }
 
-  // 团队选择事件处理
-  const onTeamSelectionChange = (selection: BattleTeamSelection) => {
-    currentTeamSelection.value = selection
-  }
+  const isSkillAvailable = (id: skillId) => !!skillAction(id)
+  const isPetSelectable = (id: petId) => !!petAction(id)
 
-  const onTeamSelectionConfirm = async (selection: BattleTeamSelection) => {
-    if (selfDisconnected.value) return
-    try {
-      const teamSelectionAction: TeamSelectionAction = {
-        type: 'team-selection' as const,
-        player: store.playerId as playerId,
-        selectedPets: selection.selectedPets,
-        starterPetId: selection.starterPetId,
-      }
-
-      store.errorMessage = null
-      await store.sendplayerSelection(teamSelectionAction)
-      selectionSubmitted.value = !store.errorMessage
-    } catch (error) {
-      console.error('团队选择提交失败:', error)
-    }
-  }
-
-  const onTeamSelectionTimeout = () => {
-    // 超时时使用默认选择
-    if (currentPlayerTeam.value.length > 0) {
-      const defaultSelection: BattleTeamSelection = {
-        selectedPets: currentPlayerTeam.value
-          .slice(0, teamSelectionConfig.value?.maxTeamSize || 6)
-          .map((pet: PetMessage) => pet.id),
-        starterPetId: currentPlayerTeam.value[0]?.id || ('' as petId),
-      }
-      onTeamSelectionConfirm(defaultSelection)
-    }
-  }
-
-  const isSkillAvailable = (skillId: skillId) => {
-    return !!skillAction(skillId)
-  }
-
-  const isPetSwitchable = (petId: petId) => {
-    return turnActions.value.some(a => (a.type === 'switch-pet' || a.type === 'switch-skill') && a.pet === petId)
-  }
-
-  // 检查精灵是否可以被选择（包括击破奖励回合的当前在场精灵）
-  const isPetSelectable = (petId: petId) => {
-    // 正常情况下，检查是否可以切换
-    if (isPetSwitchable(petId)) {
-      return true
-    }
-
-    // 击破奖励回合时，当前在场精灵也可以被选择（用于空过）
-    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
-      return true
-    }
-
-    return false
-  }
   watch(canSurrender, allowed => {
-    if (!allowed && showCustomConfirm.value) handleCustomConfirm(false)
+    if (!allowed) pendingSurrender.value = undefined
   })
   watch(switchSkills, choices => {
     if (!choices.length) {
@@ -492,7 +348,6 @@ export function useBattleCommands({
     panelState.value = draftPet.value ? PanelState.SKILLS : PanelState.PETS
   })
 
-  onUnmounted(() => handleCustomConfirm(false))
   return {
     availableSkills,
     actingPet,
@@ -501,29 +356,17 @@ export function useBattleCommands({
     submitRegistered,
     battleActionsReady,
     canSurrender,
-    currentPlayerTeam,
-    currentTeamSelection,
-    customConfirmMessage,
-    customConfirmTitle,
+    pendingSurrender,
     getSkillModifierInfo,
     getTypeEffectiveness,
-    handleCustomConfirm,
-    handleEscape,
+    requestSurrender,
+    resolveSurrender,
     handlePetSelect,
     handleSkillClick,
     isPetSelectable,
     isSkillAvailable,
-    onTeamSelectionChange,
-    onTeamSelectionConfirm,
-    onTeamSelectionTimeout,
-    opponentSelectionProgress,
-    opponentTeamSelection,
     panelState,
     plan,
-    showCustomConfirm,
-    showTeamSelectionPanel,
-    snapshotSelection,
-    teamSelectionConfig,
     waitAction,
   }
 }

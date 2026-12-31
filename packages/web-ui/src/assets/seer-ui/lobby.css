@@ -1,0 +1,128 @@
+/* Storage and lobby use the same instrument surfaces as the expedition UI. */
+.seer-storage,
+.seer-lobby {
+  color: var(--seer-text);
+  background-color: var(--seer-ink);
+  font-family: var(--seer-body);
+}
+.seer-section-label {
+  color: var(--seer-light);
+  font: 18px/1.25 var(--seer-title);
+}
+.seer-lobby-head h1 {
+  font-size: clamp(21px, 4vw, 30px);
+}
+.seer-lobby-head {
+  flex-wrap: wrap;
+}
+.seer-lobby-main > .server-connection {
+  padding: 6px 4px;
+}
+.seer-lobby :is(.server-connection h2, .server-connection a) {
+  color: var(--seer-light);
+}
+.seer-lobby :is(.server-connection .text-slate-600, .server-connection [data-testid='current-server-address']) {
+  color: var(--seer-sub);
+}
+.seer-lobby .server-connection .text-emerald-700 {
+  color: var(--seer-green);
+}
+.seer-lobby .server-connection [role='alert'] {
+  color: var(--seer-red);
+}
+.seer-lobby-room .seer-section-label {
+  color: var(--seer-gold);
+}
+.seer-match-panel {
+  border-color: var(--seer-rule);
+}
+.seer-match-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  color: var(--seer-sub);
+  font-size: 12px;
+}
+.seer-match-rules li {
+  border: 1px solid #234d61;
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: #061323;
+}
+.seer-match-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  color: var(--seer-sub);
+  font-size: 12px;
+}
+.seer-match-readout > div {
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid #2a5e71;
+  border-radius: 4px;
+  background: #03131d;
+}
+.seer-readout {
+  color: var(--seer-gold);
+  font: 17px/1.2 var(--seer-number);
+}
+.seer-match-action {
+  padding-top: 4px;
+}
+.seer-match-wait,
+.seer-match-banner {
+  color: var(--seer-light);
+  border: 1px solid #338297;
+  border-radius: 5px;
+  background: linear-gradient(#143646, #061422);
+}
+.seer-match-wait {
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 12px;
+  font: 17px/1.25 var(--seer-title);
+}
+.seer-match-banner {
+  border-radius: 0;
+  border-inline: 0;
+}
+.seer-match-pulse {
+  height: 16px;
+  width: 16px;
+  flex: none;
+  border: 1px solid #277d90;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c8ffff 15%, #3ee4ed 29%, #072435 41%, transparent 48%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seer-match-pulse {
+    animation: seer-signal 1.6s ease-out infinite;
+  }
+}
+@keyframes seer-signal {
+  from {
+    box-shadow: 0 0 0 0 #57e9ff80;
+  }
+  85%,
+  to {
+    box-shadow: 0 0 0 10px #57e9ff00;
+  }
+}
+.seer-team-option {
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 1px solid #2b5367;
+  border-radius: 5px;
+  background: var(--seer-sheen), #051624;
+}
+.seer-team-option:is(:hover, :focus-visible) {
+  border-color: var(--seer-rim);
+}
+.seer-team-option[aria-pressed='true'] {
+  background: var(--seer-sheen), #0b293b;
+  border-color: var(--seer-cyan);
+  box-shadow: inset 3px 0 var(--seer-cyan);
+}

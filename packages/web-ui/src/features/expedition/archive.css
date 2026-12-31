@@ -257,76 +257,6 @@
   gap: 10px;
   margin: 3px 0 12px;
 }
-.book-case {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 1.1em 0.5em;
-  container-type: inline-size;
-}
-/* Recessed sight frame. Leave the tabs outside the illustration. */
-.book-case::before {
-  content: '';
-  position: absolute;
-  inset: 9px 4px;
-  background: #58dce47a;
-  clip-path: polygon(
-    0 10px,
-    10px 0,
-    100% 0,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
-    0 100%,
-    0 10px,
-    1px 10.5px,
-    1px calc(100% - 1px),
-    calc(100% - 10.5px) calc(100% - 1px),
-    calc(100% - 1px) calc(100% - 10.5px),
-    calc(100% - 1px) 1px,
-    10.5px 1px,
-    1px 10.5px
-  );
-}
-.book-case::after {
-  content: '';
-  position: absolute;
-  inset: 4px 20%;
-  background:
-    linear-gradient(135deg, #4cdfea88 50%, transparent 51%) top left / 11px 11px no-repeat,
-    linear-gradient(-45deg, #4cdfea88 50%, transparent 51%) bottom right / 11px 11px no-repeat;
-  pointer-events: none;
-}
-.book-case h2 {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 3px 8px;
-  color: var(--seer-light);
-  font: clamp(16px, 10cqw, 26px)/1.2 var(--seer-title);
-  text-shadow: 0 2px #003953;
-}
-.book-case .book-number {
-  font: 0.95em var(--seer-number);
-  letter-spacing: 0.05em;
-}
-.book-case h2 span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.book-tally {
-  display: flex;
-  justify-content: space-evenly;
-  gap: 4px;
-  width: 100%;
-  text-align: center;
-  color: #a7e2ed;
-  font-size: clamp(12px, 6.6cqw, 16px);
-  line-height: 1.25;
-}
-.book-tally b {
-  color: #ffed77;
-}
 .book-facts {
   padding: 0.7em 0.65em;
   font-size: 0.92em;
@@ -373,12 +303,12 @@
   text-anchor: middle;
   font: 15px var(--seer-body);
 }
-.iv-grid {
+.book-iv .iv-grid {
   fill: none;
   stroke: #3c8294;
   stroke-width: 1.2;
 }
-.iv-shape {
+.book-iv .iv-shape {
   fill: #00e7f557;
   stroke: var(--seer-light);
   stroke-width: 1.5;
@@ -387,39 +317,10 @@
   fill: #ceff6a;
   stroke: #093849;
 }
-.iv-value {
+.book-iv .iv-value {
   fill: #c6ff68;
   font: 16px var(--seer-number);
 }
-.book-stage {
-  width: 100%;
-  height: min(100cqw, 270px);
-  min-height: 110px;
-  margin: 0.35em 0;
-
-  position: relative;
-  container-type: size;
-  isolation: isolate;
-  color: #4beafda8;
-}
-.book-stage .seer-radar {
-  position: absolute;
-  width: min(98cqw, 88cqh);
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  opacity: 0.72;
-}
-.book-stage.seer-pedestal::after {
-  inset: 80% 9% 5%;
-  border-width: 1px;
-}
-.book-stage .partner-art {
-  position: absolute;
-  inset: 12% 7% 12%;
-  z-index: 2;
-}
-
 @container (width < 380px) {
   .book-dossier {
     grid-template-columns: minmax(0, 1fr) minmax(148px, 51%);
@@ -427,12 +328,7 @@
   .book-facts {
     padding: 0.6em 0.4em;
   }
-  .book-tally b {
-    display: block;
-  }
-  .book-case {
-    padding-inline: 5px;
-  }
+
 }
 .book-guide .seer-section-title {
   margin: 0;

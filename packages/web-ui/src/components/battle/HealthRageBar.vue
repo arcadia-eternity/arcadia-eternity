@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, useId, useTemplateRef, watch, type Ref } from 'vue'
 import { useMediaQuery, useMutationObserver } from '@vueuse/core'
-import type { ShieldLayer } from './shieldLayers'
+import { shieldAmount, type ShieldLayer } from './shieldLayers'
 import ModifiedValue from './ModifiedValue.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
 import type { PetMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
@@ -16,6 +16,7 @@ const props = withDefaults(
     shields?: readonly ShieldLayer[]
     bossSegments?: number
     reverse?: boolean
+    allyPanel?: boolean
     currentHpModifierInfo?: AttributeModifierInfo<number>
     maxHpModifierInfo?: AttributeModifierInfo<number>
     rageModifierInfo?: AttributeModifierInfo<number>
@@ -149,8 +150,9 @@ function fillColors(position: number, kind: 'hp' | 'rage') {
   )
 }
 
-// Insets follow spt-panel.svg and fighter-panel.svg. Only the straight section changes length.
+// Insets follow the panel SVGs. The portrait ally bars are flipped vertically. Only the straight section changes length.
 const panelTracks = {
+  ally: { hp: { width: 306, height: 18, bevel: -10 }, rage: { width: 294, height: 12, bevel: -7 } },
   boss: { hp: { width: 660, height: 18, bevel: -10 }, rage: { width: 256, height: 12, bevel: -8 } },
   fighter: { hp: { width: 246, height: 11, bevel: 7 }, rage: { width: 254, height: 10, bevel: 6 } },
 }
@@ -172,7 +174,7 @@ const dividers = computed(
       stop: false,
     })),
 )
-const shield = computed(() => props.shields?.reduce((sum, layer) => sum + layer.amount, 0) ?? 0)
+const shield = computed(() => shieldAmount(props.shields ?? []))
 const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + shield.value))
 const fraction = useMeterTimeline(computed(() => (39 * props.current) / capacity.value))
 const ice = useMeterTimeline(computed(() => 39 * Math.min(1, shield.value / capacity.value)))
@@ -214,7 +216,7 @@ const meters = computed(() =>
         height: 18,
         fullScale: 0.9629822,
         lastScale: 0.007675171,
-        shape: 'M0 3 8 0H316L318 4 305 18H0Z',
+        shape: 'M0 0H318L307 18H0Z',
         modifier: analyzeModifierType(props.currentHpModifierInfo, 'currentHp'),
         currentInfo: props.currentHpModifierInfo,
         maxInfo: props.maxHpModifierInfo,
@@ -229,7 +231,7 @@ const meters = computed(() =>
         height: 12.25,
         fullScale: 1,
         lastScale: 0.004043579,
-        shape: 'M0 3 6 0H294L291 6 285 12.25H0Z',
+        shape: 'M0 0H294L287 12.25H0Z',
         modifier: analyzeModifierType(props.rageModifierInfo, 'currentRage'),
         currentInfo: props.rageModifierInfo,
         maxInfo: props.maxRageModifierInfo,
@@ -241,8 +243,12 @@ const meters = computed(() =>
       meter.kind === 'hp' && (fixed.value || ice.value > 0 || shield.value)
         ? meter.fullScale * (fraction.value / 39)
         : meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38
-    const track = props.bossSegments ? panelTracks[props.reverse ? 'boss' : 'fighter'][meter.kind] : undefined
-    const joined = meter.kind === 'hp' && ice.value > 0 && !track
+    const track = props.allyPanel
+      ? panelTracks.ally[meter.kind]
+      : props.bossSegments
+        ? panelTracks[props.reverse ? 'boss' : 'fighter'][meter.kind]
+        : undefined
+    const joined = meter.kind === 'hp' && ice.value > 0 && !props.bossSegments
     const geometry = track ?? { width: meter.width, height: meter.height, bevel: -10 }
     const shieldTrack = fixed.value ? { ...geometry, height: 5, bevel: Math.sign(geometry.bevel) * 3 } : geometry
     const layers =
@@ -257,7 +263,7 @@ const meters = computed(() =>
         : []
     return {
       joined,
-      outline: track ? panelFill(track, 1) : 'M0 3 8 0H304L306 4 296 18H0Z',
+      outline: panelFill(geometry, 1),
       layers,
       ...meter,
       width: track?.width ?? meter.width,
@@ -492,5 +498,14 @@ const meters = computed(() =>
 .battle-bars__divider.locked {
   background: #ffd166;
   width: 4px;
+}
+.battle-portrait .battle-bars:not(.battle-bars--reverse) .battle-bars__row--hp {
+  top: 82px;
+}
+.battle-portrait .battle-bars:not(.battle-bars--reverse) .battle-bars__row--rage {
+  top: 65px;
+}
+.battle-portrait .battle-bars:not(.battle-bars--reverse) .battle-bars__visual {
+  scale: 1 -1;
 }
 </style>

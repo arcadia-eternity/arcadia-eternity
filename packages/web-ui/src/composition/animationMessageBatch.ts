@@ -36,11 +36,11 @@ export function collectSkillMessages(stream: Observable<BattleMessage>, start: S
   )
 }
 
-export function planSkillReactions(messages: readonly BattleMessage[], missedEntirely: boolean) {
+export function planSkillReactions(messages: readonly BattleMessage[], playDodge: boolean) {
   const reactions = new Map<petId, BattleMessage>()
   for (const message of messages) {
     if (message.type === BattleMessageType.SkillMiss) {
-      if (missedEntirely && !reactions.has(message.data.target)) reactions.set(message.data.target, message)
+      if (playDodge && !reactions.has(message.data.target)) reactions.set(message.data.target, message)
       continue
     }
     if (message.type !== BattleMessageType.Damage && message.type !== BattleMessageType.DamageFail) continue

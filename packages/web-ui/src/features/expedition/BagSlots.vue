@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GemSocket from './GemSocket.vue'
 import { computed } from 'vue'
 import { slots, type ExpeditionContent, type Member } from '@arcadia-eternity/expedition'
 import { Category } from '@arcadia-eternity/const'
@@ -54,9 +55,9 @@ const cells = computed(() => {
       class="star-point"
       :style="{ '--angle': ((i + 1) * 360) / cells.length + 'deg' }"
     >
-      <span class="seer-socket" :class="{ charged: cell.move && skillUpgrades(member, cell.move).length }">
+      <GemSocket :charged="!!cell.move && skillUpgrades(member, cell.move).length > 0">
         <ElementIcon v-if="cell.move" :element="content.index.getSkill(cell.move).element" :size="26" />
-      </span>
+      </GemSocket>
       <span class="socket-label" :class="{ ultimate: cell.climax }">{{
         cell.move ? skillName(cell.move) : cell.climax ? '必杀空槽' : '空槽'
       }}</span>
@@ -76,7 +77,7 @@ const cells = computed(() => {
       >
         <ExpeditionSkill large-icon v-if="cell.move" :content="content" :member="member" :move="cell.move" />
         <template v-else
-          ><span class="seer-socket" aria-hidden="true">{{ cell.climax ? '必' : '＋' }}</span
+          ><GemSocket aria-hidden="true">{{ cell.climax ? '必' : '＋' }}</GemSocket
           ><span>{{ cell.active ? '装入空槽' : cell.climax ? '未装备必杀技' : '空槽' }}</span></template
         >
         <slot v-if="cell.move" :move="cell.move"

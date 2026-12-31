@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { Z_INDEX } from '@/constants/zIndex'
 import DebugExport from '@/components/DebugExport.vue'
 
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
-import type { PetMessage, PlayerMessage } from '@arcadia-eternity/const'
+import { petIconProps } from './commandDock'
+import type { PlayerMessage } from '@arcadia-eternity/const'
 import type { PreparationTask } from '@/composition/useBattlePreparation'
 import { useSound } from '@/composition/sound'
 import { useGameDataStore } from '@/stores/gameData'
@@ -61,17 +63,6 @@ const gears = [
   'matrix(-.99754,-.07005,-.07005,.99754,60.9,32.5)',
 ]
 
-function petIcon(pet?: PetMessage) {
-  const species = pet && !pet.isUnknown ? data.getSpecies(pet.speciesID) : undefined
-  return {
-    id: species?.num ?? 0,
-    species,
-    skinId: pet?.skinId,
-    originalSpeciesId: pet?.originalSpeciesID,
-    isUnknown: !pet || pet.isUnknown,
-  }
-}
-
 const teams = computed(() =>
   [props.left, props.right].map(player => {
     const [lead, ...reserves] = player?.team ?? []
@@ -79,8 +70,8 @@ const teams = computed(() =>
       name: player?.name ?? '等待玩家',
       level: lead && !lead.isUnknown && lead.level > 0 ? lead.level : undefined,
       element: lead && !lead.isUnknown ? lead.element : undefined,
-      lead: petIcon(lead),
-      reserves: reserves.map(pet => ({ key: pet.id, icon: petIcon(pet) })),
+      lead: petIconProps(lead, data),
+      reserves: reserves.map(pet => ({ key: pet.id, icon: petIconProps(pet, data) })),
     }
   }),
 )
@@ -163,7 +154,7 @@ onUnmounted(() => clearInterval(tipTimer))
     ref="root"
     class="battle-loading"
     :class="{ 'battle-loading--animated': animate, 'battle-loading--complete': completing }"
-    :style="{ '--loading-complete-duration': `${completeDuration}ms` }"
+    :style="{ zIndex: Z_INDEX.LOADING_OVERLAY, '--loading-complete-duration': `${completeDuration}ms` }"
     data-testid="battle-loading-overlay"
     :aria-busy="!error"
     :aria-label="heading"
@@ -248,8 +239,8 @@ onUnmounted(() => clearInterval(tipTimer))
 
       <div v-if="error" class="battle-loading__error" role="alert">
         <p>{{ error }}</p>
-        <button type="button" class="battle-control" @click="restart">重试</button>
-        <button type="button" class="battle-control" @click="emit('exit')">返回</button>
+        <button type="button" class="battle-control seer-glass-surface" @click="restart">重试</button>
+        <button type="button" class="battle-control seer-glass-surface" @click="emit('exit')">返回</button>
         <DebugExport />
       </div>
     </div>

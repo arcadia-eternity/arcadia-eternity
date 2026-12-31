@@ -14,8 +14,8 @@ import { useBattleViewStore } from '@/stores/battleView'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { mergeAppearance, resolveSkillVfxUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
-import capsuleFrames from '@/assets/battle/capsule.json'
-import capsuleUrl from '@/assets/battle/capsule.webp'
+import capsuleFrames from '@/assets/battle/effects/capsule.json'
+import capsuleUrl from '@/assets/battle/effects/capsule.webp'
 import gsap from 'gsap'
 import mitt from 'mitt'
 import { ActionState } from 'seer2-pet-animator/core'
@@ -23,7 +23,6 @@ import type { Delta } from 'jsondiffpatch'
 import { peekMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { withDeadline } from '@/composition/useBattlePreparation'
 import { useBattleMedia } from './useBattleMedia'
-import { Z_INDEX } from '@/constants/zIndex'
 import { computed, nextTick, onUnmounted, ref, shallowReactive, unref, useTemplateRef, watch, type Ref } from 'vue'
 import {
   BattleMessageType,
@@ -48,16 +47,7 @@ type AnimationEvents = {
 }
 export function useBattleStage(props: { readonly replayMode: boolean; readonly sceneBackground?: string }) {
   const media = useBattleMedia(() => props.sceneBackground)
-  const {
-    leftSkin,
-    rightSkin,
-    leftPetSpriteAsset,
-    rightPetSpriteAsset,
-    leftActiveSpecies,
-    rightActiveSpecies,
-    activeAppearance,
-    spriteTransition,
-  } = media
+  const { doubles, spriteTransition } = media
   const emitter = mitt<AnimationEvents>()
   const store = useBattleStore()
   const gameDataStore = useGameDataStore()
@@ -99,24 +89,25 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   const battleCameraRef = useTemplateRef<HTMLElement>('battleCameraRef')
   const backgroundContainerRef = useTemplateRef<HTMLElement>('backgroundContainerRef')
   type Sprite = InstanceType<typeof PetSprite>
-  const singleLeft = useTemplateRef<Sprite>('leftPetRef')
-  const singleRight = useTemplateRef<Sprite>('rightPetRef')
-  const fighters = shallowReactive(new Map<petId, Sprite>())
-  function bindFighter(id: petId, sprite: unknown) {
-    if (sprite) fighters.set(id, sprite as Sprite)
-    else fighters.delete(id)
+  type Side = 'left' | 'right'
+  const fighters = shallowReactive(new Map<Side | petId, Sprite>())
+  function bindFighter(key: Side | petId, sprite: unknown) {
+    if (sprite) fighters.set(key, sprite as Sprite)
+    else fighters.delete(key)
+  }
+  function spriteFor(side: Side, id?: petId) {
+    if (!doubles.value) return fighters.get(side)
+    return id && fighters.get(id)
   }
   const animating = ref(false)
   const battleViewScale = computed(() => battleViewStore.scale)
   const climax = useClimaxIntro(battleCameraRef, battleViewScale, effectiveMotion, gsapTo)
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
-  const leftPetRef = computed(() =>
-    currentPlayer.value?.activePets ? (fighters.get(currentPlayer.value.activePet) ?? null) : singleLeft.value,
-  )
-  const rightPetRef = computed(() =>
-    opponentPlayer.value?.activePets ? (fighters.get(opponentPlayer.value.activePet) ?? null) : singleRight.value,
-  )
+  const petSprites = computed(() => ({
+    left: spriteFor('left', currentPlayer.value?.activePet),
+    right: spriteFor('right', opponentPlayer.value?.activePet),
+  }))
   const {
     showMissMessage,
     showAbsorbMessage,
@@ -155,8 +146,8 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   let initialEntranceRunning = false
   function restorePetContainers() {
     if (initialEntranceRunning) return
-    for (const sprite of [singleLeft.value, singleRight.value, ...fighters.values()]) {
-      if (sprite?.$el) gsapSet(sprite.$el, { x: 0, opacity: 1, zIndex: '' })
+    for (const sprite of fighters.values()) {
+      if (sprite?.$el) gsapSet(sprite.$el, { x: 0, opacity: 1 })
     }
   }
   let runningExecution: AnimationTask | null = null
@@ -331,12 +322,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitchMessage: PetSwitchMessage) {
     const execution = runningExecution
     assertExecution(execution)
-    const doubles = !!currentPlayer.value?.activePets
-    const oldPetSprite = petSwitchMessage.data.filling
-      ? null
-      : doubles
-        ? (fighters.get(petSwitchMessage.data.fromPet) ?? null)
-        : petSprites.value[side]
+    const oldPetSprite = petSwitchMessage.data.filling ? null : (spriteFor(side, petSwitchMessage.data.fromPet) ?? null)
     const battleViewWidth = 1600 // 固定的战斗视图宽度
     const isLeft = side === 'left'
     const offScreenX = isLeft ? -battleViewWidth / 2 - 100 : battleViewWidth / 2 + 100
@@ -364,7 +350,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
 
       assertExecution(execution)
-      if (!doubles && battleRenderer.value !== 'image')
+      if (!doubles.value && battleRenderer.value !== 'image')
         spriteTransition.value = { side, nextPresentation: switchPresentation(petSwitchMessage) }
       const prepare = async () => {
         await animatePetTransition(oldPetSprite, offScreenX, 0, animationDuration, 'power2.in')
@@ -374,7 +360,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
         await nextTick()
         assertExecution(execution)
 
-        const newPetSprite = doubles ? fighters.get(toPetId) : petSprites.value[side]
+        const newPetSprite = spriteFor(side, toPetId)
         if (!newPetSprite || !newPetSprite.$el) {
           throw new Error(`Missing ${side} PetSprite after switching to ${toPetId}`)
         }
@@ -415,13 +401,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     }
   }
 
-  const petSprites = computed(() => {
-    return {
-      left: leftPetRef.value!,
-      right: rightPetRef.value!,
-    }
-  })
-
   const spriteWaits = new Set<() => void>()
   function cancelSpriteWaits() {
     climax.stop()
@@ -435,7 +414,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
 
     const side = getTargetSide(useSkill.data.user)
     // In doubles the SkillUse delta also promotes the caster. Read its appearance before freezing it.
-    if (currentPlayer.value?.activePets) {
+    if (doubles.value) {
       await applyAnimationDelta(useSkill, execution)
       await nextTick()
       assertExecution(execution)
@@ -467,12 +446,11 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       if (message.data.target === useSkill.data.user) spriteTransition.value.nextPresentation = asset
     }
 
-    if (!currentPlayer.value?.activePets) await applyAnimationDelta(useSkill, execution)
+    if (!doubles.value) await applyAnimationDelta(useSkill, execution)
 
     const baseSkillId = useSkill.data.baseSkill
     const baseSkillData = gameDataStore.getSkill(baseSkillId)
-    const baseAppearance = side === 'left' ? leftPetSpriteAsset.value : rightPetSpriteAsset.value
-    const skin = side === 'left' ? leftSkin.value : rightSkin.value
+    const { presentation: baseAppearance, skin } = media.active[side].value
     const appearance = { ...baseAppearance.skills?.[baseSkillId], ...skin?.skills?.[baseSkillId] }
     const category = baseSkillData?.category || Category.Physical
     let source = petSprites.value[side]
@@ -533,7 +511,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     animationController?.onAnimationPlaying(execution)
     assertExecution(execution)
     showUseSkillMessage(side, baseSkillId)
-    if (source) source.$el.style.zIndex = Z_INDEX.DYNAMIC_ANIMATION.toString()
 
     try {
       // 如果是climax技能，触发特效并等待播放完成
@@ -548,7 +525,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       if (spriteTransition.value) spriteTransition.value.playingSkill = { id: baseSkillId, movie: !useImageEffect }
       const animationWait = useImageEffect
         ? playImageSkill(side, category)
-        : waitForSkillAnimation(emitter, side, state, currentPlayer.value?.activePets ? useSkill.data.user : undefined)
+        : waitForSkillAnimation(emitter, side, state, doubles.value ? useSkill.data.user : undefined)
       void animationWait.complete.then(() => spriteWaits.delete(animationWait.cancel))
       spriteWaits.add(animationWait.cancel)
       execution?.signal.addEventListener('abort', animationWait.cancel, { once: true })
@@ -579,7 +556,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       if (!playClimaxIntro && !missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
 
       if (spriteTransition.value) spriteTransition.value.playingSkill = undefined
-      const reactions = planSkillReactions(messages, missedEntirely)
+      const reactions = planSkillReactions(messages, missedEntirely && category !== Category.Status)
       const strikes = planSkillStrikes(messages, useSkill.data.skill)
       // Only direct hits from this cast contribute; poison, recoil and counters have their own events.
       let firstHit: BattleMessage | undefined
@@ -643,8 +620,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
         assertExecution(execution)
       }
     } finally {
-      if (runningExecution === execution && source) source.$el.style.zIndex = ''
-
       // 结束动画追踪（仅在非回放模式下）
       if (trackingInterface && animationId) {
         try {
@@ -668,7 +643,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     if (store.isApplied(message)) return
     const targetPetId = message.data.target
     const targetSide = getTargetSide(targetPetId)
-    const targetPetSprite = currentPlayer.value?.activePets ? fighters.get(targetPetId) : petSprites.value[targetSide]
+    const targetPetSprite = spriteFor(targetSide, targetPetId)
 
     if (!targetPetSprite) {
       await applyAnimationDelta(message, execution)
@@ -692,7 +667,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
           const { availableState } = targetPetSprite
           if (damageData.source !== targetPetId && (!skillReactions || damageData.damageType !== DamageType.Effect)) {
             // In doubles the field confirms defeat after survival effects resolve.
-            const pendingDefeat = currentHp <= 0 && currentPlayer.value?.activePets
+            const pendingDefeat = currentHp <= 0 && doubles.value
             if (!pendingDefeat && currentHp <= 0 && availableState.includes(ActionState.DEAD)) {
               targetPetSprite.setState(ActionState.DEAD)
             } else if (
@@ -744,19 +719,12 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   }
 
   async function initialPetEntryAnimation() {
-    const starters = currentPlayer.value?.activePets
-      ? media.field.value.map(({ id, side, skin }) => ({
-          sprite: fighters.get(id),
-          side,
-          species: store.getPetById(id)?.speciesID,
-          cry: skin?.cry,
-        }))
-      : (['left', 'right'] as const).map(side => ({
-          sprite: petSprites.value[side],
-          side,
-          species: side === 'left' ? leftActiveSpecies.value?.id : rightActiveSpecies.value?.id,
-          cry: activeAppearance(side)?.cry,
-        }))
+    const starters = media.field.value.map(({ key, side, species, skin }) => ({
+      sprite: fighters.get(key),
+      side,
+      species,
+      cry: skin?.cry,
+    }))
     for (const { sprite } of starters) {
       if (!sprite?.$el) continue
       gsapSet(sprite.$el, { opacity: 0 })
@@ -813,8 +781,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     petSprites,
     bindFighter,
     fighters,
-    leftPetRef,
-    rightPetRef,
     handleCombatEventMessage,
     switchPetAnimate,
     useSkillAnimate,

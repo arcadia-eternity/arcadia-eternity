@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import type { WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 
@@ -47,10 +48,10 @@ onBeforeUnmount(() => {
 <template>
   <aside v-if="waiting" class="battle-recovery seer-window seer-window--metal seer-scan" role="alert">
     <span>{{ confirming ? '返回营地后，本场战斗需要重打。' : '战斗暂未响应' }}</span>
-    <button class="seer-btn seer-btn--reflect" type="button" @click="reset">继续等待</button>
-    <button class="seer-btn seer-btn--gold" type="button" @click="requestReload">
+    <SeerButton variant="reflect" @click="reset">继续等待</SeerButton>
+    <SeerButton variant="reflect" tone="gold" @click="requestReload">
       {{ confirming ? '确认重新读取' : '重新读取' }}
-    </button>
+    </SeerButton>
   </aside>
 </template>
 

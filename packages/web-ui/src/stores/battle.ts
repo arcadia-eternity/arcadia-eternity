@@ -92,7 +92,6 @@ export const useBattleStore = defineStore('battle', {
     teamSelectionActive: false,
     teamSelectionOpponent: null as TeamInfo | null,
     teamSelectionConfig: null as TeamSelectionConfig | null,
-    teamSelectionTimeRemaining: 0,
   }),
 
   actions: {
@@ -339,21 +338,15 @@ export const useBattleStore = defineStore('battle', {
     },
 
     // 团队选择相关方法
-    startTeamSelection(config: TeamSelectionConfig, timeLimit?: number) {
+    startTeamSelection(config: TeamSelectionConfig) {
       this.teamSelectionActive = true
       this.teamSelectionConfig = markRaw(config) // 使用 markRaw 避免响应式代理问题
-      this.teamSelectionTimeRemaining = timeLimit || 0
     },
 
     endTeamSelection() {
       this.teamSelectionActive = false
       this.teamSelectionOpponent = null
       this.teamSelectionConfig = null
-      this.teamSelectionTimeRemaining = 0
-    },
-
-    updateTeamSelectionTimer(timeRemaining: number) {
-      this.teamSelectionTimeRemaining = timeRemaining
     },
 
     async applyStateDelta(msg: BattleMessage & { receivedAt?: number }, isCurrent: () => boolean = () => true) {
@@ -539,7 +532,7 @@ export const useBattleStore = defineStore('battle', {
       if (msg.type === BattleMessageType.TeamSelectionStart) {
         this.teamSelectionOpponent =
           this.battleState?.players[0]?.id === this.playerId ? msg.data.playerBTeam : msg.data.playerATeam
-        this.startTeamSelection(msg.data.config, msg.data.config.timeLimit)
+        this.startTeamSelection(msg.data.config)
       } else if (msg.type === BattleMessageType.TeamSelectionComplete) {
         this.endTeamSelection()
       }
@@ -603,7 +596,6 @@ export const useBattleStore = defineStore('battle', {
       this.teamSelectionActive = false
       this.teamSelectionOpponent = null
       this.teamSelectionConfig = null
-      this.teamSelectionTimeRemaining = 0
 
       // 清理回放模式相关状态
       this.replayMessages = []
@@ -1104,7 +1096,5 @@ export const useBattleStore = defineStore('battle', {
         .find(s => s.type === 'turnStart')
       return lastTurnSnapshot?.turnNumber || 1
     },
-    // 注意：teamSelectionActive, teamSelectionConfig, teamSelectionTimeRemaining
-    // 已经在 state 中定义，会自动暴露，不需要在 getters 中重复定义
   },
 })

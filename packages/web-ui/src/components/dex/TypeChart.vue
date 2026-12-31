@@ -69,7 +69,7 @@
     </div>
 
     <!-- 桌面端完整表格 -->
-    <div class="hidden md:block seer-inset p-6 overflow-x-auto">
+    <div class="hidden md:block seer-inset p-6 seer-scroll overflow-x-auto">
       <div class="min-w-max" :style="{ '--columns': elements.length + 1 }">
         <!-- 表头 -->
         <div class="grid chart-row gap-1 mb-2">

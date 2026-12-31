@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import victoryFlag from '@/assets/battle/result-victory.png'
-import defeatFlag from '@/assets/battle/result-defeat.png'
+import victoryFlag from '@/assets/battle/result/result-victory.png'
+import defeatFlag from '@/assets/battle/result/result-defeat.png'
 import { useBattleStore } from '@/stores/battle'
 import { buildLocalBattleRecord } from '@/utils/buildLocalBattleRecord'
 import { LocalBattleReportManager } from '@/utils/localBattleReport'
@@ -49,20 +49,20 @@ function saveFinishedReport() {
       <span v-else class="battle-result__neutral">{{ battleResult }}</span>
     </h2>
     <img v-if="outcome === 'defeat'" :src="defeatFlag" class="battle-result__hint" alt="" />
-    <img v-if="outcome === 'victory'" src="../../assets/battle/result-team.svg" class="battle-result__team" alt="" />
+    <img v-if="outcome === 'victory'" src="../../assets/battle/result/result-team.svg" class="battle-result__team" alt="" />
     <div class="battle-result__actions">
       <button
-        class="battle-control"
+        class="battle-control seer-glass-surface"
         :disabled="!finishedReport || reportSaved"
         :title="!finishedReport ? '记录不完整，无法保存战报' : undefined"
         @click="saveFinishedReport"
       >
         {{ reportSaved ? '已保存' : '保存战报' }}
       </button>
-      <button class="battle-control" @click="emit('again')">
+      <button class="battle-control seer-glass-surface" @click="emit('again')">
         {{ previewEndpoint ? '返回备战' : isLocalBattle ? '再来一局' : '重新匹配' }}
       </button>
-      <button v-if="!previewEndpoint || desktopPreview" class="battle-control" @click="emit('home')">
+      <button v-if="!previewEndpoint || desktopPreview" class="battle-control seer-glass-surface" @click="emit('home')">
         {{ previewEndpoint ? '返回编辑器' : isLocalBattle ? '返回人机对战' : '返回大厅' }}
       </button>
     </div>
@@ -76,7 +76,7 @@ function saveFinishedReport() {
   aspect-ratio: 960 / 318;
   position: relative;
   text-align: center;
-  border-image: url('../../assets/battle/result-back.png') 120 176 88 fill / 60px 88px 44px;
+  border-image: url('../../assets/battle/result/result-back.png') 120 176 88 fill / 60px 88px 44px;
 }
 .battle-result h2 {
   margin: 0;
@@ -105,7 +105,7 @@ function saveFinishedReport() {
   transform: translate(-50%, -50%);
 }
 .battle-shell[data-motion='reduced'] .battle-result__team {
-  content: url('../../assets/battle/result-team.svg#still');
+  content: url('../../assets/battle/result/result-team.svg#still');
 }
 .battle-result__neutral {
   position: absolute;

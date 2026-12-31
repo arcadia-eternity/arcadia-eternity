@@ -27,9 +27,9 @@
                   <code class="bg-gray-100 px-3 py-2 rounded text-sm font-mono flex-1 min-w-0 break-all">
                     {{ playerStore.id }}
                   </code>
-                  <el-button size="small" aria-label="复制档案 UID" @click="copyPlayerId">
+                  <SeerButton size="small" aria-label="复制档案 UID" @click="copyPlayerId">
                     <el-icon><DocumentCopy /></el-icon>
-                  </el-button>
+                  </SeerButton>
                 </div>
                 <p class="text-xs text-gray-500 mt-1">UID 是公开的档案编号，不能用于登录或接管对战席位。</p>
               </div>
@@ -37,7 +37,7 @@
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">玩家名称</label>
                 <div class="flex items-center space-x-2">
-                  <el-input
+                  <el-input class="seer-textbox"
                     v-if="editingName"
                     ref="nameInput"
                     v-model="newName"
@@ -50,12 +50,12 @@
                   />
                   <span v-else class="flex-1 py-2">{{ playerStore.name }}</span>
 
-                  <el-button size="small" @click="editingName ? saveName() : startEditName()">
+                  <SeerButton size="small" @click="editingName ? saveName() : startEditName()">
                     <el-icon>
                       <Check v-if="editingName" />
                       <Edit v-else />
                     </el-icon>
-                  </el-button>
+                  </SeerButton>
                 </div>
               </div>
 
@@ -76,17 +76,17 @@
 
             <div class="space-y-3">
               <router-link to="/storage">
-                <el-button type="primary" class="w-full">
+                <SeerButton type="primary" class="w-full">
                   <el-icon class="mr-2"><FolderOpened /></el-icon>
                   管理精灵和队伍
-                </el-button>
+                </SeerButton>
               </router-link>
 
               <router-link to="/team-builder">
-                <el-button type="success" class="w-full">
+                <SeerButton type="success" class="w-full">
                   <el-icon class="mr-2"><Plus /></el-icon>
                   创建新队伍
-                </el-button>
+                </SeerButton>
               </router-link>
             </div>
           </el-card>
@@ -133,11 +133,11 @@
               >
                 连接服务器
               </router-link>
-              <el-button v-if="recoveryState === 'failed'" @click="restoreAccount">重试连接</el-button>
+              <SeerButton v-if="recoveryState === 'failed'" @click="restoreAccount">重试连接</SeerButton>
               <p v-if="!managementWindow" class="text-sm text-gray-600">
                 账号仅在此服务器有效。本地档案和队伍保存在此设备上。
               </p>
-              <el-button v-if="authStore.isAccount" :loading="loggingOut" @click="logout"> 退出服务器账号 </el-button>
+              <SeerButton v-if="authStore.isAccount" :loading="loggingOut" @click="logout"> 退出服务器账号 </SeerButton>
             </div>
           </el-card>
 
@@ -157,42 +157,42 @@
 
               <div v-if="emailEnabled" class="space-y-2">
                 <h3 class="font-medium">邮箱验证码</h3>
-                <el-input
+                <el-input class="seer-textbox"
                   v-model.trim="email"
                   type="email"
                   autocomplete="email"
                   placeholder="邮箱地址"
                   :disabled="accountBusy"
                 />
-                <el-button :loading="accountBusy" :disabled="!profileReady || !email.trim()" @click="requestEmailCode">
+                <SeerButton :loading="accountBusy" :disabled="!profileReady || !email.trim()" @click="requestEmailCode">
                   {{ authStore.isAccount ? '发送绑定验证码' : '发送登录验证码' }}
-                </el-button>
+                </SeerButton>
                 <div v-if="challengeId" class="flex flex-wrap gap-2">
                   <el-input
                     v-model.trim="emailCode"
-                    class="max-w-48"
+                    class="seer-textbox max-w-48"
                     inputmode="numeric"
                     autocomplete="one-time-code"
                     placeholder="验证码"
                     :disabled="accountBusy"
                     @keyup.enter="completeEmailCode"
                   />
-                  <el-button
+                  <SeerButton
                     type="primary"
                     :loading="accountBusy"
                     :disabled="!profileReady || !emailCode.trim()"
                     @click="completeEmailCode"
                   >
                     {{ challengeIntent === 'link' ? '验证并绑定' : '验证并登录' }}
-                  </el-button>
+                  </SeerButton>
                 </div>
               </div>
 
               <div v-if="githubEnabled" class="space-y-2">
                 <h3 class="font-medium">GitHub</h3>
-                <el-button :loading="accountBusy" :disabled="!profileReady" @click="startGitHub">
+                <SeerButton :loading="accountBusy" :disabled="!profileReady" @click="startGitHub">
                   {{ authStore.isAccount ? '验证并绑定 GitHub 身份' : '使用 GitHub 登录' }}
-                </el-button>
+                </SeerButton>
                 <p class="text-xs text-gray-500">将跳转到 GitHub 授权页面，完成验证后返回此页。</p>
               </div>
             </div>
@@ -207,7 +207,7 @@
                   <strong>{{ identityProviderLabel(identity) }}</strong>
                   <p class="text-xs text-gray-500 break-all">{{ identity.issuer }} · {{ identity.subject }}</p>
                 </div>
-                <el-button
+                <SeerButton
                   size="small"
                   type="danger"
                   plain
@@ -215,15 +215,15 @@
                   @click="unlinkIdentity(identity)"
                 >
                   解绑
-                </el-button>
+                </SeerButton>
               </div>
               <el-empty v-if="authStore.identities.length === 0" description="正在读取已绑定的身份" :image-size="60" />
               <p v-if="authStore.identities.length === 1" class="text-xs text-gray-500">
                 这是最后一种找回方式，不能解绑。请先绑定另一种方式。
               </p>
               <el-divider />
-              <el-button type="danger" plain :loading="accountBusy" @click="deactivateAccount"
-                >停用服务器账号</el-button
+              <SeerButton type="danger" plain :loading="accountBusy" @click="deactivateAccount"
+                >停用服务器账号</SeerButton
               >
               <p class="text-xs text-gray-500">
                 停用会撤销所有会话及房间权限，之后无法自行登录恢复；本地档案不会删除。
@@ -237,6 +237,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, nextTick, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import type { AccountIdentity, AccountIntent } from '@arcadia-eternity/protocol'

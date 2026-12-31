@@ -19,9 +19,9 @@
       <stop offset="1" stop-color="#464646"/>
     </linearGradient>
   </defs>
-  <path d="M70 1H420Q428 1 428 9L404 51H174L161 71H70Z" fill="url(#shell)" stroke="url(#frame)" stroke-width="2"/>
-  <path d="M112 9H415L421 13 411 29H107V14Z" fill="url(#recess)" stroke="#101623"/>
-  <path d="M111 32H407L400 46H106V36Z" fill="url(#recess)" stroke="#101623"/>
+  <path d="M70 71H161L174 51H400Q404 51 406 47L427 9Q430 1 421 1H70Z" fill="url(#shell)" stroke="url(#frame)" stroke-width="2"/>
+  <path d="M110 9H419L408 29H110Z" fill="url(#recess)" stroke="#101623"/>
+  <path d="M109 32H406L398 46H109Z" fill="url(#recess)" stroke="#101623"/>
   <path d="M84 53H170L160 67H84Z" fill="#0b111f" stroke="#46505e"/>
   <path d="M1 10Q1 1 10 1H71Q80 1 80 10V73Q80 82 71 82H10Q1 82 1 73Z" fill="#0e1424" stroke="url(#frame)" stroke-width="2"/>
   <path d="M5 12Q5 5 12 5H69Q76 5 76 11C55 12 27 24 5 56Z" fill="url(#glass)"/>

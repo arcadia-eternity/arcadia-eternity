@@ -91,7 +91,7 @@ watch(
 }
 .strip {
   display: flex;
-  width: 100%;
+  width: calc(100% - 2 * var(--page-peek, 0px));
   transition: transform 0.225s cubic-bezier(0.2, 0.72, 0.22, 1);
 }
 .strip > :slotted(*) {

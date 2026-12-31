@@ -71,7 +71,7 @@ export function findMissingTeamContent(
   return missing
 }
 
-interface EditorSkillSlot {
+export interface EditorSkillSlot {
   id: string
   position: number
   category: 'normal' | 'climax' | 'missing'

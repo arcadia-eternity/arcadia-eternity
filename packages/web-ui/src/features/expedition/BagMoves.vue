@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref } from 'vue'
 import { Category } from '@arcadia-eternity/const'
 import type { Member, ExpeditionContent } from '@arcadia-eternity/expedition'
@@ -88,7 +89,7 @@ function equip() {
       <span v-if="choice && replacing !== undefined"
         >换招后 {{ [...member.skills.filter(s => s !== replacing), choice.move].map(skillName).join('、') }}</span
       >
-      <button class="seer-btn seer-btn--gold" :disabled="replacing === undefined" @click="equip">
+      <SeerButton variant="reflect" tone="gold" :disabled="replacing === undefined" @click="equip">
         {{
           replacing
             ? '用 ' + skillName(candidate) + ' 替换 ' + skillName(replacing)
@@ -98,7 +99,7 @@ function equip() {
                 ? '装入 ' + skillName(candidate)
                 : '确认装备'
         }}
-      </button>
+      </SeerButton>
     </div>
   </div>
 </template>

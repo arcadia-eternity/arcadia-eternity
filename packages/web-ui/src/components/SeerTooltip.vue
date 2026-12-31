@@ -61,8 +61,8 @@ function detailBounds(container?: HTMLElement | null) {
   const portrait = container?.querySelector('.battle-portrait')
   if (portrait && host) {
     const gap = 5 * portalScale.value
-    const top = portrait.querySelector('.battle-status--right')?.getBoundingClientRect().bottom ?? host.top
-    const bottom = portrait.querySelector('.battle-status--left')?.getBoundingClientRect().top ?? host.bottom
+    const top = portrait.querySelector('[data-battle-status="right"]')?.getBoundingClientRect().bottom ?? host.top
+    const bottom = portrait.querySelector('[data-battle-status="left"]')?.getBoundingClientRect().top ?? host.bottom
     return { host, gap, left: host.left + gap, right: host.right - gap, top: top + gap, bottom: bottom - gap }
   }
   const hud = container?.querySelector('.battle-hud')?.getBoundingClientRect()
@@ -156,11 +156,9 @@ const adjustTooltipPosition = () => {
 
 // CSS类名计算
 const tooltipClasses = computed(() => {
-  // 使用常量确保始终在所有战斗组件之上
-  // PetSprite(5) < PetButton(45) < SkillButton(30) < BattleStatus(40) < Mark(50) < Tooltip(200)
   const pointerEvents = props.interactive && !touch.value ? 'pointer-events-auto' : 'pointer-events-none'
-  if (props.portal) return `${portalContainer.value ? 'absolute' : 'fixed'} w-max ${pointerEvents} z-[2000]`
-  const baseClasses = `absolute w-max ${pointerEvents} z-[${Z_INDEX.TOOLTIP}]`
+  if (props.portal) return `${portalContainer.value ? 'absolute' : 'fixed'} w-max ${pointerEvents}`
+  const baseClasses = `absolute w-max ${pointerEvents}`
   const positionClasses = {
     bottom: 'top-full left-1/2 -translate-x-1/2 mt-2',
     top: 'bottom-full left-1/2 -translate-x-1/2 mb-2',
@@ -174,6 +172,7 @@ const tooltipClasses = computed(() => {
 const tooltipStyle = computed(() => {
   if (props.portal)
     return {
+      zIndex: Z_INDEX.PORTAL_TOOLTIP,
       left: `${portalPoint.value.x}px`,
       top: `${portalPoint.value.y}px`,
       transform: `scale(${portalPoint.value.scale})`,
@@ -182,6 +181,7 @@ const tooltipStyle = computed(() => {
       '--tip-flip': portalPoint.value.flip ? -1 : 1,
     }
   return {
+    zIndex: Z_INDEX.TOOLTIP,
     translate: `${dynamicOffset.value.x}px ${dynamicOffset.value.y}px`,
   }
 })
@@ -395,7 +395,7 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-image: url('../../assets/battle/skill-tip.svg?inline') 11 14 22 41 fill / 11px 14px 22px 41px;
+  border-image: url('../assets/battle/commands/skill-tip.svg?inline') 11 14 22 41 fill / 11px 14px 22px 41px;
   transform: scaleX(var(--tip-flip));
 }
 .battle-tooltip--game.mark-tip {

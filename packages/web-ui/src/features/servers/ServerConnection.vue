@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import ClientUpdateButton from './ClientUpdateButton.vue'
 import { computed } from 'vue'
 import { canSelectBackend } from '@/bootstrap/deployment'
@@ -63,7 +64,7 @@ const status = computed(() => {
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <slot>
-          <el-button
+          <SeerButton
             v-if="!client.isConnected"
             type="primary"
             :loading="busy"
@@ -71,7 +72,7 @@ const status = computed(() => {
             @click="client.connect().catch(() => undefined)"
           >
             {{ client.connectionError ? '重试连接' : '连接服务器' }}
-          </el-button>
+          </SeerButton>
           <RouterLink
             to="/servers"
             class="inline-flex min-h-10 items-center text-sm font-medium text-blue-700 hover:underline"
@@ -87,7 +88,7 @@ const status = computed(() => {
       class="mt-2 flex flex-wrap items-center gap-2 break-words text-sm text-red-700"
     >
       {{ client.connectionError }}
-      <ClientUpdateButton v-if="client.clientUpdateRequired" />
+      <ClientUpdateButton v-if="client.clientUpdateRequired" :tool="page === 'servers'" />
     </div>
   </div>
 </template>

@@ -14,6 +14,14 @@ i18next.on('languageChanged', language => {
   contentLanguage.value = language
 })
 
+export function contentText(namespace: string, id: string, field: 'name' | 'description', fallback = ''): string {
+  return serverText(namespace, id, field) ?? (fallback || String(i18next.t(id + '.' + field, {
+    ns: namespace === 'mark' ? markNamespaces : namespace,
+    nsSeparator: false,
+    defaultValue: field === 'name' ? id : '',
+  })))
+}
+
 export function serverText(
   namespace: string,
   id: string,

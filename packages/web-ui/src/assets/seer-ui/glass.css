@@ -1,25 +1,6 @@
 /* ControlPanel #170: the reflections follow the face, not the one-pixel rim. */
 .seer-glass,
-.battle-control,
-.portrait-pet,
-:where(.battle-viewport, .battle-theme) button.gear,
-.camp-exit,
-:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude, .formation, .field-book, dialog.selection)
-  button:not(
-    :where(
-      .launch,
-      .join,
-      .seer-btn,
-      .seer-tab,
-      .seer-ticket,
-      .seer-glass,
-      .seer-slot,
-      .seer-avatar,
-      .seer-geo,
-      .seer-bag-skill,
-      .seer-skill
-    )
-  ) {
+.seer-glass-surface {
   --glass-shine:
     radial-gradient(ellipse 91% 111% at 91% 99%, transparent 98%, #a5d5ed20 100%, #d6f3ff55 135%),
     radial-gradient(ellipse 101% 125% at -1% 0%, transparent 98%, #b0dcf41c 100%, #d6f3ff45 128%);

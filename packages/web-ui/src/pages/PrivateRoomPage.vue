@@ -80,13 +80,13 @@
           <button class="seer-tab" @click="copyRoomCode">复制房间码</button>
           <button class="seer-tab" @click="copyRoomLink">复制链接</button>
           <!-- 房主配置按钮 -->
-          <button
+          <SeerButton
             v-if="privateRoomStore.isHost && roomWaiting"
-            class="seer-btn seer-btn--reflect"
+            variant="reflect"
             @click="openRoomConfigDialog"
           >
             房间设置
-          </button>
+          </SeerButton>
         </div>
       </div>
 
@@ -261,13 +261,13 @@
         </template>
 
         <!-- 观战/战斗中 状态 -->
-        <button
+        <SeerButton
           v-if="privateRoomStore.isBattleInProgress && privateRoomStore.isSpectator && !privateRoomStore.isP2PBattle"
-          class="seer-btn seer-btn--reflect"
+          variant="reflect"
           @click="joinSpectate"
         >
           进入观战
-        </button>
+        </SeerButton>
         <button v-else-if="privateRoomStore.isBattleInProgress" class="seer-btn seer-btn--clear" disabled>
           战斗进行中
         </button>
@@ -297,14 +297,14 @@
           </button>
 
           <!-- 观战者转玩家 -->
-          <button
+          <SeerButton
             v-if="privateRoomStore.isSpectator && privateRoomStore.players.length < 2"
-            class="seer-btn seer-btn--reflect"
+            variant="reflect"
             :disabled="privateRoomStore.isLoading"
             @click="confirmSwitchToPlayer"
           >
             转为玩家
-          </button>
+          </SeerButton>
         </template>
 
         <!-- 离开房间按钮 -->
@@ -319,6 +319,7 @@
       <el-form :model="privateRoomStore.roomConfigForm" label-position="top">
         <RoomBattleOptions
           v-model="battleMode"
+          v-model:transport="privateRoomStore.roomConfigForm.p2pTransport"
           :peer-only="privateRoomStore.currentRoom?.environment?.executionPolicy === 'peer'"
           :server-only="
             privateRoomStore.spectators.length > 0 || !privateRoomStore.currentRoom?.environment?.peerRevision
@@ -327,22 +328,20 @@
 
         <!-- 房间隐私设置 -->
         <el-form-item label="房间类型">
-          <el-radio-group v-model="privateRoomStore.roomConfigForm.isPrivate">
-            <el-radio :value="false">公开房间</el-radio>
-            <el-radio :value="true">私密房间</el-radio>
-          </el-radio-group>
-        </el-form-item>
-
-        <el-form-item v-if="battleMode === 'p2p'" label="P2P 传输">
-          <el-radio-group v-model="privateRoomStore.roomConfigForm.p2pTransport">
-            <el-radio value="auto">自动</el-radio>
-            <el-radio value="webrtc">WebRTC</el-radio>
-            <el-radio value="relay">Relay</el-radio>
-          </el-radio-group>
+          <div class="seer-choices" role="radiogroup" aria-label="房间类型">
+            <label class="seer-tab seer-tab--gold">
+              <input v-model="privateRoomStore.roomConfigForm.isPrivate" type="radio" name="privacy" :value="false" />
+              公开房间
+            </label>
+            <label class="seer-tab seer-tab--gold">
+              <input v-model="privateRoomStore.roomConfigForm.isPrivate" type="radio" name="privacy" :value="true" />
+              私密房间
+            </label>
+          </div>
         </el-form-item>
 
         <el-form-item v-if="privateRoomStore.roomConfigForm.isPrivate" label="房间密码">
-          <el-input
+          <el-input class="seer-textbox"
             v-model="privateRoomStore.roomConfigForm.password"
             type="password"
             placeholder="设置房间密码"
@@ -352,16 +351,23 @@
       </el-form>
 
       <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="showRoomConfigDialog = false">取消</el-button>
-          <el-button type="primary" @click="saveRoomConfig" :loading="privateRoomStore.isLoading"> 保存设置 </el-button>
-        </div>
+        <SeerButton variant="reflect" @click="showRoomConfigDialog = false">取消</SeerButton>
+        <SeerButton
+          variant="reflect" tone="gold"
+          :disabled="privateRoomStore.isLoading"
+          :aria-busy="privateRoomStore.isLoading"
+          @click="saveRoomConfig"
+        >
+          <el-icon v-if="privateRoomStore.isLoading" class="is-loading"><Loading /></el-icon>
+          保存设置
+        </SeerButton>
       </template>
     </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'

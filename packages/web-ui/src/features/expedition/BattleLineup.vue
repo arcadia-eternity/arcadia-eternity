@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref } from 'vue'
 import { lineupOrder, type EventOption, type Run } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
@@ -61,14 +62,13 @@ function move(from: number, to: number) {
       <button class="seer-btn seer-btn--clear" type="button" :disabled="busy" @click="emit('back')">
         {{ backLabel }}
       </button>
-      <button
-        class="go seer-btn seer-btn--gold"
-        type="button"
+      <SeerButton
+        variant="reflect" tone="gold" class="go"
         :disabled="busy || participants.length < lineup.starters"
         @click="emit('confirm', participants)"
       >
         确认出战
-      </button>
+      </SeerButton>
     </div>
   </section>
 </template>

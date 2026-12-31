@@ -1,0 +1,195 @@
+/* Archive: framed skill plaques and instrument dividers. */
+.seer-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  color: var(--seer-light);
+  font: 1.12em/1.35 var(--seer-title);
+  text-shadow: 0 2px #000;
+}
+.seer-section-title::before,
+.seer-section-title::after {
+  content: '';
+  flex: 1;
+  height: 6px;
+  background:
+    repeating-linear-gradient(90deg, #58f7ff 0 5px, transparent 5px 8px) right center / 21px 6px no-repeat,
+    linear-gradient(90deg, transparent, #27e2f1 76%) center / 100% 1px no-repeat;
+}
+.seer-section-title::after {
+  transform: scaleX(-1);
+}
+.seer-skill {
+  --skill-ink: var(--seer-cyan);
+  color: var(--skill-ink);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  text-shadow: 0 1px 2px #000;
+}
+.seer-skill:has(.seer-skill-face--gold) {
+  --skill-ink: #ffe95b;
+  background: linear-gradient(135deg, transparent 72%, #78570d66);
+}
+.seer-skill[aria-expanded='true'] {
+  color: #fff16a;
+  border-color: var(--seer-gold);
+  box-shadow: inset 0 0 9px #ffc52945;
+}
+@media (hover: hover) {
+  .seer-skill:hover:enabled {
+    border-color: #eaffff;
+    box-shadow: inset 0 0 12px #3eebff50;
+  }
+}
+.seer-skill-face {
+  display: grid;
+  grid-template-columns: 2.35em minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  gap: 0 0.6em;
+  text-align: left;
+  font: 0.94em/1.42 var(--seer-body);
+}
+.seer-skill-type {
+  grid-row: 1 / 4;
+  display: grid;
+  justify-items: center;
+  gap: 0.15em;
+  color: #ffd458;
+}
+.seer-skill-face strong {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font: 1.08em/1.25 var(--seer-title);
+}
+.seer-skill-face i {
+  margin-left: auto;
+  font: 0.86em var(--seer-number);
+  color: #bbff78;
+  white-space: nowrap;
+}
+.seer-skill-stat {
+  background: linear-gradient(90deg, transparent, #278192 38%, transparent) top / 100% 1px no-repeat;
+}
+.seer-skill-stat b {
+  margin-left: 0.5em;
+  font: 1.05em var(--seer-number);
+}
+
+/* UI_Arena • GeoCardSkill, GeoCardClimax, GeoBtnDiamond, GeoBarProgress. */
+.seer-geo {
+  --geo-line: var(--seer-rim);
+  --geo-face: linear-gradient(#263544 32%, #050e19 33%);
+  display: inline-grid;
+  place-items: center;
+  isolation: isolate;
+  position: relative;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  background: var(--geo-line);
+  color: var(--seer-light);
+  padding: 10px 24px;
+  border: 0;
+  font: 16px/1.35 var(--seer-title);
+}
+.seer-geo::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1.3px;
+  background: var(--geo-face);
+  clip-path: inherit;
+  z-index: -1;
+}
+.seer-geo--gold {
+  --geo-line: var(--seer-gold);
+  color: #ffff99;
+}
+.seer-geo--diamond {
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  --geo-face: #020711;
+}
+button.seer-geo {
+  cursor: pointer;
+}
+button.seer-geo:hover:not(:disabled) {
+  --geo-face: linear-gradient(#040e1f, #15597b);
+}
+.seer-meter--geo {
+  height: 10px;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%);
+}
+.seer-meter--geo::before {
+  background: #73e900;
+}
+
+/* moveTrim: original 179×82 and 364×82 paths. Tint the stroke, ticks and detached corners together. */
+.seer-cut {
+  position: relative;
+  isolation: isolate;
+  --seer-edge: #47e4f8;
+  --seer-line: linear-gradient(#0006 0 0);
+}
+.seer-cut--gold {
+  --seer-edge: #ffda67;
+}
+.seer-cut::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--seer-edge);
+  /* Only the straight rails stretch. Both corner masks stay at 54 × 24. */
+  mask:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M1 24V14L14 1H37' fill='none' stroke='white' stroke-width='1.35'/><path d='M2 8V2H8ZM41 .25h6v1.5h-6zm9 0h3v1.5h-3z' fill='white'/></svg>") left top / 54px 24px,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 24'><path d='M53 0V10L40 23H17' fill='none' stroke='white' stroke-width='1.35'/><path d='M52 16v6h-6z' fill='white'/></svg>") right bottom / 54px 24px,
+    var(--seer-line) right 0 top 0.5px / calc(100% - 37px) 1px,
+    var(--seer-line) left 0 bottom 0.5px / calc(100% - 37px) 1px,
+    var(--seer-line) left 0.5px bottom 0 / 1px calc(100% - 24px),
+    var(--seer-line) right 0.5px top 0 / 1px calc(100% - 24px);
+  mask-repeat: no-repeat;
+}
+.seer-cut::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--seer-edge);
+  opacity: .025;
+  clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+}
+button.seer-cut:active::before {
+  background: #e0ffff;
+}
+
+:is(.seer-rich, .seer-effects) [data-description-kind='markName'] {
+  color: #55ebff;
+}
+:is(.seer-rich, .seer-effects) [data-description-kind='status'] {
+  color: #ffb768;
+}
+:is(.seer-rich, .seer-effects) [data-description-kind='guaranteedHit'] {
+  color: #c6f661;
+}
+:is(.seer-rich, .seer-effects) [data-description-kind='damage'] {
+  color: #ffcc55;
+}
+:is(.seer-rich, .seer-effects) [data-description-kind='debuff'] {
+  color: #df90ff;
+}
+
+.seer-rich {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.seer-rich [data-description-kind='heal'] { color: #80ef86; }
+.seer-rich [data-description-kind='shield'] { color: #53dcff; }
+.seer-rich [data-description-kind='buff'] { color: #39efb0; }
+.seer-rich [data-description-kind='rage'] { color: #ffe355; }
+.seer-rich [data-description-kind='strong'] { font-weight: bold; }
+.seer-rich [data-description-kind='emphasis'] { font-style: italic; }

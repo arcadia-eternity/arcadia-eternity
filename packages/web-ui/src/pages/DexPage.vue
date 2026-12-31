@@ -54,7 +54,7 @@
         <!-- 属性克制表 -->
         <div v-if="error" class="py-8">
           <p role="alert" class="mb-3 text-(--seer-red)">{{ error }}</p>
-          <el-button @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</el-button>
+          <SeerButton @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</SeerButton>
         </div>
         <div v-else-if="loading" role="status" class="py-8 text-(--seer-sub)">
           {{ i18next.t('dex.loading', { ns: 'webui' }) }}
@@ -110,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { seerSelect } from '@/components/seerSelect'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { ref, computed, inject, watch } from 'vue'

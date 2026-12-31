@@ -18,3 +18,7 @@ export function shieldLayers(marks: readonly MarkMessage[], resolve: (id: string
   }
   return layers
 }
+
+export function shieldAmount(layers: readonly ShieldLayer[]) {
+  return layers.reduce((sum, layer) => sum + layer.amount, 0)
+}

@@ -123,6 +123,11 @@ function changeRoad(next: Journey) {
 }
 
 .exp-interlude {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font-size: clamp(15px, 1.35cqw, 21px);
   line-height: 1.4;
   z-index: 5;
@@ -144,7 +149,11 @@ function changeRoad(next: Journey) {
 .interlude-layout.merchant-open {
   grid-template-columns: minmax(0, 1fr);
 }
-.interlude-layout :deep(.itinerary) {
+.interlude-layout > .exp-dock {
+  height: 100%;
+  max-height: 100%;
+}
+.interlude-layout > .itinerary {
   grid-column: 2;
 }
 .settled-supply {
@@ -162,22 +171,6 @@ function changeRoad(next: Journey) {
   width: 1em;
   height: 1em;
 }
-.exp-interlude :deep(.exp-dock) {
-  flex: none;
-  height: 100%;
-  max-height: 100%;
-  overflow: auto;
-  min-width: 0;
-  min-height: 0;
-  gap: clamp(10px, 1.5cqh, 18px);
-  padding: clamp(12px, 1.4cqw, 23px);
-  background: var(--seer-wash), repeating-linear-gradient(transparent 0 10px, #2edfff10 10px 11px), #040e1a;
-  border: 1px solid #172738;
-}
-.exp-interlude :deep(.recall-dock) {
-  height: auto;
-  max-height: none;
-}
 @supports not (container-type: size) {
   @media (max-width: 779px) {
     .exp-interlude {
@@ -191,19 +184,15 @@ function changeRoad(next: Journey) {
       flex: none;
       gap: 12px;
     }
-    .interlude-layout :deep(.exp-dock) {
+    .interlude-layout > .exp-dock {
       padding: 12px;
     }
-    .interlude-layout :deep(.itinerary) {
+    .interlude-layout > .itinerary {
       grid-column: 1;
       height: auto;
       overflow: visible;
     }
-    .interlude-layout :deep(.itinerary-body) {
-      overflow: visible;
-      overscroll-behavior: auto;
-    }
-    .interlude-layout :deep(.market) {
+    .interlude-layout > .market {
       height: auto;
       max-height: min(70vh, 620px);
     }
@@ -216,46 +205,14 @@ function changeRoad(next: Journey) {
     height: auto;
     flex: none;
   }
-  .interlude-layout :deep(.itinerary) {
+  .interlude-layout > .itinerary {
     grid-column: 1;
     height: auto;
     overflow: visible;
   }
-  /* The stacked layout scrolls as a single page, including the party and notices. */
-  .interlude-layout :deep(.itinerary-body) {
-    overflow: visible;
-    overscroll-behavior: auto;
-  }
-  .interlude-layout :deep(.market) {
+  .interlude-layout > .market {
     height: auto;
     max-height: min(70cqh, 620px);
-  }
-}
-.exp-interlude :deep(.exp-dock > header) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.exp-interlude :deep(.exp-dock > header h2) {
-  font: 1.38em var(--seer-title);
-  color: var(--seer-light);
-  text-shadow: 0 2px #06374a;
-}
-.exp-interlude :deep(.exp-dock > header button) {
-  padding-inline: 14px;
-}
-.exp-interlude :deep(.exp-dock > footer) {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-@container (width < 650px) {
-  .exp-interlude :deep(.exp-dock > header h2) {
-    font-size: 1.13em;
-  }
-  .exp-interlude :deep(.exp-dock > header button) {
-    padding-inline: 8px;
   }
 }
 </style>

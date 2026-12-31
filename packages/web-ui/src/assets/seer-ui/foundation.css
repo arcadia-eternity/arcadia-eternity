@@ -1,0 +1,181 @@
+@font-face {
+  font-family: 'Seer ZongYi';
+  src: url('../fonts/zongyi.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Seer LingXin';
+  src: url('../fonts/lingxin.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --seer-title: 'Seer ZongYi', 'Microsoft YaHei', sans-serif;
+  --seer-number: 'Seer LingXin', 'Arial Black', sans-serif;
+  --seer-body: 'Microsoft YaHei', 'PingFang SC', 'Seer ZongYi', sans-serif;
+  --seer-ink: #040d1c;
+  --seer-deep: #040e1f;
+  --seer-text: #e6faff;
+  --seer-sub: #a5c9db;
+  --seer-cyan: #4ce8f7;
+  --seer-light: #66ffff;
+  --seer-rim: #33e1ff;
+  --seer-gold: #ffd24a;
+  --seer-green: #92ff38;
+  --seer-red: #ff657f;
+  --seer-rule: #225067;
+  --seer-sheen: linear-gradient(164deg, #e9f9ff31, #d7f6ff08 46%, transparent 46.4%);
+}
+.seer-ui {
+  font-family: var(--seer-body);
+  color: var(--seer-text);
+  font-synthesis: none;
+}
+
+/* 01_Surface • SurfaceWindowSteel9S / SurfaceFrameMetallic9S.
+ * The 1px steel bevel and the top reflection have a fixed thickness at every size. */
+.seer-window,
+.el-dialog.seer-window {
+  isolation: isolate;
+  --seer-surface: var(--seer-ink);
+  --seer-wash: linear-gradient(#f0f0f519, transparent 90px);
+  background: var(--seer-wash), var(--seer-surface);
+  color: var(--seer-text);
+  border: 1px solid #10161b;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 1px #e7ebed,
+    inset 0 0 0 3px #55606f,
+    inset 0 0 0 4px #10161b,
+    0 2px 12px #0009;
+  padding: 5px;
+}
+.seer-window--metal,
+.el-dialog.seer-window--metal {
+  --seer-wash:
+    linear-gradient(#01708caa, #042c46aa 15px, transparent 45px), linear-gradient(to top, #0d334650, transparent 32px);
+}
+.seer-tile {
+  border-radius: 7px;
+  background: var(--seer-sheen), linear-gradient(145deg, #172835, #041120 48%, #102f3c);
+  border: 1px solid #305c69;
+  box-shadow: inset 0 1px #ffffff28;
+}
+.seer-inset {
+  background: #020a16e6;
+  border: 1px solid #24627a;
+  box-shadow: inset 0 2px 4px #010510b3;
+  border-radius: 5px;
+}
+
+.seer-scan {
+  background-image: repeating-linear-gradient(transparent 0 9px, var(--seer-scan-ink, #33e1ff16) 9px 10px);
+}
+.seer-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--seer-cyan);
+  border-radius: 999px;
+  padding: 3px 14px;
+  color: var(--seer-cyan);
+  background: #020710;
+}
+/* HeaderTitleNotch / DecoNotchLineTech / SurfaceTextBeam */
+.seer-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 24px/1.2 var(--seer-title);
+  color: var(--seer-light);
+  text-shadow:
+    0 2px 0 #073a5b,
+    0 0 7px #1ccce450;
+  letter-spacing: 0.06em;
+  margin: 0;
+  gap: 12px;
+}
+.seer-title::before,
+.seer-title::after {
+  content: '';
+  flex: 1;
+  height: 14px;
+  background:
+    linear-gradient(to right, transparent, #3ee2f4) bottom left / calc(100% - 27px) 2px,
+    linear-gradient(135deg, transparent 45%, #3ee2f4 46% 54%, transparent 55%) right 15px bottom / 14px 14px,
+    linear-gradient(#3ee2f4 0 0) right top / 16px 2px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #33ebeb58);
+}
+.seer-title::after {
+  transform: scaleX(-1);
+}
+.seer-beam {
+  text-align: center;
+  color: var(--seer-cyan);
+  background:
+    linear-gradient(90deg, transparent, #33f5ff 33% 67%, transparent) top/100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #33f5ff 33% 67%, transparent) bottom/100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #0009 31% 69%, transparent);
+  padding-block: 6px;
+}
+.seer-divider {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(90deg, #33ebeb, #33ebeb0a);
+}
+.seer-ticks {
+  display: inline-block;
+  width: 24px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 9px);
+  color: var(--seer-cyan);
+}
+.seer-trapezoid {
+  background: #11506b;
+  color: var(--seer-light);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 13px 100%);
+  padding: 4px 20px;
+  text-align: center;
+  border-block: 1px solid var(--seer-cyan);
+}
+
+/* 08_Typography • ArtTextTitleSilver / Hero / HoverGreen. Keep body copy unoutlined. */
+.seer-art {
+  --art-top: #f2fdff;
+  --art-mid: #99faff;
+  --art-low: #52d6ff;
+  --art-outline: #064677;
+  display: inline-block;
+  transform: skewX(-11deg);
+  font: 26px/1.27 var(--seer-title);
+  background: linear-gradient(var(--art-top), var(--art-mid) 49%, var(--art-low) 51%, var(--art-mid));
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(1px 0 var(--art-outline)) drop-shadow(-1px 0 var(--art-outline))
+    drop-shadow(0 1px var(--art-outline)) drop-shadow(0 -1px var(--art-outline)) drop-shadow(0 2px #010710);
+}
+.seer-art--silver {
+  --art-mid: #e7eeff;
+  --art-low: #8393aa;
+  --art-outline: #0c162b;
+}
+.seer-art--gold {
+  --art-top: #fffe88;
+  --art-mid: #fff700;
+  --art-low: #ffba00;
+  --art-outline: #b84800;
+}
+.seer-art--orange {
+  --art-top: #ffdc73;
+  --art-mid: #ff9e08;
+  --art-low: #fe6400;
+  --art-outline: #712500;
+}
+.seer-art--green {
+  --art-top: #f1ffda;
+  --art-mid: #cfff91;
+  --art-low: #83f939;
+  --art-outline: #244d07;
+}

@@ -1,7 +1,7 @@
 <template>
   <div class="mb-4 flex flex-wrap items-center gap-2">
     <ElInput
-      class="flex-1"
+      class="seer-textbox flex-1"
       style="min-width: min(100%, 14rem)"
       :model-value="searchQuery"
       clearable

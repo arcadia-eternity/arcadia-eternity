@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import type { PetOrigin } from '@arcadia-eternity/local-profile'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
 import TeamSwitcher from './TeamSwitcher.vue'
@@ -22,7 +23,7 @@ const delegate = usePersonalTeamEditor(() => props.creationOrigin)
       </ol>
       <TeamSwitcher />
       <slot name="environment" />
-      <el-button @click="delegate.exportTeam?.(delegate.team.value)">导出队伍</el-button>
+      <SeerButton @click="delegate.exportTeam?.(delegate.team.value)">导出队伍</SeerButton>
     </el-card>
     <TeamEditor v-else :delegate="delegate" :environment-busy="environmentBusy">
       <template #teams><TeamSwitcher /></template>

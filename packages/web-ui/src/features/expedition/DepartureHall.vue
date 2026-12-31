@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
+import RosterFilters from './RosterFilters.vue'
+import { useRosterIcons } from './useRosterIcons'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
 import HiddenLearning from './HiddenLearning.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
-import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
+import { computed, provide, nextTick, ref, watch } from 'vue'
 
 import {
   starterOptions,
@@ -102,10 +105,8 @@ const roster = computed(() =>
     return { id, s, name: world.name(s.id), price: departureCost(content, props.profile, id) }
   }),
 )
-const elements = computed(() =>
-  Array.from(new Set(roster.value.flatMap(o => effectiveElements(o.s, data.rules?.mechanics?.dualElements)))),
-)
-const prices = computed(() => Array.from(new Set(roster.value.map(o => o.price))).sort((a, b) => a - b))
+const elements = computed(() => roster.value.flatMap(o => effectiveElements(o.s, data.rules?.mechanics?.dualElements)))
+const prices = computed(() => roster.value.map(o => o.price))
 watch(prices, values => {
   if (fee.value && fee.value !== 'available' && !values.includes(Number(fee.value))) fee.value = ''
 })
@@ -136,36 +137,8 @@ function clearFilters() {
   fee.value = ''
   capturedOnly.value = false
 }
-function elementName(id: string) {
-  return gameplayName('element', id, data.getElement(id)?.name)
-}
 
-// Acquire icons through the shared PetIcon lease only for the visible rows and their immediate neighbours.
-const visible = shallowReactive(new Set<string>())
-const observer =
-  typeof IntersectionObserver === 'undefined'
-    ? undefined
-    : new IntersectionObserver(
-        entries => {
-          for (const e of entries) {
-            const id = (e.target as HTMLElement).dataset.family!
-            if (!e.target.isConnected) continue
-            if (e.isIntersecting) visible.add(id)
-            else visible.delete(id)
-          }
-        },
-        { rootMargin: '160px' },
-      )
-const vRosterIcon: ObjectDirective<HTMLElement> = {
-  mounted(el) {
-    observer?.observe(el)
-  },
-  beforeUnmount(el) {
-    observer?.unobserve(el)
-    visible.delete(el.dataset.family!)
-  },
-}
-onBeforeUnmount(() => observer?.disconnect())
+const { vRosterIcon, showIcon } = useRosterIcons('160px')
 
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
@@ -249,17 +222,11 @@ function launch() {
       <div v-if="!compact || hasCaptures" class="filters">
         <template v-if="!compact">
           <label
-            ><Search /><input v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
+            ><Search /><input class="seer-input" v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
           /></label>
-          <SeerSelect v-model="element" aria-label="属性">
-            <option value="">全部属性</option>
-            <option v-for="type in elements" :key="type" :value="type">{{ elementName(type) }}</option>
-          </SeerSelect>
-          <SeerSelect v-model="fee" aria-label="费用">
-            <option value="">全部费用</option>
+          <RosterFilters v-model:element="element" v-model:fee="fee" :elements="elements" :prices="prices">
             <option value="available">可加入</option>
-            <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
-          </SeerSelect>
+          </RosterFilters>
         </template>
         <button class="seer-tab" v-if="hasCaptures" :aria-pressed="capturedOnly" @click="capturedOnly = !capturedOnly">
           已捕捉
@@ -267,7 +234,7 @@ function launch() {
       </div>
       <div v-if="!results.length" class="empty">
         <p>没有符合条件的伙伴</p>
-        <button class="seer-btn seer-btn--reflect" @click="clearFilters">重置筛选</button>
+        <SeerButton variant="reflect" @click="clearFilters">重置筛选</SeerButton>
       </div>
       <div v-else ref="grid" class="roster seer-scroll" role="group" aria-label="已收集精灵">
         <button
@@ -283,7 +250,7 @@ function launch() {
           <b>{{ o.price }}</b>
           <Check v-if="team.includes(o.id)" class="joined" />
           <PartnerArt v-if="compact" :species="o.s.id" /><PetIcon
-            v-else-if="!observer || visible.has(o.id)"
+            v-else-if="showIcon(o.id)"
             :species="data.getSpecies(o.s.id)"
             :id="o.s.num"
           />
@@ -398,13 +365,13 @@ function launch() {
             </button>
             <div v-if="pendingUnlock === skill" class="unlock seer-inset seer-scan">
               <ExpeditionSkill :content="content" :move="skill" />
-              <button
-                class="seer-btn seer-btn--gold"
+              <SeerButton
+                variant="reflect" tone="gold"
                 :disabled="busy || !unlock.canExecute(profile, [current, skill])"
                 @click="emit('profile', unlock.execute(profile, [current, skill]))"
               >
                 {{ entry.candy < price ? '还差 ' + (price - entry.candy) + ' 颗糖果' : '确认解锁 · 糖果 −' + price }}
-              </button>
+              </SeerButton>
             </div>
           </template>
         </HiddenLearning>
@@ -455,13 +422,13 @@ function launch() {
         </template>
         <span v-for="n in 6 - team.length" :key="n" aria-hidden="true"></span>
       </div>
-      <button
-        class="launch seer-btn seer-btn--gold"
+      <SeerButton
+        variant="reflect" tone="gold" class="launch"
         :disabled="busy || !team.length || cost > budget || team.some(id => !hasOpeningMove(id))"
         @click="launch"
       >
         出发
-      </button>
+      </SeerButton>
     </footer>
   </section>
 </template>

@@ -3,12 +3,12 @@
     <div class="lobby-container mx-auto w-full max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
       <div class="seer-lobby-head mb-4 flex items-center justify-between gap-3">
         <h1 class="seer-title grow">对战大厅</h1>
-        <el-button
+        <SeerButton
           v-if="localServer.available"
           data-testid="start-local-server-button"
           :disabled="localServer.busy"
           @click="startLocalServer"
-          >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</el-button
+          >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</SeerButton
         >
       </div>
 
@@ -21,27 +21,25 @@
         <h2 class="seer-section-label mb-4 flex items-center gap-2">
           <el-icon><User /></el-icon>私人房间
         </h2>
-        <button
+        <SeerButton
           v-if="privateRoomStore.currentRoom"
-          type="button"
-          class="seer-btn seer-btn--gold w-full"
+          variant="reflect" tone="gold" class="w-full"
           @click="goToCurrentRoom"
         >
           回到房间 ({{ privateRoomStore.currentRoom.config.roomCode }})
-        </button>
+        </SeerButton>
         <p v-else-if="matchmaking.waiting" class="text-sm text-(--seer-sub) text-left">
           取消普通匹配后，可以创建或加入私人房间。
         </p>
         <div v-else class="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-4">
-          <button
-            type="button"
-            class="seer-btn seer-btn--reflect"
+          <SeerButton
+            variant="reflect"
             :disabled="!canJoin"
             @click="openCreateRoomDialog"
             data-testid="create-private-room-button"
           >
             创建私人房间
-          </button>
+          </SeerButton>
           <form class="flex flex-wrap items-center gap-2" @submit.prevent="joinRoom">
             <el-input
               v-model="joinRoomCode"
@@ -49,7 +47,7 @@
               aria-label="房间码"
               maxlength="6"
               size="large"
-              class="min-w-24 flex-1"
+              class="seer-textbox min-w-24 flex-1"
               data-testid="join-room-code-input"
             />
             <el-input
@@ -57,17 +55,17 @@
               placeholder="房间密码（选填）"
               aria-label="房间密码（选填）"
               size="large"
-              class="min-w-40 flex-1"
+              class="seer-textbox min-w-40 flex-1"
               show-password
             />
-            <button
-              type="submit"
-              class="seer-btn seer-btn--gold"
+            <SeerButton
+              native-type="submit"
+              variant="reflect" tone="gold"
               :disabled="!canJoin || !joinRoomCode"
               data-testid="join-private-room-button"
             >
               加入
-            </button>
+            </SeerButton>
             <button
               type="button"
               class="seer-btn seer-btn--clear"
@@ -110,9 +108,9 @@
     >
       <el-form :model="roomConfig" label-width="100px">
         <el-form-item label="房间密码">
-          <el-input v-model="roomConfig.password" placeholder="留空为公开房间" show-password />
+          <el-input class="seer-textbox" v-model="roomConfig.password" placeholder="留空为公开房间" show-password />
         </el-form-item>
-        <RoomBattleOptions v-model="battleMode" />
+        <RoomBattleOptions v-model="battleMode" v-model:transport="roomConfig.p2pTransport" />
         <el-form-item label="对战环境">
           <div class="w-full">
             <SeerSelect
@@ -133,7 +131,7 @@
             </SeerSelect>
             <p v-if="environmentsError" class="text-xs text-(--seer-gold) mt-2" role="status">
               环境列表暂不可用。
-              <el-button link type="primary" @click="loadEnvironments">重试</el-button>
+              <SeerButton link type="primary" @click="loadEnvironments">重试</SeerButton>
             </p>
             <p
               v-if="hasPeerEnvironments && battleMode === 'server'"
@@ -154,20 +152,12 @@
           @busy="onPersonalBusy"
           @error="message => ElMessage.error(message)"
         />
-        <el-form-item v-if="battleMode === 'p2p'" label="P2P 传输">
-          <el-radio-group v-model="roomConfig.p2pTransport">
-            <el-radio value="auto">自动</el-radio>
-            <el-radio value="webrtc">WebRTC</el-radio>
-            <el-radio value="relay">Relay</el-radio>
-          </el-radio-group>
-        </el-form-item>
       </el-form>
 
       <template #footer>
-        <button type="button" class="seer-btn seer-btn--reflect" @click="showCreateRoomDialog = false">取消</button>
-        <button
-          type="button"
-          class="seer-btn seer-btn--gold"
+        <SeerButton variant="reflect" @click="showCreateRoomDialog = false">取消</SeerButton>
+        <SeerButton
+          variant="reflect" tone="gold"
           data-testid="confirm-create-private-room-button"
           :disabled="
             switchingServer ||
@@ -179,13 +169,14 @@
           @click="createRoom"
         >
           创建
-        </button>
+        </SeerButton>
       </template>
     </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
 import { computed, ref, shallowRef, watch } from 'vue'

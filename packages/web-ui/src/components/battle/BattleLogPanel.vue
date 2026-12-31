@@ -80,13 +80,36 @@ watch(
         <BattleGlyph name="expand" />
       </button>
     </header>
-    <div data-testid="battle-log-list" ref="logContainerRef" class="battle-log__list" role="log" aria-label="战斗记录">
+    <div
+      data-testid="battle-log-list"
+      ref="logContainerRef"
+      class="battle-log__list seer-scroll-compact"
+      role="log"
+      aria-label="战斗记录"
+    >
       <p v-if="!formattedMessages.length" class="battle-log__empty">等待战斗开始</p>
       <BattleLogEntry v-for="(msg, index) in formattedMessages" :key="msg.receivedAt + index" :message="msg" />
     </div>
   </section>
 </template>
 <style scoped>
+.battle-summary {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e6fbff;
+  border-bottom: 1px solid #25778d;
+  font-size: 13px;
+}
+.battle-summary:before {
+  content: '›';
+  color: #6ff;
+  margin-right: 8px;
+}
 .battle-log {
   position: relative;
   height: 100%;
@@ -135,8 +158,7 @@ watch(
   min-height: 0;
   overflow: auto;
   padding: 0 12px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--battle-line) transparent;
+  --seer-scroll-thumb: var(--battle-line);
 }
 .battle-log__empty {
   color: var(--battle-muted);

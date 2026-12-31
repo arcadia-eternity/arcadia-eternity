@@ -4,7 +4,7 @@
     tabindex="0"
     :aria-label="getItemName()"
     class="dex-entry min-w-0 cursor-pointer"
-    :class="type"
+    :class="[type, { 'seer-bag-skill': skill, critical: skill?.category === Category.Climax, 'seer-inset': type === 'marks' }]"
     @keydown.enter.self="$emit('click', item)"
     @click="$emit('click', item)"
   >
@@ -33,44 +33,24 @@
     </div>
 
     <!-- 技能卡片 -->
-    <div v-else-if="type === 'skills'" class="space-y-3">
-      <!-- 技能头部 -->
-      <div class="flex items-center justify-between">
-        <ElementIcon :element="(item as SkillSchemaType).element" class="w-6 h-6" />
-        <div class="text-xs text-(--seer-text) seer-inset px-2 py-1 rounded text-[10px] sm:text-xs">
-          {{ getCategoryName() }}
-        </div>
+    <div v-else-if="skill" class="grid h-full grid-rows-[auto_1fr_auto] gap-2">
+      <div class="flex items-center gap-2">
+        <ElementIcon :element="skill.element" class="size-6 shrink-0" />
+        <h3 class="dex-name">{{ getItemName() }}</h3>
+        <span class="ml-auto shrink-0 text-xs text-(--seer-gold)">{{ getCategoryName() }}</span>
       </div>
-
-      <!-- 技能名称 -->
-      <h3 class="dex-name text-sm sm:text-base">
-        {{ getItemName() }}
-      </h3>
-
-      <!-- 技能描述 -->
       <ContentDescription
-        v-if="getSkillDescription()"
-        class="text-xs text-(--seer-text) line-clamp-2 leading-relaxed text-[11px] sm:text-xs"
+        class="text-xs leading-relaxed text-(--seer-text)"
         namespace="skill"
-        :content-id="item.id"
+        :content-id="skill.id"
         :fallback="getSkillDescription()"
-        :context="{ skill: item }"
+        :context="{ skill }"
       />
-
-      <!-- 技能属性 -->
-      <div class="grid grid-cols-2 gap-1 sm:gap-2 text-[10px] sm:text-xs">
-        <div class="text-(--seer-text)">
-          <span class="text-(--seer-sub)">威力:</span> {{ (item as SkillSchemaType).power || '-' }}
-        </div>
-        <div class="text-(--seer-text)">
-          <span class="text-(--seer-sub)">命中:</span> {{ (item as SkillSchemaType).accuracy }}%
-        </div>
-        <div class="text-(--seer-text)">
-          <span class="text-(--seer-sub)">怒气:</span> {{ (item as SkillSchemaType).rage }}
-        </div>
-        <div class="text-(--seer-text)">
-          <span class="text-(--seer-sub)">优先:</span> {{ (item as SkillSchemaType).priority || 0 }}
-        </div>
+      <div class="seer-move-metrics seer-move-metrics--four">
+        <span>威力 <b>{{ skill.power || '—' }}</b></span>
+        <span>命中 <b>{{ skill.accuracy }}%</b></span>
+        <span>怒气 <b>{{ skill.rage }}</b></span>
+        <span>优先 <b>{{ skill.priority ?? 0 }}</b></span>
       </div>
     </div>
 
@@ -113,11 +93,12 @@
         namespace="mark"
         :content-id="item.id"
         :fallback="getMarkDescription()"
-        :context="{ mark: item }"
+        :context="{ mark: item, stack: 'N' }"
       />
 
       <!-- 印记属性 -->
       <div class="col-span-2 space-y-1 text-xs">
+        <div v-if="getMarkDescription().includes('{stack}')" class="text-(--seer-sub)">N 为印记层数</div>
         <div v-if="markConfig?.duration !== undefined" class="text-(--seer-text)">
           <span class="text-(--seer-sub)">持续:</span>
           {{ formatMarkDuration(markConfig.duration, markConfig.durationClock, markConfig.persistent) ?? '永久' }}
@@ -131,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { effectiveElements } from '@arcadia-eternity/const'
+import { Category, effectiveElements } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
 import ResourceImage from '@/components/ResourceImage.vue'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'
@@ -149,12 +130,12 @@ const { i18next } = useTranslation()
 const data = useGameDataStore()
 const resourceStore = useResourceStore()
 
-// 创建markdown实例
 
 const props = defineProps<{
   item: SpeciesSchemaType | SkillSchemaType | MarkSchemaType
   type: 'species' | 'skills' | 'marks'
 }>()
+const skill = computed(() => props.type === 'skills' ? props.item as SkillSchemaType : undefined)
 const markConfig = computed(() => (props.type === 'marks' ? (props.item as MarkSchemaType).config : undefined))
 const durationRule = computed(() => {
   const config = markConfig.value
@@ -256,17 +237,11 @@ function onImageError() {
   color: var(--seer-text);
   outline-offset: 2px;
 }
-.dex-entry:not(.species) {
-  padding: 13px;
-  border: 1px solid var(--seer-rule);
-  border-radius: 5px;
-  background: var(--seer-deep);
-}
-.skills {
-  box-shadow: inset 0 2px var(--seer-cyan);
+.skills .dex-name {
+  color: var(--edge);
 }
 .marks {
-  box-shadow: inset 0 2px #cf9bff;
+  padding: 12px;
 }
 .dex-entry:is(:hover, :focus-visible):not(.species),
 .species:is(:hover, :focus-visible) .seer-avatar-frame {

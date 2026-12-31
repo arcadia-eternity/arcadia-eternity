@@ -21,7 +21,7 @@
       </ul>
     </section>
     <slot name="environment" />
-    <el-button @click="exportFullStorage()">导出仓库与队伍</el-button>
+    <SeerButton @click="exportFullStorage()">导出仓库与队伍</SeerButton>
   </el-card>
   <div v-else class="seer-storage seer-scan seer-controls min-h-screen">
     <header :inert="environmentBusy" class="seer-storage-head">
@@ -77,7 +77,7 @@
               <div class="flex items-center justify-between">
                 <h2 class="seer-section-label">队伍管理</h2>
                 <div class="flex items-center space-x-3">
-                  <button :disabled="!petStorage.canEdit" @click="createNewTeam" class="seer-btn seer-btn--gold">
+                  <SeerButton :disabled="!petStorage.canEdit" @click="createNewTeam" variant="reflect" tone="gold">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         stroke-linecap="round"
@@ -87,8 +87,8 @@
                       />
                     </svg>
                     新建队伍
-                  </button>
-                  <button :disabled="!petStorage.canEdit" @click="importTeam" class="seer-btn seer-btn--reflect">
+                  </SeerButton>
+                  <SeerButton :disabled="!petStorage.canEdit" @click="importTeam" variant="reflect">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         stroke-linecap="round"
@@ -98,7 +98,7 @@
                       />
                     </svg>
                     导入队伍
-                  </button>
+                  </SeerButton>
                 </div>
               </div>
             </div>
@@ -312,154 +312,21 @@
                   <!-- 队伍精灵 -->
                   <div :inert="environmentBusy" class="grid grid-cols-3 md:grid-cols-6 gap-2 seer-storage-rack">
                     <!-- 队伍精灵列表 -->
-                    <el-tooltip
+                    <StoragePetCard
                       v-for="pet in team.pets"
                       :key="pet.id"
-                      placement="top"
-                      :show-after="500"
-                      :hide-after="0"
-                      popper-class="pet-tooltip seer-popper-tip"
-                    >
-                      <template #content>
-                        <div class="pet-tooltip-content">
-                          <div class="flex items-center space-x-3 mb-2">
-                            <PetIcon
-                              :skin-id="pet.skinId"
-                              :id="gameDataStore.getSpecies(pet.species)?.num"
-                              :species="gameDataStore.getSpecies(pet.species)"
-                              :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                              class="w-12 h-12"
-                            />
-                            <div>
-                              <div class="font-semibold text-white">{{ pet.name }}</div>
-                              <div class="text-(--seer-sub) text-sm">
-                                {{ getSpeciesName(pet.species) }}
-                              </div>
-                              <div class="text-(--seer-sub) text-xs">等级 {{ pet.level }}</div>
-                            </div>
-                          </div>
-                          <div class="grid grid-cols-2 gap-2 text-xs">
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">体力:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'hp') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">攻击:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'atk') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">防御:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'def') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">特攻:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'spa') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">特防:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'spd') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span class="text-(--seer-sub)">速度:</span>
-                              <span class="text-white font-medium">{{ computePetStat(pet, 'spe') }}</span>
-                            </div>
-                          </div>
-                          <div class="mt-2 pt-2 border-t border-(--seer-rule) flex justify-between text-xs">
-                            <span class="text-(--seer-sub)">
-                              性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
-                            </span>
-                            <span class="text-(--seer-sub)">
-                              性别: <span class="text-white">{{ getGenderText(pet) }}</span>
-                            </span>
-                          </div>
-                          <div
-                            v-if="pet.skills && pet.skills.length > 0"
-                            class="mt-2 pt-2 border-t border-(--seer-rule)"
-                          >
-                            <div class="text-(--seer-sub) text-xs mb-1">技能配招:</div>
-                            <div class="flex flex-wrap gap-1">
-                              <span
-                                v-for="skillId in pet.skills"
-                                :key="skillId"
-                                class="inline-block px-2 py-1 bg-[#123244] text-(--seer-light) text-xs rounded"
-                              >
-                                {{ getSkillName(skillId) }}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </template>
-                      <div
-                        :ref="
-                          el => {
-                            if (el) setupPetInteraction(el, pet, petStorage.teams.indexOf(team))
-                          }
-                        "
-                        class="seer-storage-card group touch-manipulation"
-                      >
-                        <div class="flex flex-col items-center space-y-1">
-                          <div class="seer-avatar-frame seer-storage-portrait">
-                            <PetIcon
-                              :skin-id="pet.skinId"
-                              :id="gameDataStore.getSpecies(pet.species)?.num"
-                              :species="gameDataStore.getSpecies(pet.species)"
-                              :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                              class="seer-storage-art"
-                            />
-                            <GenderIcon
-                              v-if="effectiveGender(pet) !== undefined"
-                              :gender="effectiveGender(pet)!"
-                              class="seer-storage-gender"
-                            />
-                          </div>
-                          <div class="text-center w-full">
-                            <p class="text-xs sm:text-xs font-medium text-(--seer-text) truncate">{{ pet.name }}</p>
-                            <p class="seer-storage-level">Lv.{{ pet.level }}</p>
-                            <UnresolvedSpecies
-                              v-if="!gameDataStore.getSpecies(pet.species)"
-                              :species="pet.species"
-                              :origin="ownedOrigins.get(pet.id)"
-                            />
-                            <p v-else class="text-xs sm:text-xs text-(--seer-sub) truncate hidden sm:block">
-                              {{ getSpeciesName(pet.species) }}
-                            </p>
-                          </div>
-                          <!-- 移动端显示操作按钮，桌面端悬停显示 -->
-                          <button
-                            @click.stop="handleShowTeamPetContextMenu($event, pet, petStorage.teams.indexOf(team))"
-                            class="seer-storage-more"
-                            aria-label="更多操作"
-                            title="更多操作"
-                          >
-                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                              />
-                            </svg>
-                          </button>
-                        </div>
-                      </div>
-                    </el-tooltip>
+                      :pet="pet"
+                      :origin="ownedOrigins.get(pet.id)"
+                      species-label="responsive"
+                      @menu="showTeamPetContextMenu($event, pet, petStorage.teams.indexOf(team))"
+                      @move="handleMoveToStorage(pet.id, petStorage.teams.indexOf(team))"
+                    />
 
                     <!-- 空槽位 -->
-                    <div
+                    <StorageEmptySlot
                       v-for="n in Math.max(0, 6 - team.pets.length)"
                       :key="`empty-${n}`"
-                      class="seer-storage-empty"
-                      aria-label="空槽位"
-                    >
-                      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                        />
-                      </svg>
-                    </div>
+                    />
                   </div>
                 </div>
               </div>
@@ -491,7 +358,7 @@
                   </span>
                   <!-- 仓库导入导出按钮 -->
                   <div class="flex items-center space-x-2">
-                    <button :disabled="!petStorage.canEdit" @click="importStorage" class="seer-btn seer-btn--reflect">
+                    <SeerButton :disabled="!petStorage.canEdit" @click="importStorage" variant="reflect">
                       <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path
                           stroke-linecap="round"
@@ -501,10 +368,10 @@
                         />
                       </svg>
                       导入仓库
-                    </button>
+                    </SeerButton>
                     <!-- 导出下拉菜单 -->
                     <el-dropdown popper-class="seer-menu" @command="handleExportCommand">
-                      <button class="seer-btn seer-btn--reflect">
+                      <SeerButton variant="reflect">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path
                             stroke-linecap="round"
@@ -517,7 +384,7 @@
                         <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                         </svg>
-                      </button>
+                      </SeerButton>
                       <template #dropdown>
                         <el-dropdown-menu>
                           <el-dropdown-item command="exportFull">导出完整仓库</el-dropdown-item>
@@ -539,7 +406,7 @@
                   placeholder="搜索精灵名称或种族..."
                   clearable
                   size="small"
-                  class="w-full"
+                  class="seer-textbox w-full"
                 >
                   <template #prefix>
                     <svg class="w-4 h-4 text-(--seer-sub)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -577,9 +444,9 @@
                 </div>
 
                 <!-- 等级范围筛选 -->
-                <div class="flex items-center space-x-2">
+                <div class="level-filter">
                   <label class="text-xs font-medium text-(--seer-sub) w-12 flex-shrink-0">等级:</label>
-                  <div class="flex items-center space-x-1 flex-1 min-w-0">
+                  <div class="level-range">
                     <el-input-number
                       v-model="filters.levelMin"
                       :min="1"
@@ -587,8 +454,7 @@
                       size="small"
                       controls-position="right"
                       placeholder="最低"
-                      class="flex-1 min-w-0"
-                      style="max-width: calc(50% - 8px)"
+                      class="seer-stepper"
                     />
                     <span class="text-(--seer-sub) flex-shrink-0">-</span>
                     <el-input-number
@@ -598,8 +464,7 @@
                       size="small"
                       controls-position="right"
                       placeholder="最高"
-                      class="flex-1 min-w-0"
-                      style="max-width: calc(50% - 8px)"
+                      class="seer-stepper"
                     />
                   </div>
                 </div>
@@ -636,7 +501,7 @@
                     <el-option label="特防" value="spd" />
                     <el-option label="速度" value="spe" />
                   </el-select>
-                  <el-button size="small" @click="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'" class="px-2">
+                  <SeerButton size="small" @click="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'" class="px-2">
                     <svg
                       v-if="sortOrder === 'asc'"
                       class="w-4 h-4"
@@ -659,7 +524,7 @@
                         d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"
                       />
                     </svg>
-                  </el-button>
+                  </SeerButton>
                 </div>
 
                 <!-- 清除筛选按钮 -->
@@ -707,136 +572,15 @@
 
               <!-- 仓库精灵列表 -->
               <div v-else class="grid grid-cols-2 sm:grid-cols-2 gap-2 sm:gap-3">
-                <el-tooltip
+                <StoragePetCard
                   v-for="pet in paginatedPets"
                   :key="pet.id"
-                  placement="top"
-                  :show-after="500"
-                  :hide-after="0"
-                  popper-class="pet-tooltip seer-popper-tip"
-                >
-                  <template #content>
-                    <div class="pet-tooltip-content">
-                      <div class="flex items-center space-x-3 mb-2">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="w-12 h-12"
-                        />
-                        <div>
-                          <div class="font-semibold text-white">{{ pet.name }}</div>
-                          <div class="text-(--seer-sub) text-sm">
-                            {{ getSpeciesName(pet.species) }}
-                          </div>
-                          <div class="text-(--seer-sub) text-xs">等级 {{ pet.level }}</div>
-                        </div>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">体力:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'hp') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">攻击:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'atk') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">防御:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'def') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特攻:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spa') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特防:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spd') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">速度:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spe') }}</span>
-                        </div>
-                      </div>
-                      <div class="mt-2 pt-2 border-t border-(--seer-rule) flex justify-between text-xs">
-                        <span class="text-(--seer-sub)">
-                          性格:
-                          <span class="text-white">{{ getNatureText(pet.nature) }}</span>
-                        </span>
-                        <span class="text-(--seer-sub)">
-                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
-                        </span>
-                      </div>
-                      <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-(--seer-rule)">
-                        <div class="text-(--seer-sub) text-xs mb-1">技能配招:</div>
-                        <div class="flex flex-wrap gap-1">
-                          <span
-                            v-for="skillId in pet.skills"
-                            :key="skillId"
-                            class="inline-block px-2 py-1 bg-[#123244] text-(--seer-light) text-xs rounded"
-                          >
-                            {{ getSkillName(skillId) }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                  <div
-                    :ref="
-                      el => {
-                        if (el) setupPetInteraction(el, pet)
-                      }
-                    "
-                    class="seer-storage-card group touch-manipulation"
-                  >
-                    <div class="flex flex-col items-center space-y-1">
-                      <div class="seer-avatar-frame seer-storage-portrait">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="seer-storage-art"
-                        />
-                        <GenderIcon
-                          v-if="effectiveGender(pet) !== undefined"
-                          :gender="effectiveGender(pet)!"
-                          class="seer-storage-gender"
-                        />
-                      </div>
-                      <div class="text-center w-full">
-                        <p class="text-xs sm:text-xs font-medium text-(--seer-text) truncate">{{ pet.name }}</p>
-                        <p class="seer-storage-level">Lv.{{ pet.level }}</p>
-                        <UnresolvedSpecies
-                          v-if="!gameDataStore.getSpecies(pet.species)"
-                          :species="pet.species"
-                          :origin="ownedOrigins.get(pet.id)"
-                        />
-                        <p v-else class="text-xs sm:text-xs text-(--seer-sub) truncate hidden sm:block">
-                          {{ getSpeciesName(pet.species) }}
-                        </p>
-                      </div>
-
-                      <!-- 移动端显示操作按钮，桌面端悬停显示 -->
-                      <button
-                        @click.stop="handleShowContextMenu($event, pet)"
-                        class="seer-storage-more"
-                        aria-label="更多操作"
-                        title="更多操作"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </el-tooltip>
+                  :pet="pet"
+                  :origin="ownedOrigins.get(pet.id)"
+                  species-label="responsive"
+                  @menu="showContextMenu($event, pet)"
+                  @move="handleAddToCurrentTeam(pet)"
+                />
               </div>
 
               <!-- 仓库分页 -->
@@ -869,152 +613,26 @@
               <!-- 当前队伍精灵 -->
               <div class="grid grid-cols-3 lg:grid-cols-2 gap-2 min-h-[100px]">
                 <!-- 队伍精灵列表 -->
-                <el-tooltip
+                <StoragePetCard
                   v-for="pet in petStorage.teams[petStorage.currentTeamIndex]?.pets || []"
                   :key="pet.id"
-                  placement="top"
-                  :show-after="500"
-                  :hide-after="0"
-                  popper-class="pet-tooltip seer-popper-tip"
-                >
-                  <template #content>
-                    <div class="pet-tooltip-content">
-                      <div class="flex items-center space-x-3 mb-2">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="w-12 h-12"
-                        />
-                        <div>
-                          <div class="font-semibold text-white">{{ pet.name }}</div>
-                          <div class="text-(--seer-sub) text-sm">
-                            {{ getSpeciesName(pet.species) }}
-                          </div>
-                          <div class="text-(--seer-sub) text-xs">等级 {{ pet.level }}</div>
-                        </div>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">体力:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'hp') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">攻击:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'atk') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">防御:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'def') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特攻:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spa') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特防:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spd') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">速度:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spe') }}</span>
-                        </div>
-                      </div>
-                      <div class="mt-2 pt-2 border-t border-(--seer-rule) flex justify-between text-xs">
-                        <span class="text-(--seer-sub)">
-                          性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
-                        </span>
-                        <span class="text-(--seer-sub)">
-                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
-                        </span>
-                      </div>
-                      <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-(--seer-rule)">
-                        <div class="text-(--seer-sub) text-xs mb-1">技能配招:</div>
-                        <div class="flex flex-wrap gap-1">
-                          <span
-                            v-for="skillId in pet.skills"
-                            :key="skillId"
-                            class="inline-block px-2 py-1 bg-[#123244] text-(--seer-light) text-xs rounded"
-                          >
-                            {{ getSkillName(skillId) }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                  <div
-                    :ref="
-                      el => {
-                        if (el) setupPetInteraction(el, pet, petStorage.currentTeamIndex)
-                      }
-                    "
-                    class="seer-storage-card group touch-manipulation"
-                  >
-                    <div class="flex flex-col items-center space-y-1">
-                      <div class="seer-avatar-frame seer-storage-portrait">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="seer-storage-art"
-                        />
-                        <GenderIcon
-                          v-if="effectiveGender(pet) !== undefined"
-                          :gender="effectiveGender(pet)!"
-                          class="seer-storage-gender"
-                        />
-                      </div>
-                      <div class="text-center w-full">
-                        <p class="text-xs font-medium text-(--seer-text) truncate">{{ pet.name }}</p>
-                        <p class="seer-storage-level">Lv.{{ pet.level }}</p>
-                        <UnresolvedSpecies
-                          v-if="!gameDataStore.getSpecies(pet.species)"
-                          :species="pet.species"
-                          :origin="ownedOrigins.get(pet.id)"
-                        />
-                      </div>
-                      <!-- 操作按钮 -->
-                      <button
-                        @click.stop="handleShowTeamPetContextMenu($event, pet, petStorage.currentTeamIndex)"
-                        class="seer-storage-more"
-                        aria-label="更多操作"
-                        title="更多操作"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </el-tooltip>
+                  :pet="pet"
+                  :origin="ownedOrigins.get(pet.id)"
+                  species-label="hidden"
+                  @menu="showTeamPetContextMenu($event, pet, petStorage.currentTeamIndex)"
+                  @move="handleMoveToStorage(pet.id, petStorage.currentTeamIndex)"
+                />
 
                 <!-- 空槽位 -->
-                <div
+                <StorageEmptySlot
                   v-for="n in Math.max(
                     0,
                     resolveEnvironmentTeam(gameDataStore.rules).maxSize -
                       (petStorage.teams[petStorage.currentTeamIndex]?.pets.length || 0),
                   )"
                   :key="`empty-${n}`"
-                  class="seer-storage-empty"
-                  aria-label="空槽位"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                    />
-                  </svg>
-                </div>
+                  small
+                />
               </div>
             </div>
           </div>
@@ -1032,7 +650,7 @@
                   </span>
                   <!-- 仓库导入导出按钮 -->
                   <div class="flex items-center space-x-2">
-                    <button :disabled="!petStorage.canEdit" @click="importStorage" class="seer-btn seer-btn--reflect">
+                    <SeerButton :disabled="!petStorage.canEdit" @click="importStorage" variant="reflect">
                       <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path
                           stroke-linecap="round"
@@ -1042,10 +660,10 @@
                         />
                       </svg>
                       导入仓库
-                    </button>
+                    </SeerButton>
                     <!-- 导出下拉菜单 -->
                     <el-dropdown popper-class="seer-menu" @command="handleExportCommand">
-                      <button class="seer-btn seer-btn--reflect">
+                      <SeerButton variant="reflect">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path
                             stroke-linecap="round"
@@ -1058,7 +676,7 @@
                         <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                         </svg>
-                      </button>
+                      </SeerButton>
                       <template #dropdown>
                         <el-dropdown-menu>
                           <el-dropdown-item command="exportFull">导出完整仓库</el-dropdown-item>
@@ -1081,7 +699,7 @@
                     placeholder="搜索精灵名称或种族..."
                     clearable
                     size="small"
-                    class="w-full"
+                    class="seer-textbox w-full"
                   >
                     <template #prefix>
                       <svg class="w-4 h-4 text-(--seer-sub)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1128,7 +746,7 @@
                     <el-option label="特防" value="spd" />
                     <el-option label="速度" value="spe" />
                   </el-select>
-                  <el-button size="small" @click="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'" class="px-2">
+                  <SeerButton size="small" @click="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'" class="px-2">
                     <svg
                       v-if="sortOrder === 'asc'"
                       class="w-4 h-4"
@@ -1151,16 +769,16 @@
                         d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"
                       />
                     </svg>
-                  </el-button>
+                  </SeerButton>
                 </div>
               </div>
 
               <!-- 第二行筛选器 -->
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+              <div class="storage-filter-row mt-4">
                 <!-- 等级范围筛选 -->
-                <div class="flex items-center space-x-2">
+                <div class="level-filter">
                   <label class="text-xs font-medium text-(--seer-sub) w-12 flex-shrink-0">等级:</label>
-                  <div class="flex items-center space-x-1 flex-1">
+                  <div class="level-range">
                     <el-input-number
                       v-model="filters.levelMin"
                       :min="1"
@@ -1168,7 +786,7 @@
                       size="small"
                       controls-position="right"
                       placeholder="最低"
-                      class="flex-1"
+                      class="seer-stepper"
                     />
                     <span class="text-(--seer-sub)">-</span>
                     <el-input-number
@@ -1178,13 +796,13 @@
                       size="small"
                       controls-position="right"
                       placeholder="最高"
-                      class="flex-1"
+                      class="seer-stepper"
                     />
                   </div>
                 </div>
 
                 <!-- 性别筛选 -->
-                <div class="flex items-center space-x-2">
+                <div class="flex flex-1 basis-56 min-w-0 items-center space-x-2">
                   <label class="text-xs font-medium text-(--seer-sub) w-12 flex-shrink-0">性别:</label>
                   <el-select
                     v-bind="seerSelect"
@@ -1202,7 +820,7 @@
                 </div>
 
                 <!-- 清除筛选按钮 -->
-                <div class="flex justify-end">
+                <div class="ml-auto flex justify-end">
                   <button type="button" class="seer-tab" @click="clearFilters">清除筛选</button>
                 </div>
               </div>
@@ -1252,135 +870,15 @@
                   viewMode === 'storage' ? 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-7' : 'grid-cols-2',
                 ]"
               >
-                <el-tooltip
+                <StoragePetCard
                   v-for="pet in paginatedPets"
                   :key="pet.id"
-                  placement="top"
-                  :show-after="500"
-                  :hide-after="0"
-                  popper-class="pet-tooltip seer-popper-tip"
-                >
-                  <template #content>
-                    <div class="pet-tooltip-content">
-                      <div class="flex items-center space-x-3 mb-2">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="w-12 h-12"
-                        />
-                        <div>
-                          <div class="font-semibold text-white">{{ pet.name }}</div>
-                          <div class="text-(--seer-sub) text-sm">
-                            {{ getSpeciesName(pet.species) }}
-                          </div>
-                          <div class="text-(--seer-sub) text-xs">等级 {{ pet.level }}</div>
-                        </div>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">体力:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'hp') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">攻击:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'atk') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">防御:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'def') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特攻:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spa') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">特防:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spd') }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                          <span class="text-(--seer-sub)">速度:</span>
-                          <span class="text-white font-medium">{{ computePetStat(pet, 'spe') }}</span>
-                        </div>
-                      </div>
-                      <div class="mt-2 pt-2 border-t border-(--seer-rule) flex justify-between text-xs">
-                        <span class="text-(--seer-sub)">
-                          性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
-                        </span>
-                        <span class="text-(--seer-sub)">
-                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
-                        </span>
-                      </div>
-                      <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-(--seer-rule)">
-                        <div class="text-(--seer-sub) text-xs mb-1">技能配招:</div>
-                        <div class="flex flex-wrap gap-1">
-                          <span
-                            v-for="skillId in pet.skills"
-                            :key="skillId"
-                            class="inline-block px-2 py-1 bg-[#123244] text-(--seer-light) text-xs rounded"
-                          >
-                            {{ getSkillName(skillId) }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                  <div
-                    :ref="
-                      el => {
-                        if (el) setupPetInteraction(el, pet)
-                      }
-                    "
-                    class="seer-storage-card group touch-manipulation"
-                  >
-                    <div class="flex flex-col items-center space-y-1">
-                      <div class="seer-avatar-frame seer-storage-portrait">
-                        <PetIcon
-                          :skin-id="pet.skinId"
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="seer-storage-art"
-                        />
-                        <GenderIcon
-                          v-if="effectiveGender(pet) !== undefined"
-                          :gender="effectiveGender(pet)!"
-                          class="seer-storage-gender"
-                        />
-                      </div>
-                      <div class="text-center w-full">
-                        <p class="text-xs font-medium text-(--seer-text) truncate">{{ pet.name }}</p>
-                        <p class="seer-storage-level">Lv.{{ pet.level }}</p>
-                        <UnresolvedSpecies
-                          v-if="!gameDataStore.getSpecies(pet.species)"
-                          :species="pet.species"
-                          :origin="ownedOrigins.get(pet.id)"
-                        />
-                        <p v-else class="text-xs text-(--seer-sub) truncate">
-                          {{ getSpeciesName(pet.species) }}
-                        </p>
-                      </div>
-
-                      <!-- 操作按钮 -->
-                      <button
-                        @click.stop="handleShowContextMenu($event, pet)"
-                        class="seer-storage-more"
-                        aria-label="更多操作"
-                        title="更多操作"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </el-tooltip>
+                  :pet="pet"
+                  :origin="ownedOrigins.get(pet.id)"
+                  species-label="always"
+                  @menu="showContextMenu($event, pet)"
+                  @move="handleAddToCurrentTeam(pet)"
+                />
               </div>
 
               <!-- 仓库分页 -->
@@ -1540,10 +1038,10 @@
       <div class="space-y-4">
         <div>
           <h4 class="text-sm font-medium text-(--seer-text) mb-2">导入模式</h4>
-          <el-radio-group v-model="importOptions.mode">
-            <el-radio value="merge">合并模式</el-radio>
-            <el-radio value="replace">替换模式</el-radio>
-          </el-radio-group>
+          <div class="seer-choices" role="radiogroup" aria-label="导入模式">
+            <label class="seer-tab"><input v-model="importOptions.mode" type="radio" name="importOptions.mode" value="merge" />合并模式</label>
+            <label class="seer-tab"><input v-model="importOptions.mode" type="radio" name="importOptions.mode" value="replace" />替换模式</label>
+          </div>
           <p class="text-xs text-(--seer-sub) mt-1">
             合并模式：将导入的数据添加到现有数据中<br />
             替换模式：清空现有数据，使用导入的数据替换
@@ -1578,15 +1076,14 @@
 
       <template #footer>
         <div class="flex justify-end space-x-3">
-          <button type="button" class="seer-btn seer-btn--reflect" @click="cancelImport">取消</button>
-          <button
-            type="button"
-            class="seer-btn seer-btn--gold"
+          <SeerButton variant="reflect" @click="cancelImport">取消</SeerButton>
+          <SeerButton
+            variant="reflect" tone="gold"
             @click="confirmImport"
             :disabled="!petStorage.canEdit || (!importOptions.importStorage && !importOptions.importTeams)"
           >
             确认导入
-          </button>
+          </SeerButton>
         </div>
       </template>
     </SeerDialog>
@@ -1639,13 +1136,16 @@
 </style>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
 import GenderIcon from '@/components/GenderIcon.vue'
 import { seerSelect } from '@/components/seerSelect'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { gameplayName } from '@/i18n/environment'
-import { ref, computed, nextTick, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
-import { onLongPress, useEventListener } from '@vueuse/core'
+import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
+import StoragePetCard from '@/components/team/StoragePetCard.vue'
+import StorageEmptySlot from '@/components/team/StorageEmptySlot.vue'
+import { useStoragePetDisplay } from '@/components/team/useStoragePetDisplay'
 import { usePetStorageStore } from '../stores/petStorage'
 import { useGameDataStore } from '../stores/gameData'
 import { useTranslation } from 'i18next-vue'
@@ -1662,6 +1162,7 @@ import { validateBasicTeam } from '@/utils/basicTeamValidation'
 
 const petStorage = usePetStorageStore()
 const gameDataStore = useGameDataStore()
+const { effectiveGender, getNatureText, getSpeciesName, getSkillName } = useStoragePetDisplay()
 defineProps<{ unavailable: string; environmentBusy: boolean }>()
 const { i18next } = useTranslation()
 
@@ -1709,117 +1210,6 @@ const handleExportCommand = (command: string) => {
   }
 }
 
-// 简化的移动端交互处理
-const handleMobileTap = (pet: PetSchemaType, teamIndex?: number) => {
-  console.log('移动端长按处理 - 显示上下文菜单', pet.name, '时间:', Date.now())
-  if (!isMobile()) return
-
-  const syntheticEvent = {
-    preventDefault: () => {},
-    clientX: window.innerWidth / 2,
-    clientY: window.innerHeight / 2,
-  } as MouseEvent
-
-  if (teamIndex !== undefined) {
-    console.log('显示队伍精灵上下文菜单')
-    handleShowTeamPetContextMenu(syntheticEvent, pet, teamIndex)
-  } else {
-    console.log('显示仓库精灵上下文菜单')
-    handleShowContextMenu(syntheticEvent, pet)
-  }
-}
-
-// 简化的双击处理
-const handleDoubleTap = (pet: PetSchemaType, teamIndex?: number) => {
-  if (teamIndex === undefined) handleAddToCurrentTeam(pet)
-  else handleMoveToStorage(pet.id, teamIndex)
-}
-
-// 用于跟踪已设置交互的元素，避免重复设置
-const interactionElements = new WeakSet<HTMLElement>()
-
-// 设置精灵交互 - 直接在元素上设置事件
-const setupPetInteraction = (
-  element: Element | ComponentPublicInstance | null,
-  pet: PetSchemaType,
-  teamIndex?: number,
-) => {
-  // 类型检查，确保是 HTMLElement
-  if (!element || !(element instanceof HTMLElement)) {
-    return
-  }
-
-  // 如果已经设置过交互，直接返回
-  if (interactionElements.has(element)) {
-    return
-  }
-
-  // 标记为已设置
-  interactionElements.add(element)
-
-  // 长按处理 - 显示上下文菜单
-  onLongPress(
-    element,
-    () => {
-      console.log('长按触发 - 显示上下文菜单', pet.name, '时间:', Date.now())
-      handleMobileTap(pet, teamIndex)
-      // 添加触觉反馈
-      if (navigator.vibrate) {
-        navigator.vibrate(50)
-      }
-    },
-    { delay: 600 },
-  )
-
-  // 双击处理 - 移动精灵
-  let clickCount = 0
-  let clickTimer: ReturnType<typeof setTimeout> | null = null
-
-  useEventListener(element, 'click', () => {
-    if (!isMobile()) {
-      // 桌面端不处理点击
-      return
-    }
-
-    clickCount++
-
-    if (clickCount === 1) {
-      clickTimer = setTimeout(() => {
-        // 单击 - 不做任何操作，让 tooltip 自然显示
-        clickCount = 0
-      }, 300)
-    } else if (clickCount === 2) {
-      // 双击 - 移动精灵
-      if (clickTimer) {
-        clearTimeout(clickTimer)
-        clickTimer = null
-      }
-      console.log('移动端双击 - 移动精灵', pet.name)
-      handleDoubleTap(pet, teamIndex)
-      clickCount = 0
-    }
-  })
-
-  // 桌面端双击处理
-  useEventListener(element, 'dblclick', () => {
-    if (!isMobile()) {
-      handleDoubleTap(pet, teamIndex)
-    }
-  })
-
-  // 桌面端右键菜单
-  useEventListener(element, 'contextmenu', e => {
-    if (!isMobile()) {
-      e.preventDefault()
-      if (teamIndex !== undefined) {
-        handleShowTeamPetContextMenu(e as MouseEvent, pet, teamIndex)
-      } else {
-        handleShowContextMenu(e as MouseEvent, pet)
-      }
-    }
-  })
-}
-
 // 响应式状态
 const showHelp = ref(false)
 const editingIndex = ref(-1)
@@ -1863,16 +1253,6 @@ const storagePagination = ref({
 // 右键菜单状态已移动到组合式函数中
 
 // 精灵详情状态已移动到组合式函数中
-
-// 统一的交互处理系统已简化，不再需要复杂的配置接口
-
-// 映射对象
-const genderMap = {
-  [Gender.Fusion]: '合体',
-  [Gender.Male]: '雄性',
-  [Gender.Female]: '雌性',
-  [Gender.NoGender]: '无性别',
-}
 
 // 计算属性
 const totalTeamPets = computed(() => {
@@ -2280,14 +1660,6 @@ const handleTeamDoubleClick = (index: number) => {
 
 // 导入队伍函数已移动到组合式函数中
 
-// 检测是否为移动设备
-const isMobile = () => {
-  return (
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-    window.innerWidth <= 768
-  )
-}
-
 // 精灵操作函数已移动到组合式函数中，但需要包装以处理缓存清理
 const handleMoveToStorage = (petId: string, teamIndex: number) => {
   moveToStorage(
@@ -2307,14 +1679,6 @@ const handleAddToCurrentTeam = (pet: PetSchemaType) => {
       checkAndFixPagination()
     })
   })
-}
-
-const handleShowContextMenu = (event: MouseEvent, pet: PetSchemaType) => {
-  showContextMenu(event, pet)
-}
-
-const handleShowTeamPetContextMenu = (event: MouseEvent, pet: PetSchemaType, teamIndex: number) => {
-  showTeamPetContextMenu(event, pet, teamIndex)
 }
 
 // 复制队伍
@@ -2353,33 +1717,35 @@ const clearAllData = async () => {
 const computePetStat = (pet: PetSchemaType, stat: StatKey) =>
   buildStatSteps(pet, gameDataStore, [stat])[stat]?.total ?? '—'
 
-// 获取性别文本
-function effectiveGender(pet: PetSchemaType) {
-  return gameDataStore.getSpecies(pet.species)?.genderRatio === 'Fusion' ? Gender.Fusion : pet.gender
-}
-
-const getGenderText = (pet: PetSchemaType) => {
-  const gender = effectiveGender(pet)
-  if (gender === undefined) return '未知'
-  return genderMap[gender] ?? '未知'
-}
-
-// 获取性格文本
-const getNatureText = (id: string) => gameplayName('nature', id, gameDataStore.getNature(id)?.name)
-
-// 获取技能名称
-const getSpeciesName = (speciesId: string) =>
-  gameDataStore.getSpecies(speciesId)
-    ? i18next.t(`${speciesId}.name`, { ns: 'species', nsSeparator: false, defaultValue: speciesId })
-    : `缺失精灵：${speciesId}`
-
-const getSkillName = (skillId: string) =>
-  gameDataStore.getSkill(skillId)
-    ? i18next.t(`${skillId}.name`, { ns: 'skill', nsSeparator: false, defaultValue: skillId })
-    : `缺失技能：${skillId}`
 </script>
 
 <style scoped>
+.storage-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.level-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.level-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.level-range .seer-stepper {
+  width: 100%;
+}
+
 /* 响应式调整 */
 @media (max-width: 1024px) {
   .lg\:col-span-3 {
@@ -2413,12 +1779,4 @@ const getSkillName = (skillId: string) =>
   }
 }
 
-/* 精灵tooltip样式 */
-:global(.pet-tooltip) {
-  max-width: 320px !important;
-}
-
-.pet-tooltip-content {
-  padding: 2px;
-}
 </style>

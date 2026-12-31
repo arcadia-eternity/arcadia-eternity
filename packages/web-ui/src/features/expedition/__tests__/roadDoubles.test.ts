@@ -52,7 +52,7 @@ it('previews both wild opponents and both living openers without leaking opponen
 
   await view.setProps({ current: { ...current, run: standardRewards.grantRelic(current.run, 'scanner') } })
   expect(view.findAll('.path-opponent').map(node => node.attributes('species'))).toEqual(['甲', '乙'])
-  expect(view.findAll('.scan').map(node => node.text())).toEqual(['甲体力4', '乙体力31↑'])
+  expect(view.findAll('.scan').map(node => node.text())).toEqual(['甲体力 4', '乙体力 31↑'])
   await trainer.trigger('click')
   expect(leads()).toEqual([true, false, false, false])
   expect(view.findAll('.path-opponent')).toHaveLength(1)

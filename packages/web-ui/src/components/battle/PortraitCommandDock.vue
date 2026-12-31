@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { type SkillMessage } from '@arcadia-eternity/const'
+import { Setting } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useBattleStore } from '@/stores/battle'
 import { useBattleViewStore } from '@/stores/battleView'
-import { useCommandDock, skillName, skillType, climax, type CommandProps, type CommandEvents } from './commandDock'
+import {
+  useCommandDock,
+  skillLabel,
+  skillName,
+  skillType,
+  climax,
+  type CommandProps,
+  type CommandEvents,
+} from './commandDock'
 import BattleGlyph from './BattleGlyph.vue'
 import GameSettings from './GameSettings.vue'
 import BattleSkinToggle from './BattleSkinToggle.vue'
@@ -21,81 +29,45 @@ const emit = defineEmits<CommandEvents>()
 const settings = useGameSettingStore()
 const store = useBattleStore()
 const view = useBattleViewStore()
-const rage = computed(() => props.switchPreview?.rage ?? store.currentPlayer?.rage ?? 0)
-const maxRage = computed(() => store.currentPlayer?.maxRage ?? 100)
-const teams = computed(() => [
-  {
-    id: 'pets',
-    side: '我方',
-    members: props.pets,
-    active: props.allyActive,
-    alive: props.allyAlive,
-    foe: props.opponents?.find(p => props.enemyActive?.includes(p.id)),
-  },
-  {
-    id: 'opponents',
-    side: '对方',
-    members: props.opponents ?? [],
-    active: props.enemyActive,
-    alive: props.enemyAlive,
-    foe: props.pets.find(p => props.allyActive?.includes(p.id)),
-  },
-])
+const rageSource = computed(() => {
+  const player = store.currentPlayer
+  return player?.activePets?.find(p => p.id === props.actingPet?.id) ?? player
+})
+const rage = computed(() => props.switchPreview?.rage ?? rageSource.value?.rage ?? 0)
+const maxRage = computed(() => rageSource.value?.maxRage ?? 100)
+const { teams, disabled, selectPanel, canSwitch, previewLabel, actorLabel, waitingLabel, skillButtons } =
+  useCommandDock(props, emit)
 const pages = computed(() => {
   const extra = props.tabs ?? []
   return [
     ...extra.filter(t => t.icon !== 'capsule'),
-    { id: 'pets', label: '我方', team: teams.value[0] },
+    teams.value.pets,
     { id: 'skills', label: '战斗', icon: 'fight' as const },
-    ...(props.opponents ? [{ id: 'opponents', label: '对方', team: teams.value[1] }] : []),
+    ...(props.opponents ? [teams.value.opponents] : []),
     ...extra.filter(t => t.icon === 'capsule'),
   ]
 })
 const middle = computed(() => pages.value.findIndex(t => t.id === 'skills'))
-const { disabled, locked, canSwitch } = useCommandDock(props)
 const index = computed(() => pages.value.findIndex(t => t.id === props.panel))
-const detail = ref<{ start: number; side?: number }>()
+const detail = ref<{ start: number; side?: 'pets' | 'opponents' }>()
 const inspected = computed(() => (detail.value?.side === undefined ? undefined : teams.value[detail.value.side]))
-const actor = computed(
-  () =>
-    props.switchPreview?.name ?? props.actingPet?.name ?? props.pets.find(p => props.allyActive?.includes(p.id))?.name,
-)
-const notice = computed(() => {
-  if (props.waiting) return '已提交 · 等待对手'
-  if (props.switchPreview && props.panel === 'skills')
-    return (
-      props.switchPreview.name +
-      ' · ' +
-      (props.switchPreview.rage === undefined ? '怒气待结算' : '预计 ' + props.switchPreview.rage + ' 怒气')
-    )
-  if (props.actingPet) return (props.replacing ? '补位' : '行动') + ' · ' + props.actingPet.name
-  return ''
-})
-function select(i: number) {
-  const id = pages.value[i].id
-  if (!disabled(id)) emit('panel', id)
-}
-function close() {
-  emit('panel')
-}
+const actor = computed(() => props.switchPreview?.name ?? props.actingPet?.name ?? teams.value.opponents.foe?.name)
+const notice = computed(() => waitingLabel.value || previewLabel.value || actorLabel.value)
 watch(
-  () => [props.waiting, props.panel, props.replacing],
+  [() => props.waiting, () => props.panel, () => props.replacing],
   () => {
     detail.value = undefined
   },
 )
-function value(s: SkillMessage, field: 'power' | 'rage') {
-  return props.modifier(s, field)?.currentValue ?? s[field]
-}
-function chargeLabel(s: SkillMessage) {
-  if (rage.value < value(s, 'rage')) return '怒气不足'
-  return locked(s) ? '暂不可用' : '可以释放'
+function chargeLabel(cost: number, unavailable: boolean) {
+  if (rage.value < cost) return '怒气不足'
+  return unavailable ? '暂不可用' : '可以释放'
 }
 </script>
 <template>
   <section class="portrait-dock" data-testid="battle-command-dock" :inert="!!detail">
     <div class="latest" @click.self="view.openLogDetail()">
-      <BattleLogPanel compact /><span v-if="notice" role="status">{{ notice }}</span
+      <BattleLogPanel compact /><span v-if="notice" class="battle-actor" role="status">{{ notice }}</span
       ><BattleGlyph name="log" />
     </div>
     <nav class="battle-tabs" aria-label="切换面板">
@@ -105,7 +77,7 @@ function chargeLabel(s: SkillMessage) {
           class="fight-tab"
           :aria-pressed="panel === 'skills'"
           :disabled="disabled('skills')"
-          @click="select(middle)"
+          @click="selectPanel('skills')"
         >
           <BattleGlyph name="fight" />战斗
         </button>
@@ -116,80 +88,73 @@ function chargeLabel(s: SkillMessage) {
               :aria-pressed="panel === tab.id"
               :disabled="disabled(tab.id)"
               :aria-label="tab.id === 'pets' ? '换宠' : tab.id === 'opponents' ? '对方精灵' : tab.label"
-              @click="select(i)"
+              @click="selectPanel(tab.id)"
             >
               <BattleGlyph v-if="'icon' in tab" :name="tab.icon" />{{ tab.label }}
-              <small v-if="'team' in tab"
-                >{{ tab.team.alive ?? tab.team.members.filter(p => p.currentHp > 0).length }}/{{
-                  tab.team.members.length
-                }}</small
-              >
+              <small v-if="'members' in tab">
+                {{ tab.alive ?? tab.members.filter(p => p.currentHp > 0).length }}/{{ tab.members.length }}
+              </small>
             </button>
           </template>
         </div>
       </template>
     </nav>
-    <PortraitPager :index="index" :count="pages.length" class="commands" @select="select">
+    <PortraitPager :index="index" :count="pages.length" class="commands" @select="selectPanel(pages[$event].id)">
       <div v-for="(tab, i) in pages" :key="tab.id" class="command-page" :inert="index !== i" :aria-hidden="index !== i">
         <div v-if="tab.id === 'skills'" class="skills">
           <div
-            v-for="(s, j) in skills"
-            :key="s.id"
+            v-for="(button, j) in skillButtons"
+            :key="button.skill.id"
             class="card"
             :class="{
-              ultimate: climax(s),
-              ready: climax(s) && !locked(s),
-              weak: effectiveness(s) < 1,
-              strong: effectiveness(s) > 1,
+              ultimate: climax(button.skill),
+              ready: climax(button.skill) && !button.disabled,
+              weak: button.typeEffectiveness < 1,
+              strong: button.typeEffectiveness > 1,
             }"
           >
             <RageWater
-              v-if="climax(s)"
+              v-if="climax(button.skill)"
+              :class="{ subdued: button.disabled && rage >= maxRage }"
               :charge="rage / maxRage"
               :active="i === index && !detail && !view.showLogDetail && !store.isBattleEnd"
             />
             <button
               class="cast"
               data-testid="skill-button"
-              :data-skill-id="s.id"
-              :data-skill-base-id="s.baseId"
-              :disabled="locked(s)"
-              :aria-label="
-                skillName(s) +
-                ' · ' +
-                skillType(s) +
-                ' · 威力 ' +
-                s.power +
-                ' · 怒气 ' +
-                s.rage +
-                ' · 命中 ' +
-                s.accuracy
-              "
-              @click="emit('skill', s.id)"
+              :data-skill-id="button.skill.id"
+              :data-skill-base-id="button.skill.baseId"
+              :disabled="button.disabled"
+              :aria-label="skillLabel(button.skill)"
+              @click="emit('skill', button.skill.id)"
             >
               <span class="element"
-                ><span class="orb"><ElementIcon :element="s.element" :size="climax(s) ? 28 : 30" /></span
-                >{{ climax(s) ? '必杀' : skillType(s) }}</span
+                ><span class="orb"
+                  ><ElementIcon :element="button.skill.element" :size="climax(button.skill) ? 28 : 30" /></span
+                >{{ climax(button.skill) ? '必杀' : skillType(button.skill) }}</span
               >
               <span class="skill-data">
-                <strong>{{ skillName(s) }}</strong>
+                <strong>{{ skillName(button.skill) }}</strong>
                 <span
-                  >威力 <b>{{ value(s, 'power') }}</b></span
+                  >威力 <b>{{ button.powerModifierInfo?.currentValue ?? button.skill.power }}</b></span
                 ><span
-                  >怒气 <b>{{ value(s, 'rage') }}</b></span
+                  >怒气 <b>{{ button.rageModifierInfo?.currentValue ?? button.skill.rage }}</b></span
                 >
               </span>
-              <span v-if="climax(s)" class="charge"
-                >{{ chargeLabel(s) }}<small>{{ rage }} / {{ maxRage }}</small></span
+              <span v-if="climax(button.skill)" class="charge"
+                >{{ chargeLabel(button.rageModifierInfo?.currentValue ?? button.skill.rage, button.disabled)
+                }}<small>{{ rage }} / {{ maxRage }}</small></span
               >
             </button>
-            <button class="info" :aria-label="skillName(s) + '详情'" @click="detail = { start: j }"><i>i</i></button>
+            <button class="info" :aria-label="skillName(button.skill) + '详情'" @click="detail = { start: j }">
+              <i>i</i>
+            </button>
           </div>
         </div>
-        <div v-else-if="'team' in tab" class="pets">
-          <div v-for="(pet, j) in tab.team.members" :key="pet.id" class="card">
+        <div v-else-if="'members' in tab" class="pets">
+          <div v-for="(pet, j) in tab.members" :key="pet.id" class="card">
             <PetEdgeGlow
-              v-if="tab.team.active?.includes(pet.id) && pet.currentHp > 0"
+              v-if="tab.active?.includes(pet.id) && pet.currentHp > 0"
               :active="
                 i === index &&
                 !detail &&
@@ -204,26 +169,33 @@ function chargeLabel(s: SkillMessage) {
               @click="
                 canSwitch(tab.id, pet.id)
                   ? emit('pet', pet.id)
-                  : (detail = { start: j, side: tab.id === 'pets' ? 0 : 1 })
+                  : (detail = { start: j, side: tab.id })
               "
             >
-              <PortraitPet :pet="pet" :foe="tab.team.foe" />
+              <PortraitPet :pet="pet" :foe="tab.foe" />
             </button>
             <button
               class="info"
               :aria-label="(pet.isUnknown ? '未知精灵' : pet.name) + '详情'"
-              @click="detail = { start: j, side: tab.id === 'pets' ? 0 : 1 }"
+              @click="detail = { start: j, side: tab.id }"
             >
               <i>i</i>
             </button>
           </div>
         </div>
-        <div v-else class="extra" :inert="disabled(tab.id)"><slot name="extra" :tab="tab.id" :close="close" /></div>
+        <div v-else class="extra" :inert="disabled(tab.id)"><slot name="extra" :tab="tab.id" :close="selectPanel" /></div>
       </div>
     </PortraitPager>
     <footer>
-      <GameSettings><BattleSkinToggle v-if="!hideSkins" /></GameSettings>
-      <button data-testid="do-nothing-button" :disabled="!canWait || waiting" @click="emit('wait')">
+      <GameSettings>
+        <template #trigger="{ show }">
+          <button type="button" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="show">
+            <Setting aria-hidden="true" />设置
+          </button>
+        </template>
+        <BattleSkinToggle v-if="!hideSkins" />
+      </GameSettings>
+      <button data-testid="do-nothing-button" :disabled="!canWait" @click="emit('wait')">
         <BattleGlyph name="wait" />空过
       </button>
       <button title="战斗日志" aria-label="战斗日志" @click="view.openLogDetail()">
@@ -261,7 +233,7 @@ function chargeLabel(s: SkillMessage) {
       :start="detail.start"
       :team="inspected?.members"
       :foe="inspected?.foe"
-      :side="inspected?.side"
+      :side="inspected?.label"
       :skills="skills"
       :actor="actor"
       @close="detail = undefined"
@@ -273,7 +245,7 @@ function chargeLabel(s: SkillMessage) {
   position: absolute;
   inset: auto 0 0;
   margin: auto;
-  width: min(100%, 390px);
+  width: min(100%, var(--portrait-width));
   z-index: 70;
   height: var(--dock-height);
   display: grid;
@@ -309,7 +281,7 @@ button:focus-visible {
   background: linear-gradient(#043452, #05111f 68%);
   border-bottom: 1px solid #20546b;
 }
-.latest :deep(.battle-summary) {
+.latest > .battle-summary {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -353,8 +325,7 @@ button:focus-visible {
   position: relative;
 }
 .battle-tabs button,
-footer button,
-.portrait-dock footer > :deep(button.gear) {
+footer button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -410,11 +381,9 @@ footer > button:not(:first-child):before {
   height: 21px;
 }
 .commands {
+  --page-peek: 16px;
   margin: 1px 0 2px;
   justify-content: center;
-}
-.commands :deep(.strip) {
-  width: calc(100% - 32px);
 }
 .command-page {
   flex: none;
@@ -442,7 +411,7 @@ footer > button:not(:first-child):before {
   grid-auto-rows: 82px;
 }
 .skills:has(.ultimate:nth-child(5):last-child) {
-  grid-template-rows: repeat(2, minmax(80px, 1fr)) minmax(56px, 0.73fr);
+  grid-template-rows: repeat(2, minmax(70px, 1fr)) minmax(54px, 0.73fr);
 }
 .pets {
   grid-auto-rows: calc((100% - 14px) / 3);
@@ -577,6 +546,9 @@ footer button:disabled,
 .ultimate {
   grid-column: 1/-1;
 }
+.ultimate .subdued {
+  opacity: 0.35;
+}
 .ultimate.ready {
   border-color: #97ffff;
   box-shadow:
@@ -651,7 +623,6 @@ footer button:disabled,
   --portrait-size: 46px;
   display: grid;
   grid-template-columns: var(--portrait-size) minmax(0, 1fr);
-  grid-template-rows: 22px 18px 5px;
   align-content: center;
   align-items: center;
   column-gap: 8px;
@@ -660,36 +631,6 @@ footer button:disabled,
   height: 100%;
   text-align: left;
   text-shadow: 1px 1px #000;
-}
-.team-member:has(.rates) {
-  grid-template-rows: 22px 18px 5px 20px;
-}
-.team-member :deep(.face) {
-  grid-area: 1 / 1 / -1;
-}
-.team-member :deep(.name) {
-  margin-right: 19px;
-  font-size: 15px;
-}
-.team-member :deep(.hp) {
-  white-space: nowrap;
-}
-.team-member :deep(.rates) {
-  grid-area: 4 / 2;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  font:
-    bold 11px/14px Arial,
-    sans-serif;
-}
-.team-member :deep(.rates span + span) {
-  padding-left: 7px;
-  border-left: 1px solid #396179;
-}
-.team-member :deep(.rates svg) {
-  width: 13px;
-  height: 13px;
 }
 .extra {
   height: 100%;
@@ -700,17 +641,12 @@ footer {
   border-top: 1px solid #40758c;
   background: linear-gradient(#17334b, #081422 50%, #050f1e);
 }
-footer > button,
-.portrait-dock footer > :deep(button.gear) {
+footer > button {
   flex: 1;
   color: #73e5f6;
   height: 100%;
 }
-footer > :deep(.gear:after) {
-  content: '设置';
-}
-footer > button svg,
-footer > :deep(.gear svg) {
+footer > button svg {
   width: 19px;
   height: 19px;
 }
@@ -724,6 +660,10 @@ footer .escape {
   right: 3px;
   display: flex;
   color: #4ce8f7;
+}
+.battle-portrait.battle-doubles .portrait-tools {
+  top: 0;
+  bottom: auto;
 }
 .portrait-tools button {
   width: 33px;
@@ -740,12 +680,5 @@ footer .escape {
 .portrait-tools svg {
   width: 19px;
   height: 19px;
-}
-
-footer > :deep(button.gear) {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
 }
 </style>

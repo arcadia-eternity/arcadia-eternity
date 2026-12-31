@@ -42,7 +42,8 @@ vi.mock('@/stores/matchmaking', () => ({ useMatchmakingStore: () => ({ waiting: 
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => battleClient }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ invalidationReason: null }) }))
 vi.mock('@/utils/env', () => ({ isDesktop: false }))
-vi.mock('element-plus', () => ({
+vi.mock('element-plus', async importOriginal => ({
+  ...(await importOriginal<typeof import('element-plus')>()),
   ElMessage: { error: vi.fn(), success: vi.fn() },
   ElMessageBox: { confirm: (...args: unknown[]) => confirmSwitch(...args) },
 }))

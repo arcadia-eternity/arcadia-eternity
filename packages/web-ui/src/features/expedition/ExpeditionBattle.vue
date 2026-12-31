@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import './archive.css'
 import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
 import { swfPlayerKey } from '@/composition/swfPlayer'
@@ -357,7 +358,7 @@ onBeforeUnmount(() => {
       fullscreen
       interactive
     >
-      <button class="battle-control" @click="farewell = false">继续</button>
+      <button class="battle-control seer-glass-surface" @click="farewell = false">继续</button>
     </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
@@ -420,7 +421,7 @@ onBeforeUnmount(() => {
         <Teleport to="body">
           <dialog ref="chart" class="battle-theme field-book" aria-label="属性克制表" @close="chartOpen = false">
             <header>
-              <button @click="chart?.close()">返回战斗</button>
+              <SeerButton variant="glass" @click="chart?.close()">返回战斗</SeerButton>
               <h1>属性克制表</h1>
             </header>
             <ExpeditionTypeChart v-if="chartOpen" :initial="opponentPet?.element" />
@@ -522,6 +523,22 @@ onBeforeUnmount(() => {
   font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.battle-portrait .expedition-progress progress {
+  display: none;
+}
+.battle-portrait .expedition-progress {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+.battle-portrait.battle-doubles .expedition-progress {
+  font-size: 12px;
+  gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .chart-open {
   pointer-events: auto;

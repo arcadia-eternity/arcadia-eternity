@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import ContentDescription from '@/components/ContentDescription'
+import ContentDescription from './ContentDescription'
 import MarkIcon from '@/components/MarkIcon.vue'
-import Tooltip from '@/components/battle/Tooltip.vue'
+import SeerTooltip from './SeerTooltip.vue'
 import { descriptionMarkKind } from '@/i18n/richDescription'
 import { useGameDataStore } from '@/stores/gameData'
 import { formatMarkDuration } from '@/utils/markDuration'
-import { emblemDescription, emblemName } from './labels'
+import { contentText } from '@/i18n/serverContent'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; nested?: boolean }>()
 const data = useGameDataStore()
 const mark = computed(() => data.getMark(props.id))
-const description = computed(() => emblemDescription(props.id))
+const name = computed(() => contentText('mark', props.id, 'name'))
+const kind = computed(() => descriptionMarkKind(mark.value?.tags))
+const description = computed(() => contentText('mark', props.id, 'description'))
 const facts = computed(() => {
   const config = mark.value?.config
   const parts: string[] = []
@@ -27,27 +29,24 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <Tooltip :key="id" portal flip-above preview-on-tap>
+  <span v-if="nested" :data-description-kind="kind">{{ name }}</span>
+  <SeerTooltip v-else :key="id" class="seer-reference" portal flip-above preview-on-tap>
     <template #trigger>
-      <span class="exp-mark" :data-description-kind="descriptionMarkKind(mark?.tags)" tabindex="0" @click.stop>
-        <MarkIcon v-if="mark" :mark-id="id" :size="18" />{{ emblemName(id) }}
+      <span class="seer-mark-reference" :data-description-kind="kind" tabindex="0" @click.stop>
+        <MarkIcon v-if="mark" :mark="mark" />{{ name }}
       </span>
     </template>
-    <strong>{{ emblemName(id) }}</strong>
-    <ContentDescription
-      class="mark-effect"
-      namespace="mark"
-      :content-id="id"
-      :fallback="description"
-      :context="{ mark, stack: 'N' }"
-      :depth="2"
-    />
+    <strong>{{ name }}</strong>
+    <ContentDescription namespace="mark" :content-id="id" :context="{ mark }" nested />
     <div v-if="facts.length" class="mark-facts">{{ facts.join(' · ') }}</div>
-  </Tooltip>
+  </SeerTooltip>
 </template>
 
 <style scoped>
-.exp-mark {
+.seer-reference {
+  display: inline-block;
+}
+.seer-mark-reference {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
@@ -57,26 +56,26 @@ const facts = computed(() => {
   font-weight: 650;
   border-bottom: 1px dotted currentColor;
 }
-.exp-mark[data-description-kind='status'] {
+.seer-mark-reference[data-description-kind='status'] {
   color: #ffbc86;
 }
-.mark-effect :deep([data-description-kind='markName']) {
-  color: #8feaff;
-}
-.mark-effect :deep([data-description-kind='status']) {
-  color: #ffbc86;
-}
-.mark-facts {
-  margin-top: 0.4em;
-  font-size: 0.88em;
-  color: #a5defc;
+.seer-mark-reference :deep(img) {
+  width: 1em !important;
+  height: 1em !important;
+  min-height: 0 !important;
+  object-fit: contain;
 }
 @media (pointer: coarse) {
-  .exp-mark {
+  .seer-mark-reference {
     padding: 0.25em 0.35em;
     min-height: 2rem;
     background: rgb(255 255 255 / 9%);
     border-radius: 0.4em;
   }
+}
+.mark-facts {
+  margin-top: 0.4em;
+  font-size: 0.88em;
+  color: #a5defc;
 }
 </style>

@@ -27,7 +27,7 @@ const rows = computed(() => {
 })
 </script>
 <template>
-  <section class="pet-attributes">
+  <section class="pet-attributes seer-scroll-compact">
     <header><PortraitPet :pet="pet" :side="side === 'left' ? '我方' : '对方'" /></header>
     <h3>{{ i18next.t('stats.title', { ns: 'webui' }) }}</h3>
     <dl v-if="rows.length">

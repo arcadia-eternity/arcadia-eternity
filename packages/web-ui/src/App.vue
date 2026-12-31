@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen flex flex-col" :style="{ '--site-navigation-height': compactNavigation ? '56px' : '60px' }">
+  <div class="app-shell flex flex-col" :style="{ '--site-navigation-height': compactNavigation ? '56px' : '60px' }">
     <!-- 移动端优先的导航栏 - 固定置顶 -->
     <header class="site-navigation seer-navigation seer-controls" :class="compactNavigation ? 'h-14' : 'h-15'">
       <div class="seer-nav-brand">
@@ -12,7 +12,7 @@
           <Menu aria-hidden="true" />
         </button>
         <div class="relative">
-          <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="seer-nav-logo" />
+          <img src="@/assets/app/eternity.webp" alt="阿卡迪亚永恒" class="seer-nav-logo" />
           <MediaPreloadIndicator />
         </div>
       </div>
@@ -30,13 +30,13 @@
         </button>
       </nav>
       <div class="compact-navigation-actions seer-nav-actions">
-        <button
+        <SeerButton
           v-if="!compactNavigation && !isStaticMode && privateRoomStore?.currentRoom"
-          class="seer-btn seer-btn--reflect"
+          variant="reflect"
           @click="handleRoomButtonClick"
         >
           房间 {{ privateRoomStore.currentRoom.config.roomCode }}
-        </button>
+        </SeerButton>
         <ConnectionStatus v-if="!isStaticMode" />
         <span
           v-if="!isStaticMode && battleClientStore.isConnected"
@@ -46,9 +46,9 @@
           <User aria-hidden="true" />
           {{ serverState.serverState.onlinePlayers }}
         </span>
-        <button v-if="installPrompt && spaciousNavigation" class="seer-btn seer-btn--reflect" @click="installApp">
+        <SeerButton v-if="installPrompt && spaciousNavigation" variant="reflect" @click="installApp">
           安装应用
-        </button>
+        </SeerButton>
         <button
           class="seer-btn seer-btn--clear seer-nav-icon"
           :aria-label="compactNavigation ? '游戏设置' : '设置'"
@@ -72,7 +72,7 @@
     >
       <span role="status">{{ matchmaking.statusLabel }}</span>
       <router-link :to="{ name: 'Lobby' }" class="text-(--seer-light) underline">查看匹配</router-link>
-      <el-button size="small" :disabled="matchmaking.canceling" @click="matchmaking.cancel">取消匹配</el-button>
+      <SeerButton size="small" :disabled="matchmaking.canceling" @click="matchmaking.cancel">取消匹配</SeerButton>
     </aside>
 
     <!-- 移动端侧边菜单 -->
@@ -85,7 +85,7 @@
     >
       <div class="seer-nav-drawer seer-scan">
         <header>
-          <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" />
+          <img src="@/assets/app/eternity.webp" alt="阿卡迪亚永恒" />
           <button class="seer-btn seer-btn--close" aria-label="关闭导航" @click="showMobileMenu = false"></button>
         </header>
         <nav aria-label="全部导航">
@@ -102,17 +102,17 @@
           </RouterLink>
         </nav>
         <footer>
-          <button
+          <SeerButton
             v-if="!isStaticMode && privateRoomStore?.currentRoom"
-            class="seer-btn seer-btn--reflect"
+            variant="reflect"
             @click="handleRoomButtonClick"
           >
             房间 {{ privateRoomStore.currentRoom.config.roomCode }}
-          </button>
-          <button class="seer-btn seer-btn--reflect" @click="openMobileSettings">
+          </SeerButton>
+          <SeerButton variant="reflect" @click="openMobileSettings">
             <Setting aria-hidden="true" /> 游戏设置
-          </button>
-          <button v-if="installPrompt" class="seer-btn seer-btn--reflect" @click="installApp">安装应用</button>
+          </SeerButton>
+          <SeerButton v-if="installPrompt" variant="reflect" @click="installApp">安装应用</SeerButton>
           <VersionInfo />
         </footer>
       </div>
@@ -130,9 +130,9 @@
         <el-tabs v-model="activeSettingTab" :stretch="true">
           <!-- 账户管理标签页 -->
           <el-tab-pane v-if="!isStaticMode" label="账户" name="account">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item label="账户管理">
-                <el-button
+                <SeerButton
                   type="primary"
                   :size="isMobile ? 'large' : 'default'"
                   @click="navigateToAccount"
@@ -140,14 +140,14 @@
                 >
                   <el-icon class="mr-2"><User /></el-icon>
                   管理账户信息
-                </el-button>
+                </SeerButton>
               </el-form-item>
             </el-form>
           </el-tab-pane>
 
           <!-- 游戏设置标签页 -->
           <el-tab-pane label="游戏" name="game">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item label="背景图片">
                 <SeerSelect v-model="gameDraft.background" class="w-full">
                   <option value="random">随机</option>
@@ -178,7 +178,7 @@
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch v-model="audio.musicMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
+                  <label class="seer-field"><input v-model="audio.musicMute" type="checkbox" class="seer-switch" aria-label="音乐静音" />静音</label>
                 </div>
               </el-form-item>
 
@@ -198,47 +198,47 @@
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch v-model="audio.soundMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
+                  <label class="seer-field"><input v-model="audio.soundMute" type="checkbox" class="seer-switch" aria-label="音效静音" />静音</label>
                 </div>
               </el-form-item>
 
               <el-form-item label="全局静音">
-                <el-switch v-model="gameDraft.mute" :size="isMobile ? 'large' : 'default'" />
+                <input v-model="gameDraft.mute" type="checkbox" class="seer-switch" aria-label="全局静音" />
               </el-form-item>
               <el-form-item><DebugExport /></el-form-item>
             </el-form>
           </el-tab-pane>
 
           <el-tab-pane label="下载源" name="sources">
-            <el-form :label-width="isMobile ? '100px' : '150px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '100px' : '150px'">
               <el-form-item label="使用镜像源">
-                <el-switch v-model="packageSourcesDraft.useMirrors" aria-label="使用镜像源" />
+                <input v-model="packageSourcesDraft.useMirrors" type="checkbox" class="seer-switch" aria-label="使用镜像源" />
               </el-form-item>
               <el-form-item v-if="packageSourcesDraft.useMirrors" label="npm 源" :error="packageSourcesError">
-                <el-input v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
+                <el-input class="seer-textbox" v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
               </el-form-item>
               <el-form-item v-if="isDesktop && packageSourcesDraft.useMirrors" label="npm Git 镜像">
-                <el-input v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
+                <el-input class="seer-textbox" v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
               </el-form-item>
             </el-form>
           </el-tab-pane>
 
           <!-- 战斗日志设置标签页 -->
           <el-tab-pane label="日志" name="battlelog">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item label="日志过滤">
                 <div class="w-full">
                   <!-- 快捷操作按钮 -->
                   <div class="flex gap-2 mb-3">
-                    <el-button @click="gameDraft.resetLogTypesToDefault()" size="small" type="primary" plain>
+                    <SeerButton @click="gameDraft.resetLogTypesToDefault()" size="small" type="primary" plain>
                       默认设置
-                    </el-button>
-                    <el-button @click="gameDraft.showAllLogTypes()" size="small" type="success" plain>
+                    </SeerButton>
+                    <SeerButton @click="gameDraft.showAllLogTypes()" size="small" type="success" plain>
                       显示全部
-                    </el-button>
-                    <el-button @click="gameDraft.hideAllLogTypes()" size="small" type="danger" plain>
+                    </SeerButton>
+                    <SeerButton @click="gameDraft.hideAllLogTypes()" size="small" type="danger" plain>
                       隐藏全部
-                    </el-button>
+                    </SeerButton>
                   </div>
 
                   <!-- 日志类型选择 - 使用折叠面板 -->
@@ -273,8 +273,8 @@
       </div>
 
       <template #footer>
-        <button class="seer-btn seer-btn--reflect" @click="showEditDialog = false">取消</button>
-        <button class="seer-btn seer-btn--gold" @click="handleSave">保存更改</button>
+        <SeerButton variant="reflect" @click="showEditDialog = false">取消</SeerButton>
+        <SeerButton variant="reflect" tone="gold" @click="handleSave">保存更改</SeerButton>
       </template>
     </SeerDialog>
 
@@ -292,11 +292,11 @@
       "
       class="app-update fixed bottom-4 right-4 z-50"
     >
-      <el-button type="primary" @click="applyUpdate">新版本可用，刷新更新</el-button>
+      <SeerButton type="primary" @click="applyUpdate">新版本可用，刷新更新</SeerButton>
     </div>
     <OfflineResources v-if="isStaticMode && $route.name !== 'Management'" />
 
-    <main class="flex-1 min-h-0 overflow-auto relative">
+    <main class="flex-1 min-h-0 overflow-auto relative" :class="{ 'seer-scroll': $route.name !== 'Management' }">
       <router-view v-slot="{ Component }">
         <component :is="Component" class="w-full" :key="String($route.meta.viewKey ?? $route.path)" />
       </router-view>
@@ -319,6 +319,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import DebugExport from '@/components/DebugExport.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
@@ -885,7 +886,6 @@ const logTypeCategories = computed(() => [
 </script>
 
 <style>
-@import 'tailwindcss';
 html,
 body,
 #app {
@@ -963,90 +963,21 @@ body {
 .overflow-auto {
   -webkit-overflow-scrolling: touch;
 }
+</style>
 
-/* 确保主容器不会阻止滚动 */
-main {
-  overflow: auto !important;
-  position: relative !important;
+<style scoped>
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Only the application navigation owns the sticky header layer. */
 .site-navigation {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 40 !important;
+  position: sticky;
+  top: 0;
+  z-index: 40;
 }
 
-/* 确保页面布局正确 */
-.h-screen {
-  height: 100vh !important;
-  height: 100dvh !important; /* 动态视口高度，更适合移动端 */
-}
-
-/* Element Plus 深度选择器样式 - 移动端优化 */
-@media (max-width: 767px) {
-  /* 确保移动端菜单在小屏幕上正常显示 */
-  .el-drawer {
-    max-width: 85vw !important;
-  }
-
-  /* 移动端表单优化 */
-  .mobile-form .el-form-item {
-    margin-bottom: 20px !important;
-  }
-
-  .mobile-form .el-form-item__label {
-    line-height: 1.4 !important;
-    padding-bottom: 8px !important;
-  }
-}
-
-/* 触摸设备优化 */
-@media (hover: none) and (pointer: coarse) {
-  .mobile-menu-btn,
-  .mobile-menu-close,
-  .mobile-menu-item {
-    min-height: 44px; /* iOS 推荐的最小触摸目标 */
-  }
-
-  .mobile-user-btn {
-    min-height: 36px;
-    min-width: 36px;
-  }
-}
-
-/* 日志分类折叠面板样式 */
-.log-categories-collapse {
-  border: none !important;
-}
-
-.log-categories-collapse .el-collapse-item {
-  margin-bottom: 8px !important;
-  border: 1px solid var(--el-border-color-light) !important;
-  border-radius: 8px !important;
-  overflow: hidden !important;
-}
-
-.log-categories-collapse .el-collapse-item__header {
-  background-color: var(--el-fill-color-extra-light) !important;
-  border: none !important;
-  padding: 12px 16px !important;
-  font-weight: 500 !important;
-  font-size: 14px !important;
-}
-
-.log-categories-collapse .el-collapse-item__content {
-  padding: 8px 16px 16px 16px !important;
-  border: none !important;
-  background-color: var(--el-bg-color) !important;
-}
-
-.log-categories-collapse .el-collapse-item__arrow {
-  margin-right: 8px !important;
-}
-</style>
-
-<style scoped>
 .automatic-install {
   position: fixed;
   z-index: 41;
@@ -1065,6 +996,47 @@ main {
   from {
     opacity: 0;
   }
+}
+
+@media (max-width: 767px) {
+  .settings-content :deep(.el-form-item) {
+    margin-bottom: 20px;
+  }
+
+  .settings-content :deep(.el-form-item__label) {
+    line-height: 1.4;
+    padding-bottom: 8px;
+  }
+}
+
+/* 日志分类折叠面板样式 */
+.log-categories-collapse {
+  border: none;
+}
+
+.log-categories-collapse :deep(.el-collapse-item) {
+  margin-bottom: 8px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.log-categories-collapse :deep(.el-collapse-item__header) {
+  background-color: var(--el-fill-color-extra-light);
+  border: none;
+  padding: 12px 16px;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.log-categories-collapse :deep(.el-collapse-item__content) {
+  padding: 8px 16px 16px 16px;
+  border: none;
+  background-color: var(--el-bg-color);
+}
+
+.log-categories-collapse :deep(.el-collapse-item__arrow) {
+  margin-right: 8px;
 }
 
 @media (max-width: 399px) {

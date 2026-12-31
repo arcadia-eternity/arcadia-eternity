@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import { computed, ref } from 'vue'
 import {
@@ -87,9 +88,9 @@ function apply(active: boolean) {
       <div class="controls">
         <span>普通技能 {{ choices.length }} / {{ limit }} · {{ form.name }}倒下时两只同时倒下</span>
         <button class="seer-btn seer-btn--clear" v-if="options.active" type="button" @click="apply(false)">解体</button>
-        <button class="seer-btn seer-btn--gold" type="button" :disabled="!choices.length" @click="apply(true)">
+        <SeerButton variant="reflect" tone="gold" :disabled="!choices.length" @click="apply(true)">
           {{ options.active ? '保存配招' : '合体' }}
-        </button>
+        </SeerButton>
       </div>
     </template>
   </ExpeditionSelection>

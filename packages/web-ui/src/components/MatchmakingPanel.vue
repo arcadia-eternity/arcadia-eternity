@@ -69,33 +69,31 @@
             </dd>
           </div>
         </dl>
-        <button
+        <SeerButton
           v-if="matchmaking.waiting"
-          type="button"
-          class="seer-btn seer-btn--reflect w-full sm:w-auto"
+          variant="reflect" class="w-full sm:w-auto"
           data-testid="cancel-matchmaking-button"
           :disabled="matchmaking.canceling"
           @click="matchmaking.cancel"
         >
           取消匹配
-        </button>
+        </SeerButton>
         <div v-else class="ml-auto flex w-full sm:w-auto">
-          <el-button
+          <SeerButton
             v-if="configurationError || (!loading && !queueEnvironments.length)"
             size="large"
             @click="loadEnvironments()"
-            >重新加载</el-button
+            >重新加载</SeerButton
           >
-          <button
+          <SeerButton
             v-else
-            type="button"
-            class="seer-btn seer-btn--gold start-matching w-full sm:w-auto"
+            variant="reflect" tone="gold" class="start-matching w-full sm:w-auto"
             data-testid="start-matchmaking-button"
             :disabled="loading || !selectedEnvironment || !environmentReady || !teamReady"
             @click="start"
           >
             开始匹配
-          </button>
+          </SeerButton>
         </div>
       </div>
     </div>
@@ -106,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { seerSelect } from '@/components/seerSelect'
 import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'

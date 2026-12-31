@@ -289,7 +289,7 @@ async function importFile(event: Event) {
     aria-label="云存档"
     :disabled="disabled"
     :title="status || '云存档'"
-    class="camp-exit cloud-open"
+    class="camp-exit seer-glass-surface cloud-open"
     :class="{ 'camp-cloud': !toy }"
     @click="open"
   >
@@ -307,8 +307,8 @@ async function importFile(event: Event) {
         恢复到本机 v{{ selected.save.sequence }} 将替换当前进度并暂停自动同步。{{ migrationWarning(selected.losses) }}
       </p>
       <footer>
-        <button @click="selected = undefined">取消</button>
-        <button @click="confirm">确认恢复</button>
+        <button class="seer-glass exp-action" @click="selected = undefined">取消</button>
+        <button class="seer-glass exp-action" @click="confirm">确认恢复</button>
       </footer>
     </template>
     <template v-else-if="fileCandidate">
@@ -318,8 +318,8 @@ async function importFile(event: Event) {
         }}。{{ migrationWarning(fileCandidate.losses) }}
       </p>
       <footer>
-        <button @click="fileCandidate = undefined">取消</button>
-        <button @click="confirm">确认导入</button>
+        <button class="seer-glass exp-action" @click="fileCandidate = undefined">取消</button>
+        <button class="seer-glass exp-action" @click="confirm">确认导入</button>
       </footer>
     </template>
     <template v-else-if="history">
@@ -339,15 +339,15 @@ async function importFile(event: Event) {
           }}
           {{ item.save.campaign.attempts }} 次探索 · {{ expeditionSlots(item.save).length }} 个存档</span
         >
-        <button @click="selected = item">恢复</button>
+        <button class="seer-glass exp-action" @click="selected = item">恢复</button>
         <time>{{ new Date(item.time).toLocaleString() }}</time>
       </section>
     </template>
     <template v-else-if="guest && action === 'migrate'">
       <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。{{ migrationWarning(guest.losses) }}</p>
       <footer>
-        <button @click="action = undefined">取消</button>
-        <button @click="confirm">确认迁移</button>
+        <button class="seer-glass exp-action" @click="action = undefined">取消</button>
+        <button class="seer-glass exp-action" @click="confirm">确认迁移</button>
       </footer>
     </template>
     <p v-else-if="message" role="status">{{ message }}</p>
@@ -372,35 +372,35 @@ async function importFile(event: Event) {
       <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、统计进度和探索存档。</p>
       <p v-else-if="action === 'merge'">合并后将自动同步到云端。</p>
       <footer v-if="action">
-        <button @click="action = undefined">取消</button>
-        <button @click="confirm">
+        <button class="seer-glass exp-action" @click="action = undefined">取消</button>
+        <button class="seer-glass exp-action" @click="confirm">
           {{ action === 'merge' ? '确认合并' : action === 'upload' ? '确认上传' : '确认恢复' }}
         </button>
       </footer>
       <footer v-else>
-        <button v-if="slot.decision === 'merge'" @click="action = 'merge'">合并进度</button>
-        <button @click="action = 'upload'">存入云端</button>
-        <button :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
+        <button class="seer-glass exp-action" v-if="slot.decision === 'merge'" @click="action = 'merge'">合并进度</button>
+        <button class="seer-glass exp-action" @click="action = 'upload'">存入云端</button>
+        <button class="seer-glass exp-action" :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
       </footer>
     </template>
-    <button v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
+    <button class="seer-glass exp-action" v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
     <button
       v-if="toy && store.owner.account !== toyGuest && !history && !action && (!busy || !slot)"
-      class="close"
+      class="close seer-glass exp-action"
       @click="versions"
     >
       本机历史
     </button>
-    <button v-if="!action && !selected && (!busy || !slot)" class="close" @click="close">关闭</button>
+    <button v-if="!action && !selected && (!busy || !slot)" class="close seer-glass exp-action" @click="close">关闭</button>
     <footer v-if="!busy && !selected && !fileCandidate && !action && !history" class="file-actions">
-      <button @click="exportLocal">导出本机存档</button>
-      <button @click="chooseImport">导入存档文件</button>
-      <button :disabled="copyState === 'pending'" @click="copyLocal">复制本机存档</button>
+      <button class="seer-glass exp-action" @click="exportLocal">导出本机存档</button>
+      <button class="seer-glass exp-action" @click="chooseImport">导入存档文件</button>
+      <button class="seer-glass exp-action" :disabled="copyState === 'pending'" @click="copyLocal">复制本机存档</button>
       <span v-if="copyState === 'copied'" role="status">本机存档已复制到剪贴板</span>
       <template v-else-if="typeof copyState === 'object'">
         <span role="status">请长按文本，手动复制存档</span>
-        <textarea ref="copyField" aria-label="本机存档文本" :value="copyState.text" readonly rows="3" />
-        <button @click="selectSave">全选</button>
+        <textarea class="seer-input seer-scroll" ref="copyField" aria-label="本机存档文本" :value="copyState.text" readonly rows="3" />
+        <button class="seer-glass exp-action" @click="selectSave">全选</button>
       </template>
     </footer>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />

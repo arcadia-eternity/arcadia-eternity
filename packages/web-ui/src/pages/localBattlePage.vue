@@ -61,7 +61,7 @@
           </p>
           <div v-if="configurationError" class="flex flex-wrap items-center gap-2">
             <p role="alert" class="text-(--seer-red)">{{ configurationError }}</p>
-            <el-button link type="primary" @click="prepareConfiguration({ discover: true })">重试</el-button>
+            <SeerButton link type="primary" @click="prepareConfiguration({ discover: true })">重试</SeerButton>
           </div>
           <p v-if="poolIssue" role="status">{{ poolIssue }}</p>
           <template v-if="!randomTeams">
@@ -70,13 +70,14 @@
               label="玩家1队伍"
               :disabled="!teamsInitialized || launching"
             />
-            <el-checkbox
-              v-if="attachedPackages.includes(trainingKitId)"
-              v-model="useDummy"
-              :disabled="!configurationReady || !!environment?.dummyIssue || launching"
-            >
+            <label v-if="attachedPackages.includes(trainingKitId)" class="seer-tab seer-tab--check">
+              <input
+                v-model="useDummy"
+                type="checkbox"
+                :disabled="!configurationReady || !!environment?.dummyIssue || launching"
+              />
               对手使用训练沙包
-            </el-checkbox>
+            </label>
             <p v-if="environment?.dummyIssue" role="status">{{ environment.dummyIssue }}</p>
             <TeamLibrarySelect
               v-if="!useDummy"
@@ -131,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { seerSelect } from '@/components/seerSelect'
 import BattleOptionsEditor from '@/components/battle/BattleOptionsEditor.vue'
 import SupportButton from '@/features/support/SupportButton.vue'

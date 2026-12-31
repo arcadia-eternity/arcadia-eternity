@@ -1,7 +1,7 @@
 import { BattleMessageType } from '@arcadia-eternity/const'
 import { defaultSettings, type Envelope } from '@arcadia-eternity/local-profile'
 import { shallowMount } from '@vue/test-utils'
-import ElementPlus, { ElButton, ElDialog, ElFormItem, ElSwitch } from 'element-plus'
+import ElementPlus from 'element-plus'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -59,47 +59,38 @@ it('binds the app switches to drafts for both Cancel and the dialog close contro
     routes: [{ path: '/profile', name: 'Profile', component: {} }],
   })
   await router.push('/profile')
+  // jsdom lacks the native dialog lifecycle; keep the actual controls mounted.
+  Object.assign(HTMLDialogElement.prototype, { showModal: vi.fn(), close: vi.fn() })
   const app = shallowMount(App, {
     global: {
       plugins: [router, pinia, ElementPlus],
       renderStubDefaultSlot: true,
-      stubs: {
-        ElDialog: {
-          name: 'ElDialog',
-          props: ['modelValue'],
-          emits: ['update:modelValue'],
-          template: '<section v-if="modelValue"><slot/><slot name="footer"/></section>',
-        },
-      },
+      stubs: { SeerDialog: false, SeerButton: false },
     },
   })
   try {
-    const button = (label: string) => app.findAllComponents(ElButton).find(item => item.text() === label)!
-    const control = (label: string) =>
-      app
-        .findAllComponents(ElFormItem)
-        .find(item => item.props('label') === label)!
-        .getComponent(ElSwitch)
+    const control = (label: string) => app.get<HTMLInputElement>(`input[aria-label="${label}"]`)
     for (const dismiss of ['cancel', 'close']) {
-      await button('设置').trigger('click')
-      const modal = app.getComponent(ElDialog)
-      expect(modal.props('modelValue')).toBe(true)
-      expect(control('全局静音').props('modelValue')).toBe(false)
-      expect(control('使用镜像源').props('modelValue')).toBe(true)
-      control('全局静音').vm.$emit('update:modelValue', true)
-      control('使用镜像源').vm.$emit('update:modelValue', false)
-      await nextTick()
-      expect(control('全局静音').props('modelValue')).toBe(true)
-      expect(control('使用镜像源').props('modelValue')).toBe(false)
-      if (dismiss === 'cancel') await button('取消').trigger('click')
-      else modal.vm.$emit('update:modelValue', false)
-      await nextTick()
-      expect(modal.props('modelValue')).toBe(false)
+      await app.get('button[title="游戏设置"]').trigger('click')
+      const modal = app.get('dialog[aria-label="游戏设置"]')
+      expect(control('全局静音').element.checked).toBe(false)
+      expect(control('使用镜像源').element.checked).toBe(true)
+      await control('全局静音').setValue(true)
+      await control('使用镜像源').setValue(false)
+      expect(control('全局静音').element.checked).toBe(true)
+      expect(control('使用镜像源').element.checked).toBe(false)
+      const action = dismiss === 'cancel'
+        ? modal.findAll('footer button').find(button => button.text() === '取消')!
+        : modal.get('button[aria-label="关闭"]')
+      await action.trigger('click')
+      expect(app.find('dialog[aria-label="游戏设置"]').exists()).toBe(false)
       expect(useGameSettingStore().mute).toBe(false)
       expect(readPackageSourceSettings().useMirrors).toBe(true)
     }
   } finally {
     app.unmount()
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
   }
 })
 

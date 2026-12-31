@@ -40,7 +40,7 @@ async function open() {
 </script>
 <template>
   <button
-    class="archive-open"
+    class="archive-open seer-glass exp-action"
     :class="{ compact, 'camp-guide': !compact }"
     aria-haspopup="dialog"
     :aria-label="statistics ? '远征统计' : '远征图鉴'"
@@ -99,7 +99,7 @@ async function open() {
 }
 .archive-open.compact {
   width: 44px;
-  padding: 0;
+  padding-block: 0;
 }
 .archive-open svg {
   width: 1.2em;

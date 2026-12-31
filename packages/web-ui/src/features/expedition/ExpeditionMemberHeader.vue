@@ -5,7 +5,7 @@ import { experienceProgress, type Member } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { gameplayName } from '@/i18n/environment'
+import { elementName } from './labels'
 import GenderIcon from '@/components/GenderIcon.vue'
 import { memberHpLabel } from './memberHp'
 
@@ -27,7 +27,7 @@ const species = computed(() => data.getSpecies(props.member.species))
         <template v-if="species">
           <template v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)" :key="kind"
             ><ElementIcon :element="kind" :size="17" aria-hidden="true" />
-            <span>{{ gameplayName('element', kind, data.getElement(kind)?.name) }}</span></template
+            <span>{{ elementName(kind, data) }}</span></template
           >
         </template>
         <span>Lv.{{ member.level }}</span>

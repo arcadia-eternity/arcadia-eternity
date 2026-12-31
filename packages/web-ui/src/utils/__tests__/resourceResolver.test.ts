@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { SpeciesSchema, SkillSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import { setServerContentText } from '@/i18n/serverContent'
-import unknownPet from '@/assets/images/unknown-pet.svg'
+import unknownPet from '@/assets/icons/unknown-pet.svg'
 import {
   mergeAppearance,
   resolveMarkIconUrl,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GemSocket from './GemSocket.vue'
 import FusionLoadout from './FusionLoadout.vue'
 import PartyPosition from './PartyPosition.vue'
 import HiddenLearning from './HiddenLearning.vue'
@@ -53,7 +54,9 @@ const form = computed(() => (individual.value || props.initialMove ? undefined :
 const member = computed(() => form.value ?? original.value)
 const editing = ref<string>()
 const fusion = computed(() => fusions.value.find(o => o.rule.species === editing.value))
-const items = ref(false)
+type TeamView = 'stats' | 'items' | 'sort'
+const view = ref<TeamView>('stats')
+const sorting = computed(() => view.value === 'sort')
 const values = computed(() => buildStatSteps(member.value, data))
 const natureEffects = computed(() => {
   const multipliers = data.getNature(member.value.nature)?.multipliers
@@ -76,13 +79,11 @@ const options = computed(() =>
 const hint = computed(() => !form.value && props.content.companions.hint(member.value))
 const item = props.content.rewards.item
 const gemMoves = computed(() => [...new Set(Object.values(member.value.gems).flat())])
-const sorting = ref(false)
 const picked = ref<{ index: number; move: string }>()
 function selectMember(id: string, source = false) {
   inspected.value = id
   individual.value = source
-  sorting.value = false
-  picked.value = undefined
+  if (sorting.value) showView('stats')
 }
 function applyFusion(setup: FusionSetup) {
   editing.value = undefined
@@ -90,13 +91,8 @@ function applyFusion(setup: FusionSetup) {
   emit('act', props.road.fusion(setup))
 }
 
-function showItems() {
-  items.value = true
-  sorting.value = false
-}
-
-function toggleSorting() {
-  sorting.value = !sorting.value
+function showView(next: TeamView) {
+  view.value = next
   picked.value = undefined
 }
 function swap(index: number, move: string) {
@@ -170,10 +166,12 @@ function equip(move: string, old: string) {
       >
         {{ option.active ? option.rule.name + ' · 配招与解体' : '合体为' + option.rule.name }}
       </button>
-      <button class="seer-tab" :aria-pressed="!items" @click="items = false">能力</button>
-      <button class="seer-tab" :aria-pressed="items" @click="showItems">宝石与遗物</button>
+      <button class="seer-tab" :aria-pressed="view !== 'items'" @click="view === 'items' && showView('stats')">
+        能力
+      </button>
+      <button class="seer-tab" :aria-pressed="view === 'items'" @click="showView('items')">宝石与遗物</button>
     </nav>
-    <template v-if="!items">
+    <template v-if="view !== 'items'">
       <table>
         <thead>
           <tr>
@@ -217,7 +215,7 @@ function equip(move: string, old: string) {
           v-if="!form && occupied.normal > 1"
           type="button"
           :aria-pressed="sorting"
-          @click="toggleSorting"
+          @click="showView(sorting ? 'stats' : 'sort')"
         >
           {{ sorting ? '完成' : '调整顺序' }}
         </button>
@@ -258,7 +256,7 @@ function equip(move: string, old: string) {
             <strong>{{ skillName(move) }}</strong>
             <small v-if="!member.skills.includes(move)">未装备</small>
             <div v-for="id in skillUpgrades(member, move)" :key="id" class="gem">
-              <span class="seer-socket charged"><ItemIcon :icon="rewardIcon(id, item(id).gem?.family)" /></span>
+              <GemSocket :icon="rewardIcon(id, item(id).gem?.family)" />
               <div>
                 <b>{{ item(id).title }}</b>
                 <p>{{ item(id).detail }}</p>
@@ -268,7 +266,7 @@ function equip(move: string, old: string) {
           <h4 class="seer-section-title">精灵宝石</h4>
           <p v-if="!Object.keys(member.partnerGems ?? {}).length">暂无精灵宝石</p>
           <div v-for="(count, key) in member.partnerGems" :key="key" class="gem">
-            <span class="seer-socket charged"><ItemIcon :icon="rewardIcon('partner.' + key)" /></span>
+            <GemSocket :icon="rewardIcon('partner.' + key)" />
             <div>
               <b>{{ item('partner.' + key).title }} × {{ count }}</b>
               <p>{{ item('partner.' + key).partnerGem?.describe(member, count) }}</p>

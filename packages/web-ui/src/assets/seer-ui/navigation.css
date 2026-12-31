@@ -1,0 +1,190 @@
+/* Site navigation: one family for the compact index and the main strip. */
+.seer-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, 1.2vw, 24px);
+  padding-inline: clamp(8px, 1.3vw, 22px);
+  flex: none;
+  color: var(--seer-text);
+  background: linear-gradient(#c6edff20, #61c8f210 48%, transparent 49%), linear-gradient(#102a40, #040c18 76%);
+  border-top: 1px solid #77c6d446;
+  border-bottom: 1px solid #33788a;
+  box-shadow: inset 0 -2px #040b12;
+  font-family: var(--seer-body);
+}
+.seer-nav-brand,
+.seer-nav-actions,
+.seer-nav-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.seer-nav-brand {
+  flex: none;
+}
+.seer-nav-logo {
+  display: block;
+  width: clamp(89px, 12vw, 145px);
+  height: auto;
+}
+.seer-nav-icon {
+  width: 40px;
+  min-height: 38px;
+  padding: 0;
+  flex: none;
+}
+.seer-nav-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.seer-nav-main {
+  justify-content: safe center;
+  align-self: stretch;
+  flex: 1;
+  gap: 4px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.seer-nav-link {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  flex: none;
+  padding: 8px clamp(5px, 0.55vw, 12px);
+  white-space: nowrap;
+  text-align: center;
+  text-decoration: none;
+  font: 15px/1.3 var(--seer-title);
+  color: var(--seer-sub);
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.seer-nav-link svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.seer-nav-link:is(:hover, :focus-visible) {
+  color: var(--seer-light);
+  border-color: #2e8497;
+}
+.seer-nav-link:is(.router-link-active, [aria-pressed='true'], [aria-current='page']) {
+  border-color: #35d9e7;
+  color: var(--seer-light);
+  background: var(--seer-sheen), #062333;
+  box-shadow: inset 0 -2px #5cf2f1;
+}
+.seer-nav-actions {
+  justify-content: flex-end;
+  flex: none;
+}
+.seer-online-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #abe7ff;
+  font: 13px/1 var(--seer-number);
+}
+.seer-online-count svg {
+  width: 14px;
+  height: 14px;
+}
+.seer-navigation .connection-trigger {
+  background: #041322;
+  color: var(--seer-sub);
+  border: 1px solid #286277;
+}
+.seer-navigation .connection-trigger.el-button--success {
+  color: var(--seer-green);
+  border-color: #67ab32;
+}
+.seer-navigation-sheet.el-drawer {
+  background: #071526;
+  border-right: 1px solid var(--seer-rim);
+  box-shadow:
+    inset -2px 0 #275f75,
+    3px 0 12px #0009;
+  color: var(--seer-text);
+}
+@media (max-width: 767px) {
+  .seer-navigation-sheet.el-drawer {
+    max-width: 85vw;
+  }
+}
+.seer-navigation-sheet .el-drawer__body {
+  padding: 0;
+  overflow: hidden;
+}
+.seer-nav-drawer {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  --seer-scan-ink: #33e1ff0d;
+}
+.seer-nav-drawer > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 14px;
+  background: linear-gradient(#25465d, #061322);
+  border-bottom: 1px solid var(--seer-rule);
+}
+.seer-nav-drawer > header img {
+  width: min(164px, 68%);
+}
+.seer-nav-drawer > nav {
+  overflow: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.seer-nav-drawer .seer-nav-link {
+  justify-content: flex-start;
+  min-height: 43px;
+  border-color: #20475a;
+  background: #07121e;
+}
+.seer-nav-drawer .seer-nav-link:is(.router-link-active, [aria-pressed='true'], [aria-current='page']) {
+  border-color: var(--seer-cyan);
+  background: var(--seer-sheen), #092638;
+  box-shadow: inset 3px 0 var(--seer-cyan);
+}
+.seer-nav-drawer .seer-nav-link.seer-nav-utility:not(.seer-nav-utility + .seer-nav-utility) {
+  margin-top: 8px;
+}
+.seer-nav-drawer > footer {
+  padding: 10px 14px;
+  border-top: 1px solid var(--seer-rule);
+  background: #050d1b;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.seer-nav-drawer > footer svg {
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 1280px) and (max-width: 1535px) {
+  .seer-nav-main .seer-nav-link svg {
+    display: none;
+  }
+  .seer-nav-main .seer-nav-link {
+    font-size: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .seer-navigation .seer-online-count {
+    display: none;
+  }
+}

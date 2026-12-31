@@ -17,8 +17,7 @@
   font-family: var(--battle-title);
   font-synthesis: none;
 }
-.battle-viewport .battle-skill__name,
-.battle-viewport .portrait-pet {
+.battle-viewport .battle-skill__name {
   font-family: var(--battle-title);
   font-synthesis: none;
 }
@@ -66,14 +65,18 @@
   --battle-danger: #f58888;
 }
 .battle-shell {
+  --status-panel-width: 429px;
+  --status-panel-height: 110px;
+  --status-scale: calc(4 / 3);
+  --status-width: calc(var(--status-panel-width) * var(--status-scale));
   color: var(--battle-text);
   background: var(--battle-void);
   isolation: isolate;
   display: flex;
   flex-direction: column;
   position: absolute;
-  width: 1600px;
-  height: 900px;
+  width: var(--scene-width);
+  height: var(--scene-height);
   left: 50%;
   top: 50%;
   transform-origin: center;
@@ -91,9 +94,9 @@
 .battle-scene {
   position: absolute;
   inset: 0;
-  width: 1600px;
-  height: 900px;
-  min-width: 1600px;
+  width: var(--scene-width);
+  height: var(--scene-height);
+  min-width: var(--scene-width);
   flex: none;
   transform-origin: center;
 }
@@ -117,10 +120,17 @@
   top: 0;
   inset-inline: 0;
   display: grid;
-  grid-template-columns: 572px minmax(0, 1fr) 572px;
+  grid-template-columns: var(--status-width) minmax(0, 1fr) var(--status-width);
   align-items: start;
   z-index: 40;
   pointer-events: none;
+}
+.battle-hud > [data-battle-status] {
+  position: relative;
+  grid-column: 1;
+}
+.battle-hud > [data-battle-status="right"] {
+  grid-column: 3;
 }
 .battle-hud__center {
   grid-column: 2;
@@ -231,7 +241,7 @@
   position: absolute;
   top: 200px;
   bottom: 220px;
-  width: 84px;
+  width: var(--roster-width);
   display: grid;
   align-items: center;
   z-index: 50;
@@ -245,18 +255,17 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--battle-line) transparent;
+  --seer-scroll-thumb: var(--battle-line);
   overscroll-behavior: contain;
 }
 .battle-roster__list > * {
   flex: none;
 }
 .battle-roster--left {
-  left: 12px;
+  left: var(--roster-inset);
 }
 .battle-roster--right {
-  right: 12px;
+  right: var(--roster-inset);
 }
 .battle-roster .pet-icon .h-1 {
   height: 3px;
@@ -304,7 +313,7 @@
   grid-template-rows: 46px minmax(120px, auto);
   gap: 10px 14px;
   padding: 10px 18px 14px;
-  background: url('./battle/command-chrome.svg?inline') center / 100% 100% no-repeat;
+  background: url('./commands/command-chrome.svg?inline') center / 100% 100% no-repeat;
   border-top: 0;
 }
 .battle-dock__toolbar {
@@ -392,11 +401,11 @@
   grid-template-rows: 41px 43px 41px;
   gap: 3px 7px;
   padding: 8px 13px 8px 0;
-  background: url('./battle/control-bar.svg?inline') right / calc(100% - 321px) 100% no-repeat;
+  background: url('./commands/control-bar.svg?inline') right / calc(100% - 321px) 100% no-repeat;
 }
 /* SurfaceFrameMetallic9S: x=56.25..68.75, y=32.35..97.15 on the 129.5px Flash symbol. */
 .battle-log {
-  border-image: url('./battle/log-frame.svg?inline') 32 61 32 56 fill / 32px 61px 32px 56px;
+  border-image: url('./commands/log-frame.svg?inline') 32 61 32 56 fill / 32px 61px 32px 56px;
   padding: 5px;
 }
 .battle-dock--classic .battle-log .battle-log__header {
@@ -475,7 +484,7 @@
   content: '';
   width: 20px;
   height: 20px;
-  background: url('./battle/control-settings.svg?inline') center / contain no-repeat;
+  background: url('./commands/control-settings.svg?inline') center / contain no-repeat;
 }
 .battle-dock--classic .battle-dock__tools > .gear:active {
   transform: translateY(1px);
@@ -661,7 +670,9 @@
   box-shadow: none;
 }
 .battle-dock--classic .battle-skill:hover:not(:disabled, :active) .battle-frame--skill {
-  content: url('./battle/skill-hover.svg?inline');
+  content: url('./commands/skill-hover.svg?inline');
+  outline-width: 2px;
+  outline-offset: -2px;
 }
 /* Only the first ultimate occupies the narrow socket. Other skills retain full cards. */
 .battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) {
@@ -675,10 +686,10 @@
   opacity: 1;
   animation: none;
   box-shadow: none;
-  background: url('./battle/super-skill-ready.svg?inline') center / contain no-repeat;
+  background: url('./commands/super-skill-ready.svg?inline') center / contain no-repeat;
 }
 .battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill:disabled {
-  background-image: url('./battle/super-skill.svg?inline');
+  background-image: url('./commands/super-skill.svg?inline');
 }
 .battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill > * {
   display: none;
@@ -689,7 +700,7 @@
   position: absolute;
   inset: -32px -8px -16px;
   pointer-events: none;
-  background: url('./battle/super-skill-sparks.webp') 0 0 / 4500% 100% no-repeat;
+  background: url('./effects/super-skill-sparks.webp') 0 0 / 4500% 100% no-repeat;
   animation: super-skill-sparks 1.875s steps(45, jump-none) infinite;
 }
 @keyframes super-skill-sparks {
@@ -715,7 +726,6 @@
 .battle-loading {
   position: absolute;
   inset: 0;
-  z-index: 1500;
   overflow: clip;
   color: #52e5f9;
   background: #001122;
@@ -1529,15 +1539,16 @@
 /* Fighter.getFighterTargetPosition scales the entire partner layer about
    the stage center. Main fighters stay downstage, outside their partners. */
 .double-sprite {
-  transform: translate(-45px, 60px);
+  --toward-center: 1;
+  transform: translate(calc(-21px * var(--toward-center)), 60px);
   z-index: 4;
   transition: transform 500ms ease-in;
 }
 .double-sprite.right {
-  transform: translate(45px, 60px);
+  --toward-center: -1;
 }
 .double-sprite.rear {
-  transform: scale(0.55) translateY(-5px);
+  transform: translateX(calc(24px * var(--toward-center))) scale(0.55) translateY(-5px);
   z-index: 3;
 }
 .double-sprite.defeated {
@@ -1551,7 +1562,7 @@
   width: 53px;
   height: 55px;
   translate: -50% -50%;
-  background: url('./battle/doubles/indicator.svg') center / contain no-repeat;
+  background: url('./status/doubles/indicator.svg') center / contain no-repeat;
 }
 .double-sprite.rear.acting::after {
   scale: 1.6;

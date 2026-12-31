@@ -1,73 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ElInputNumber, ElCheckbox } from 'element-plus'
-import type { TimerConfig } from '@arcadia-eternity/const'
+import { ElInputNumber } from 'element-plus'
+import { DEFAULT_TIMER_CONFIG, type TimerConfig } from '@arcadia-eternity/const'
 
 const timerConfig = defineModel<TimerConfig>({ required: true })
-withDefaults(defineProps<{ maxAnimationDuration?: number }>(), { maxAnimationDuration: 60000 })
-const enableTurnTimeLimit = computed({
-  get: () => !!timerConfig.value.turnTimeLimit,
-  set: enabled => {
-    timerConfig.value = { ...timerConfig.value, turnTimeLimit: enabled ? 30 : 0 }
-  },
-})
-const enableTotalTimeLimit = computed({
-  get: () => !!timerConfig.value.totalTimeLimit,
-  set: enabled => {
-    timerConfig.value = { ...timerConfig.value, totalTimeLimit: enabled ? 1500 : 0 }
-  },
-})
+withDefaults(defineProps<{ game?: boolean; maxAnimationDuration?: number }>(), { maxAnimationDuration: 60000 })
+const limits = [
+  { key: 'turnTimeLimit', label: '每回合时间限制' },
+  { key: 'totalTimeLimit', label: '总思考时间限制' },
+] as const
+
+function toggleLimit(key: (typeof limits)[number]['key']) {
+  timerConfig.value = { ...timerConfig.value, [key]: timerConfig.value[key] ? 0 : DEFAULT_TIMER_CONFIG[key] }
+}
 </script>
+
 <template>
-  <div class="mb-3 flex items-center">
-    <ElCheckbox v-model="enableTurnTimeLimit">启用每回合时间限制</ElCheckbox>
-  </div>
-  <div v-if="enableTurnTimeLimit" class="mb-3 flex items-center">
-    <label class="flex flex-wrap items-center gap-2 text-sm">
-      每回合时间限制 (秒):
+  <template v-for="{ key, label } in limits" :key="key">
+    <label :class="game ? 'seer-field mb-2' : 'flex items-center gap-2 mb-3'">
+      启用{{ label }}
+      <input
+        type="checkbox"
+        :class="{ 'seer-switch': game }"
+        :checked="!!timerConfig[key]"
+        @change="toggleLimit(key)"
+      />
+    </label>
+    <div v-if="timerConfig[key]" class="mb-3 flex items-center gap-2">
       <ElInputNumber
-        aria-label="每回合时间限制"
-        controls-position="right"
+        :aria-label="label"
+        :class="{ 'seer-stepper': game }"
+        :controls-position="game ? undefined : 'right'"
         :precision="0"
-        :model-value="timerConfig.turnTimeLimit"
-        @update:model-value="timerConfig = { ...timerConfig, turnTimeLimit: $event ?? timerConfig.turnTimeLimit }"
-        :value-on-clear="30"
+        :model-value="timerConfig[key]"
+        @update:model-value="timerConfig = { ...timerConfig, [key]: $event ?? timerConfig[key] }"
+        :value-on-clear="DEFAULT_TIMER_CONFIG[key]"
         :min="1"
         :max="86400"
       />
-    </label>
-  </div>
-  <div class="mb-3 flex items-center">
-    <ElCheckbox v-model="enableTotalTimeLimit">启用总思考时间限制</ElCheckbox>
-  </div>
-  <div v-if="enableTotalTimeLimit" class="mb-3 flex items-center">
-    <label class="flex flex-wrap items-center gap-2 text-sm">
-      总思考时间限制 (秒):
-      <ElInputNumber
-        aria-label="总思考时间限制"
-        controls-position="right"
-        :precision="0"
-        :model-value="timerConfig.totalTimeLimit"
-        @update:model-value="timerConfig = { ...timerConfig, totalTimeLimit: $event ?? timerConfig.totalTimeLimit }"
-        :value-on-clear="1500"
-        :min="1"
-        :max="86400"
-      />
-    </label>
-  </div>
-  <div class="mb-3 flex items-center">
-    <ElCheckbox
-      :model-value="timerConfig.animationPauseEnabled"
-      @update:model-value="timerConfig = { ...timerConfig, animationPauseEnabled: $event === true }"
-      >动画期间暂停计时器</ElCheckbox
-    >
-  </div>
+      秒
+    </div>
+  </template>
+  <label class="mb-3" :class="{ 'seer-tab seer-tab--check': game }">
+    <input
+      type="checkbox"
+      :checked="timerConfig.animationPauseEnabled"
+      @change="timerConfig = { ...timerConfig, animationPauseEnabled: ($event.target as HTMLInputElement).checked }"
+    />
+    动画期间暂停计时器
+  </label>
   <div class="mb-3 flex items-center">
     <label class="flex flex-wrap items-center gap-2 text-sm">
       最大动画时长 (毫秒):
       <ElInputNumber
         aria-label="最大动画时长"
-        controls-position="right"
+        :class="{ 'seer-stepper': game }"
+        :controls-position="game ? undefined : 'right'"
         :precision="0"
         :model-value="timerConfig.maxAnimationDuration"
         @update:model-value="

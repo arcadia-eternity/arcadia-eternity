@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { computed, ref, watch } from 'vue'
@@ -109,7 +110,7 @@ const moves = computed(() => {
       <h2>精灵库</h2>
       <span>{{ results.length }} 只</span>
     </header>
-    <el-input
+    <el-input class="seer-textbox"
       v-model="search"
       clearable
       :prefix-icon="Search"
@@ -132,7 +133,7 @@ const moves = computed(() => {
         <option v-for="stat in statList" :key="stat" :value="stat">{{ statNames[stat] }}</option>
       </SeerSelect>
     </div>
-    <div v-bind="containerProps" class="results">
+    <div v-bind="containerProps" class="results seer-scroll">
       <div v-bind="wrapperProps">
         <div v-for="{ data: row } in list" :key="row.id" class="entry" :class="{ active: candidate?.id === row.id }">
           <button type="button" class="choose" :aria-pressed="candidate?.id === row.id" @click="focus = row.id">
@@ -143,7 +144,7 @@ const moves = computed(() => {
             >
             <ElementIcon v-for="kind in row.types" :key="kind" :element="kind" class="size-5 shrink-0" />
           </button>
-          <el-button
+          <SeerButton
             text
             :icon="Plus"
             :disabled="full || row.disabled"
@@ -154,7 +155,7 @@ const moves = computed(() => {
       </div>
       <p v-if="!results.length" role="status">没有匹配的精灵</p>
     </div>
-    <article v-if="candidate" class="candidate">
+    <article v-if="candidate" class="candidate seer-scroll">
       <ResourceImage :src="resolveSpeciesPortraitUrl(candidate.species)" alt="" />
       <h3>{{ candidate.name }}</h3>
       <div class="traits">
@@ -167,17 +168,17 @@ const moves = computed(() => {
       </div>
       <details>
         <summary>可学技能 · {{ moves.length }}</summary>
-        <p>{{ moves.map(id => title(id, 'skill')).join('、') }}</p>
+        <p class="seer-scroll">{{ moves.map(id => title(id, 'skill')).join('、') }}</p>
       </details>
       <div class="flex gap-1">
-        <el-button type="primary" :disabled="full || candidate.disabled" @click="$emit('add', candidate.id)">{{
+        <SeerButton type="primary" :disabled="full || candidate.disabled" @click="$emit('add', candidate.id)">{{
           candidate.disabled ? '环境禁用' : '加入队伍'
-        }}</el-button>
-        <el-button
+        }}</SeerButton>
+        <SeerButton
           v-if="current"
           :disabled="candidate.id === current || candidate.disabled"
           @click="$emit('replace', candidate.id)"
-          >替换当前</el-button
+          >替换当前</SeerButton
         >
       </div>
     </article>
@@ -223,7 +224,6 @@ h3 {
 .results {
   flex: 1;
   min-height: 108px;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .entry {

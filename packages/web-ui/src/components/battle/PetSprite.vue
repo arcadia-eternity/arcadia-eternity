@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import unknownPet from '@/assets/images/unknown-pet.svg'
+import unknownPet from '@/assets/icons/unknown-pet.svg'
 import { ActionState } from 'seer2-pet-animator/core'
 import { computed, inject, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
@@ -16,7 +16,6 @@ const props = withDefaults(
     skin?: InstalledSkin
     presentation: SpeciesPresentation
     nextPresentation?: SpeciesPresentation
-    preview?: boolean
     reverse?: boolean
     imageOnly?: boolean
     defeated?: boolean
@@ -210,7 +209,6 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
     const renderer = await createAnimationPlayer({
       swfPlayer,
       model: presentation.battle!,
-      preview: props.preview ? 'team' : undefined,
       actions: presentation.actions,
       signal,
       layer,

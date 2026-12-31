@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="TValue extends number | string | boolean">
 import { computed } from 'vue'
 import type { AttributeModifierInfo } from '@arcadia-eternity/const'
-import Tooltip from './Tooltip.vue'
+import Tooltip from '../SeerTooltip.vue'
 import i18next from 'i18next'
 import { analyzeModifierType, getModifierClasses, formatModifierValue, getModifierIcon } from '@/utils/modifierStyles'
 
@@ -87,20 +87,12 @@ const tooltipContent = computed(() => {
           <slot :value="renderedValue">{{ formattedValue }}</slot>
         </span>
       </template>
-      <div class="text-sm max-w-xs bg-gray-900 border border-gray-700 rounded-lg p-3 shadow-lg">
-        <div class="font-semibold mb-2 text-white border-b border-gray-600 pb-1">
-          {{ i18next.t('modifier.title', { ns: 'webui' }) || '修改器信息' }}
-        </div>
-        <div class="whitespace-pre-line text-gray-200 leading-relaxed">
-          {{ tooltipContent }}
-        </div>
-        <div v-if="attributeInfo?.modifiers?.length" class="mt-2 pt-2 border-t border-gray-600">
-          <div class="text-xs text-gray-400">
-            {{ i18next.t('modifier.totalModifiers', { ns: 'webui' }) || '共' }} {{ attributeInfo.modifiers.length }}
-            {{ i18next.t('modifier.modifiersCount', { ns: 'webui' }) || '个修改器' }}
-          </div>
-        </div>
-      </div>
+      <strong class="modifier-heading">{{ i18next.t('modifier.title', { ns: 'webui' }) || '修改器信息' }}</strong>
+      <div class="whitespace-pre-line break-words leading-relaxed">{{ tooltipContent }}</div>
+      <small v-if="attributeInfo?.modifiers?.length" class="modifier-count">
+        {{ i18next.t('modifier.totalModifiers', { ns: 'webui' }) || '共' }} {{ attributeInfo.modifiers.length }}
+        {{ i18next.t('modifier.modifiersCount', { ns: 'webui' }) || '个修改器' }}
+      </small>
     </Tooltip>
 
     <span v-else :class="valueClasses">
@@ -108,3 +100,14 @@ const tooltipContent = computed(() => {
     </span>
   </div>
 </template>
+
+<style scoped>
+.modifier-heading {
+  color: var(--seer-light);
+  font: 16px/1.5 var(--seer-title);
+}
+.modifier-count {
+  display: block;
+  color: var(--seer-sub);
+}
+</style>

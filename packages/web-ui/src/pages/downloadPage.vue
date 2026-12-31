@@ -12,9 +12,9 @@
     <div class="container mx-auto px-4 pb-8">
       <label v-if="sources.length > 1" class="mb-6 flex items-center justify-center gap-2">
         {{ $t('download.source', '下载源') }}
-        <select v-model="source">
+        <SeerSelect v-model="source">
           <option v-for="item in sources" :key="item.base" :value="item.base">{{ item.name }}</option>
-        </select>
+        </SeerSelect>
       </label>
       <section v-if="recommended" class="recommended-download mx-auto mb-12 max-w-md">
         <h2 class="text-2xl font-semibold mb-6 text-center">{{ $t('download.recommended', '推荐下载') }}</h2>
@@ -100,6 +100,7 @@ import { computed } from 'vue'
 import { releasesUrl } from '@/config/downloadSources'
 import { useSmartDownload } from '@/composition/useSmartDownload'
 import type { DesktopDownload, Platform } from '@/types/download'
+import SeerSelect from '@/components/SeerSelect.vue'
 import DownloadButton from '@/components/DownloadButton.vue'
 import FeatureRow from '@/components/FeatureRow.vue'
 import WindowsIcon from '@/components/icons/WindowsIcon.vue'

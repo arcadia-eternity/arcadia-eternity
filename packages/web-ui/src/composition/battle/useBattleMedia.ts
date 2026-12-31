@@ -1,3 +1,4 @@
+import type { PetMessage } from '@arcadia-eternity/const'
 import { externalBattleMusic } from './battleMusicOwner'
 import { inject, computed, ref, onUnmounted, watchEffect } from 'vue'
 import { useBattleStore } from '@/stores/battle'
@@ -51,65 +52,63 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
   })
 
   const { url: background, ready: backgroundReady } = useMediaImage(() => backgroundSource.value ?? '')
-  const leftActiveSpecies = computed(() => {
-    const activePet = currentPlayer.value?.team?.find(p => p.id === currentPlayer.value?.activePet)
-    return gameDataStore.getSpecies(activePet?.speciesID ?? '')
-  })
-  const rightActiveSpecies = computed(() => {
-    const activePet = opponentPlayer.value?.team?.find(p => p.id === opponentPlayer.value?.activePet)
-    return gameDataStore.getSpecies(activePet?.speciesID ?? '')
-  })
 
-  function activeAppearance(side: 'left' | 'right') {
-    const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
-    const pet = player?.team?.find(member => member.id === player.activePet)
-    return selectedSkin(pet?.speciesID, pet?.skinId, pet?.originalSpeciesID)
-  }
-  const leftSkin = computed<ReturnType<typeof activeAppearance>>(previous =>
-    spriteTransition.value?.side === 'left' ? previous : activeAppearance('left'),
-  )
-  const rightSkin = computed<ReturnType<typeof activeAppearance>>(previous =>
-    spriteTransition.value?.side === 'right' ? previous : activeAppearance('right'),
-  )
-  // A hit can change the caster's species. Keep its movie mounted until the attack finishes.
   type SpriteAsset = ReturnType<typeof resolveSpeciesSpriteAsset>
-  const leftPetSpriteAsset = computed<SpriteAsset>(previous =>
-    spriteTransition.value?.side === 'left' && previous ? previous : resolveSpeciesSpriteAsset(leftActiveSpecies.value),
-  )
-  const rightPetSpriteAsset = computed<SpriteAsset>(previous =>
-    spriteTransition.value?.side === 'right' && previous
-      ? previous
-      : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
-  )
-
-  // Key each movie by instance so taking the front never reloads either fighter.
-  const field = computed(() =>
-    (['left', 'right'] as const).flatMap(side => {
-      const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
+  type Side = 'left' | 'right'
+  const players = { left: currentPlayer, right: opponentPlayer }
+  function appearance(pet?: PetMessage) {
+    const species = gameDataStore.getSpecies(pet?.speciesID ?? '')
+    return {
+      species: species?.id,
+      skin: selectedSkin(pet?.speciesID, pet?.skinId, pet?.originalSpeciesID),
+      presentation: resolveSpeciesSpriteAsset(species),
+    }
+  }
+  // A hit can change the caster's species. Keep the current movie until the attack finishes.
+  function activeSprite(side: Side) {
+    return computed<ReturnType<typeof appearance>>(previous => {
+      if (spriteTransition.value?.side === side && previous) return previous
+      const player = players[side].value
+      return appearance(player?.team?.find(pet => pet.id === player.activePet))
+    })
+  }
+  const active = { left: activeSprite('left'), right: activeSprite('right') }
+  const doubles = computed(() => !!currentPlayer.value?.activePets)
+  const field = computed(() => {
+    const transition = spriteTransition.value
+    const sides = ['left', 'right'] as const
+    // Singles reuse the side's player on switch. Doubles keep each movie with its pet.
+    if (!doubles.value)
+      return sides.map(side => ({
+        side,
+        key: side,
+        id: players[side].value?.activePet,
+        rear: false,
+        defeated: false,
+        ...active[side].value,
+      }))
+    return sides.flatMap(side => {
+      const player = players[side].value
       if (!player?.activePets) return []
-      const active = player.activePets
-      return (player.fieldPets ?? active).flatMap(({ id }, index) => {
+      const live = player.activePets
+      return (player.fieldPets ?? live).flatMap(({ id }, index) => {
         const pet = player.team?.find(member => member.id === id)
         if (!pet || pet.isUnknown) return []
-        // A defeated lead can stop being actionable before the cast promotes its partner.
-        // A frozen attack movie belongs to the caster, never to the next occupant of its position.
-        const transition = spriteTransition.value
-        const useActive = id === (transition?.side === side ? transition.caster : player.activePet)
-        const skin = !useActive
-          ? selectedSkin(pet.speciesID, pet.skinId, pet.originalSpeciesID)
-          : side === 'left'
-            ? leftSkin.value
-            : rightSkin.value
-        const presentation = !useActive
-          ? resolveSpeciesSpriteAsset(gameDataStore.getSpecies(pet.speciesID))
-          : side === 'left'
-            ? leftPetSpriteAsset.value
-            : rightPetSpriteAsset.value
-        const defeated = !active.some(entry => entry.id === id)
-        return [{ id, side, rear: index > 0, defeated, skin, presentation }]
+        // A defeated lead can stop being actionable before its partner takes the front.
+        const lead = transition?.side === side ? transition.caster : player.activePet
+        return [
+          {
+            side,
+            key: id,
+            id,
+            rear: index > 0,
+            defeated: !live.some(entry => entry.id === id),
+            ...(id === lead ? active[side].value : appearance(pet)),
+          },
+        ]
       })
-    }),
-  )
+    })
+  })
 
   // 侧栏精灵列表
   const leftPlayerPets = computed(() => currentPlayer.value?.team || [])
@@ -159,17 +158,12 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
   return {
     background,
     backgroundReady,
-    activeAppearance,
+    active,
     battleMedia,
-    leftActiveSpecies,
+    doubles,
     field,
-    leftPetSpriteAsset,
     leftPlayerPets,
-    leftSkin,
-    rightActiveSpecies,
-    rightPetSpriteAsset,
     rightPlayerPets,
-    rightSkin,
     spriteTransition,
   }
 }

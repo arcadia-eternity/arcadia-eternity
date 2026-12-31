@@ -285,13 +285,13 @@ test('four skills form two rows above a separate command row', async ({ page }) 
     expect(boxes[1].left).toBe(boxes[3].left)
     expect(boxes[2].top).toBe(boxes[3].top)
     const actions = await page
-      .locator('.command-actions button,.battle-dock__tools :is(.gear,.dock-log)')
+      .locator('.portrait-dock footer > button')
       .evaluateAll(nodes => nodes.filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().top))
     expect(actions).toHaveLength(4)
     expect(new Set(actions).size).toBe(1)
     expect(Math.min(...actions)).toBeGreaterThan(boxes[3].bottom)
     expect(
-      await page.locator('.battle-dock__commands').evaluate(el => el.scrollHeight - el.clientHeight),
+      await page.locator('.portrait-dock .skills').evaluate(el => el.scrollHeight - el.clientHeight),
     ).toBeLessThanOrEqual(1)
   }
 })

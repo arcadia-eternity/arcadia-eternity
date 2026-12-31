@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { seerSelect } from '@/components/seerSelect'
 import { computed } from 'vue'
 import { Delete, CopyDocument, EditPen, Plus } from '@element-plus/icons-vue'
@@ -53,10 +54,10 @@ async function manage(op: 'create' | 'rename' | 'delete' | 'copy') {
         >{{ team.name }} · {{ team.memberIds.length }} 只</el-option
       >
     </el-select>
-    <el-button text :icon="Plus" title="新建队伍" aria-label="新建队伍" @click="manage('create')" />
-    <el-button text :icon="CopyDocument" title="复制队伍" aria-label="复制队伍" @click="manage('copy')" />
-    <el-button text :icon="EditPen" title="重命名队伍" aria-label="重命名队伍" @click="manage('rename')" />
-    <el-button
+    <SeerButton text :icon="Plus" title="新建队伍" aria-label="新建队伍" @click="manage('create')" />
+    <SeerButton text :icon="CopyDocument" title="复制队伍" aria-label="复制队伍" @click="manage('copy')" />
+    <SeerButton text :icon="EditPen" title="重命名队伍" aria-label="重命名队伍" @click="manage('rename')" />
+    <SeerButton
       text
       :icon="Delete"
       title="删除队伍"

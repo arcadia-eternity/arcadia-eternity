@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { petMatchup, petName, petStat } from './commandDock'
+import { petIconProps, petMatchup, petName, petStat } from './commandDock'
 import { computed } from 'vue'
 import PetIcon from '../PetIcon.vue'
 import ElementIcon from './ElementIcon.vue'
-import Tooltip from './Tooltip.vue'
+import Tooltip from '../SeerTooltip.vue'
 import type { PetMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
@@ -17,7 +17,6 @@ interface Props {
   pet: PetMessage
   position: 'left' | 'bottom' | 'right'
   opponent?: boolean
-  compact?: boolean
   disabled?: boolean
   isActive?: boolean
 }
@@ -48,27 +47,7 @@ const maxHp = computed(() => petStat(props.pet, 'maxHp'))
 const defeated = computed(() => !isPetUnknown.value && hp.value <= 0)
 const deployed = computed(() => props.isActive && !defeated.value)
 
-// 计算species信息，处理未知情况
-const speciesInfo = computed(() => {
-  if (isPetUnknown.value) {
-    return null
-  }
-  try {
-    return gameDataStore.getSpecies(props.pet.speciesID)
-  } catch {
-    return null
-  }
-})
-
-// 计算pet图标ID，未知时使用占位符
-const petIconId = computed(() => {
-  if (isPetUnknown.value || !speciesInfo.value) {
-    return 0 // 使用任意ID，因为会通过isUnknown控制显示
-  }
-  return speciesInfo.value.num ?? 0
-})
-
-// 计算pet名称
+const icon = computed(() => petIconProps(props.pet, gameDataStore))
 const petDisplayName = computed(() => petName(props.pet))
 
 const foe = computed(() => {
@@ -133,9 +112,9 @@ const resistance = computed(() => {
           type="button"
           :aria-label="deployed ? `${petDisplayName} · 出战中` : petDisplayName"
           :disabled="!canClick"
+          :style="{ zIndex: Z_INDEX.PET_BUTTON }"
           :class="[
-            ...(compact ? ['portrait-pet'] : petButtonClasses),
-            `z-[${Z_INDEX.PET_BUTTON}]`,
+            petButtonClasses,
             position === 'left' ? 'mr-auto' : '',
             position === 'right' ? 'ml-auto' : '',
             position === 'bottom' ? 'relative flex-row gap-2' : '',
@@ -148,23 +127,7 @@ const resistance = computed(() => {
           ]"
           @click="handleClick"
         >
-          <template v-if="compact">
-            <PetIcon
-              class="size-10"
-              :id="petIconId"
-              :species="speciesInfo ?? undefined"
-              :is-unknown="isPetUnknown || !speciesInfo"
-              :skin-id="pet.skinId"
-              :original-species-id="pet.originalSpeciesID"
-            />
-            <span
-              >{{ petDisplayName
-              }}<small v-if="!isPetUnknown" class="block">{{
-                pet.currentHp > 0 ? pet.currentHp + ' / ' + pet.maxHp : '已阵亡'
-              }}</small></span
-            >
-          </template>
-          <div v-else class="pet-icon pet-slot flex flex-col">
+          <div class="pet-icon pet-slot flex flex-col">
             <!-- 图标容器 -->
             <div
               class="relative pet-slot__portrait"
@@ -172,12 +135,8 @@ const resistance = computed(() => {
               :data-attack="matchup?.attack"
             >
               <PetIcon
-                :skin-id="pet.skinId"
-                :original-species-id="pet.originalSpeciesID"
-                :id="petIconId"
-                :species="speciesInfo ?? undefined"
+                v-bind="icon"
                 :name="petDisplayName"
-                :is-unknown="isPetUnknown || !speciesInfo"
                 :class="position === 'left' || position === 'right' ? 'pet-button__side-icon' : 'size-35'"
                 :reverse="position === 'right'"
               />

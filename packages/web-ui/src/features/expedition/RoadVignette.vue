@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { expeditionArt } from './expeditionArt'
@@ -117,9 +118,9 @@ const { url: aura } = useMediaImage(
           <button class="seer-btn seer-btn--clear" type="button" :disabled="line === 0" @click="turn(-1)">
             上一句
           </button>
-          <button v-if="line < pages.length - 1" class="seer-btn seer-btn--reflect" type="button" @click="turn(1)">
+          <SeerButton v-if="line < pages.length - 1" variant="reflect" @click="turn(1)">
             下一句
-          </button>
+          </SeerButton>
         </div>
         <template v-if="showOptionsImmediately || line >= pages.length - 1">
           <slot name="conditions" />

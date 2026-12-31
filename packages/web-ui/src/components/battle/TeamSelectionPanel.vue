@@ -1,171 +1,90 @@
 <template>
-  <div
-    class="w-[1000px] mx-auto bg-gray-900 text-white p-6 rounded-lg shadow-2xl box-border"
-    :class="{ 'p-4': isMobile }"
-  >
-    <!-- Header -->
-    <div class="flex justify-between items-center mb-6" :class="{ 'flex-col gap-3': isMobile }">
-      <h2 class="text-2xl font-bold text-blue-300">{{ title }}</h2>
-      <div v-if="timeLimit && timeLimit > 0" class="flex items-center gap-3">
-        <div class="w-32 h-2 bg-gray-600 rounded-full overflow-hidden" :class="{ 'w-full': isMobile }">
-          <div
-            class="h-full bg-blue-500 transition-all duration-300"
-            :style="{ width: `${timerProgress}%` }"
-            :class="{
-              'bg-yellow-500': timerProgress < 30,
-              'bg-red-500': timerProgress < 10,
-            }"
-          ></div>
-        </div>
-        <span class="text-lg font-mono">{{ formatTime(remainingTime) }}</span>
+  <div class="selection seer-window seer-window--metal">
+    <header class="selection-header">
+      <h2 class="seer-title">{{ title }}</h2>
+      <div v-if="config.timeLimit" class="flex items-center gap-2">
+        <span
+          class="seer-meter"
+          :class="{ 'seer-meter--orange': timerProgress < 30 }"
+          :style="{ '--value': timerProgress + '%' }"
+        ></span>
+        <span class="selection-clock" :class="{ urgent: timerProgress < 10 }">{{ formatTime(remainingTime) }}</span>
       </div>
       <button
         type="button"
-        class="battle-control battle-control--danger"
+        class="battle-control seer-glass-surface battle-control--danger"
         data-testid="surrender-button"
         :disabled="!canSurrender"
         @click="emit('surrender')"
       >
         <BattleGlyph name="flag" />{{ $t('surrunder', { ns: 'battle' }) }}
       </button>
-    </div>
+    </header>
 
-    <!-- Team Selection Area -->
-    <div class="flex flex-col gap-6">
-      <!-- Full Team Display -->
-      <div class="bg-gray-800 p-4 rounded-lg">
-        <h3 class="text-lg font-semibold mb-4 text-blue-200">{{ $t('teamSelection.fullTeam', { ns: 'battle' }) }}</h3>
-        <div class="flex flex-wrap gap-3 justify-center">
-          <div
-            v-for="pet in fullTeam"
-            :key="pet.id"
-            class="relative w-[120px] min-h-[140px] bg-gray-700 p-3 rounded-lg cursor-pointer transition-all duration-200 flex flex-col items-center"
-            :class="{
-              'bg-blue-600 ring-2 ring-blue-400': isSelected(pet.id),
-              'ring-2 ring-yellow-400': pet.id === starterPetId,
-              'opacity-50 cursor-not-allowed': !canSelectPet(pet.id),
-              'hover:bg-gray-600 hover:shadow-lg': canSelectPet(pet.id),
-              'w-[100px] min-h-[120px] p-2': isMobile,
-            }"
-            @click="togglePetSelection(pet.id)"
-          >
-            <PetIcon
-              :skin-id="pet.skinId"
-              :original-species-id="pet.originalSpeciesID"
-              :id="getPetSpeciesID(pet)"
-              :species="gameDataStore.getSpecies(pet.speciesID)"
-              :isUnknown="pet.isUnknown || false"
-              class="w-[60px] h-[60px] flex-shrink-0"
-              :class="{ 'w-[50px] h-[50px]': isMobile }"
-            />
-            <div class="mt-2 text-center">
-              <div class="text-sm font-medium">{{ pet.name }}</div>
-              <div class="text-xs text-gray-300">{{ $t('levelShort', { ns: 'webui' }) }}{{ pet.level }}</div>
-              <div class="text-xs text-green-400">{{ pet.currentHp }}/{{ getPetMaxHp(pet) }}</div>
-            </div>
-            <div class="absolute top-1 right-1 flex gap-1">
-              <div
-                v-if="isSelected(pet.id)"
-                class="w-5 h-5 bg-blue-500 text-white text-xs rounded-full flex items-center justify-center font-bold"
-              >
-                {{ getSelectionOrder(pet.id) }}
-              </div>
-              <div
-                v-if="pet.id === starterPetId"
-                class="w-5 h-5 bg-yellow-500 text-black text-xs rounded-full flex items-center justify-center font-bold"
-              >
-                ★
-              </div>
-            </div>
-          </div>
-        </div>
+    <div class="selection-teams seer-scroll seer-scan">
+      <h3 class="seer-section-title">{{ $t('teamSelection.fullTeam', { ns: 'battle' }) }}</h3>
+      <div class="selection-roster">
+        <button
+          v-for="pet in fullTeam"
+          :key="pet.id"
+          type="button"
+          class="selection-pet seer-slot"
+          :class="{ starter: pet.id === starterPetId }"
+          :aria-pressed="isSelected(pet.id)"
+          :disabled="submitting || !canSelectPet(pet.id)"
+          @click="togglePetSelection(pet.id)"
+        >
+          <PetIcon v-bind="petIconProps(pet, gameDataStore)" class="selection-avatar" />
+          <span class="selection-name">{{ pet.name }}</span>
+          <span>{{ $t('levelShort', { ns: 'webui' }) }}{{ petStat(pet, 'level') }}</span>
+          <span class="selection-hp">{{ petStat(pet, 'currentHp') }}/{{ petStat(pet, 'maxHp') }}</span>
+          <span v-if="isSelected(pet.id)" class="selection-order">{{ getSelectionOrder(pet.id) }}</span>
+          <span v-if="pet.id === starterPetId" class="selection-star">★</span>
+        </button>
       </div>
 
-      <!-- Opponent Team Display (if visible) -->
-      <div v-if="showOpponentTeam && opponentTeam" class="bg-gray-800 p-4 rounded-lg border border-red-500/30">
-        <h3 class="text-lg font-semibold mb-4 text-red-200">
-          {{ $t('teamSelection.opponentTeam', { ns: 'battle' }) }}
-        </h3>
-        <div class="flex flex-wrap gap-3 justify-center">
-          <div
-            v-for="pet in getVisibleOpponentPets()"
-            :key="pet.id"
-            class="relative w-[120px] min-h-[140px] bg-gray-700 p-3 rounded-lg flex flex-col items-center cursor-default"
-            :class="{ 'w-[100px] min-h-[120px] p-2': isMobile }"
-          >
-            <PetIcon
-              :skin-id="pet.skinId"
-              :original-species-id="pet.originalSpeciesID"
-              :id="getPetSpeciesID(pet)"
-              :species="gameDataStore.getSpecies(pet.speciesID)"
-              :isUnknown="pet.isUnknown || false"
-              class="w-[60px] h-[60px] flex-shrink-0"
-              :class="{ 'w-[50px] h-[50px]': isMobile }"
-            />
-            <div v-if="config.teamInfoVisibility !== 'HIDDEN'" class="mt-2 text-center">
-              <div class="text-sm font-medium">{{ pet.name }}</div>
-              <div v-if="config.teamInfoVisibility === 'FULL'" class="text-xs text-gray-300">
-                {{ $t('levelShort', { ns: 'webui' }) }}{{ pet.level }}
-              </div>
-              <div v-if="config.teamInfoVisibility === 'FULL'" class="text-xs text-green-400">
-                {{ pet.currentHp }}/{{ getPetMaxHp(pet) }}
-              </div>
-            </div>
+      <template v-if="config.showOpponentTeam && config.teamInfoVisibility !== 'HIDDEN' && opponentTeam">
+        <h3 class="seer-section-title">{{ $t('teamSelection.opponentTeam', { ns: 'battle' }) }}</h3>
+        <div class="selection-roster">
+          <div v-for="pet in opponentTeam" :key="pet.id" class="selection-pet seer-tile">
+            <PetIcon v-bind="petIconProps(pet, gameDataStore)" class="selection-avatar" />
+            <span class="selection-name">{{ pet.name }}</span>
+            <template v-if="config.teamInfoVisibility === 'FULL'">
+              <span>{{ $t('levelShort', { ns: 'webui' }) }}{{ petStat(pet, 'level') }}</span>
+              <span class="selection-hp">{{ petStat(pet, 'currentHp') }}/{{ petStat(pet, 'maxHp') }}</span>
+            </template>
           </div>
         </div>
-      </div>
+      </template>
     </div>
 
-    <!-- Action Buttons -->
-    <div v-if="config.mode !== 'VIEW_ONLY'" class="flex gap-4 justify-center" :class="{ 'flex-col': isMobile }">
-      <button
-        class="px-6 py-3 bg-gray-600 text-white rounded-lg font-medium transition-all duration-200 hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        :class="{ 'min-h-[48px] text-lg': isMobile }"
-        @click="resetSelection"
-        :disabled="!canReset"
-      >
+    <div v-if="config.mode === 'TEAM_SELECTION'" class="flex flex-wrap justify-center gap-x-5">
+      <span>
+        {{ $t('teamSelection.selected', { ns: 'battle' }) }}:
+        <strong>{{ selectedPets.length }}/{{ config.maxTeamSize || 6 }}</strong>
+      </span>
+      <span v-if="config.allowStarterSelection">
+        {{ $t('teamSelection.starter', { ns: 'battle' }) }}:
+        <strong>{{ starterPetId ? getPetById(starterPetId)?.name : $t('teamSelection.notSelected', { ns: 'battle' }) }}</strong>
+      </span>
+    </div>
+    <div v-if="config.mode !== 'VIEW_ONLY'" class="selection-actions">
+      <SeerButton variant="reflect" :disabled="submitting || !canReset" @click="resetSelection">
         {{ $t('teamSelection.reset', { ns: 'battle' }) }}
-      </button>
-
-      <button
-        class="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium transition-all duration-200 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        :class="{ 'min-h-[48px] text-lg': isMobile }"
-        @click="confirmSelection"
-        :disabled="!canConfirm"
-      >
+      </SeerButton>
+      <SeerButton variant="reflect" tone="gold" :disabled="submitting || !canConfirm" @click="emit('confirm', selection)">
         {{ $t('teamSelection.confirm', { ns: 'battle' }) }}
-      </button>
-    </div>
-
-    <!-- Selection Status -->
-    <div
-      v-if="config.mode === 'TEAM_SELECTION'"
-      class="flex flex-wrap gap-4 justify-center text-sm"
-      :class="{ 'flex-col gap-2': isMobile }"
-    >
-      <div class="flex items-center gap-2 min-w-[120px]">
-        <span class="text-gray-400">{{ $t('teamSelection.selected', { ns: 'battle' }) }}:</span>
-        <span class="text-white font-medium">{{ selectedPets.length }}/{{ config.maxTeamSize || 6 }}</span>
-      </div>
-      <div v-if="config.allowStarterSelection" class="flex items-center gap-2 min-w-[150px]">
-        <span class="text-gray-400">{{ $t('teamSelection.starter', { ns: 'battle' }) }}:</span>
-        <span class="text-white font-medium truncate max-w-[100px]">{{
-          starterPetId ? getPetById(starterPetId)?.name : $t('teamSelection.notSelected', { ns: 'battle' })
-        }}</span>
-      </div>
-      <div v-if="opponentProgress" class="flex items-center gap-2 min-w-[150px]">
-        <span class="text-gray-400">{{ $t('teamSelection.opponentStatus', { ns: 'battle' }) }}:</span>
-        <span class="font-medium" :class="getOpponentStatusClass()">{{ getOpponentStatusText() }}</span>
-      </div>
+      </SeerButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useMobile } from '@/composition/useMobile'
+import SeerButton from '@/components/SeerButton.vue'
+import { ref, computed, onMounted } from 'vue'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '../PetIcon.vue'
+import { petIconProps, petStat } from './commandDock'
 import BattleGlyph from './BattleGlyph.vue'
 import type { BattleTeamSelection, TeamSelectionConfig, PetMessage } from '@arcadia-eternity/const'
 import i18next from 'i18next'
@@ -175,50 +94,24 @@ interface Props {
   fullTeam: PetMessage[]
   opponentTeam?: PetMessage[]
   config: TeamSelectionConfig
-  timeLimit?: number
   initialSelection?: BattleTeamSelection
-  opponentProgress?: 'not_started' | 'in_progress' | 'completed'
-  opponentSelection?: BattleTeamSelection
+  remainingTime: number
+  submitting: boolean
 }
 
 interface Emits {
   (e: 'surrender'): void
   (e: 'selectionChange', selection: BattleTeamSelection): void
   (e: 'confirm', selection: BattleTeamSelection): void
-  (e: 'timeout'): void
 }
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const { isMobile } = useMobile()
 const gameDataStore = useGameDataStore()
 
-// 安全获取精灵最大血量的辅助函数
-const getPetMaxHp = (pet: PetMessage): number => {
-  return pet.maxHp || pet.stats?.maxHp || 100
-}
-
-// 安全获取精灵种族ID的辅助函数
-const getPetSpeciesID = (pet: PetMessage): number => {
-  // 使用 gameDataStore 获取种族数据，然后使用 species.num
-  const species = gameDataStore.getSpecies(pet.speciesID)
-  if (species && species.num) {
-    return species.num
-  }
-  // 如果找不到种族数据，返回默认值
-  return 999
-}
-
-// Reactive state
-const selectedPets = ref<string[]>(props.initialSelection?.selectedPets || [])
+const selectedPets = ref<string[]>([...(props.initialSelection?.selectedPets ?? [])])
 const starterPetId = ref<string>(props.initialSelection?.starterPetId || '')
-const remainingTime = ref(props.timeLimit || 0)
-
-// Timer
-let timerInterval: ReturnType<typeof setInterval> | null = null
-
-// Computed properties
 const title = computed(() => {
   switch (props.config.mode) {
     case 'VIEW_ONLY':
@@ -234,13 +127,9 @@ const title = computed(() => {
   }
 })
 
-const showOpponentTeam = computed(() => {
-  return props.config.showOpponentTeam && props.config.teamInfoVisibility !== 'HIDDEN'
-})
-
 const timerProgress = computed(() => {
-  if (!props.timeLimit) return 100
-  return (remainingTime.value / props.timeLimit) * 100
+  if (!props.config.timeLimit) return 100
+  return (props.remainingTime / props.config.timeLimit) * 100
 })
 
 const canConfirm = computed(() => {
@@ -273,12 +162,6 @@ const canSelectPet = (petId: string): boolean => {
     return isSelected(petId) || selectedPets.value.length < maxSize
   }
 
-  // 全队模式下，如果允许选择首发，则所有存活的精灵都可以选择
-  if (props.config.mode === 'FULL_TEAM' && props.config.allowStarterSelection) {
-    return true
-  }
-
-  // VIEW_ONLY 模式下始终高亮
   return true
 }
 
@@ -321,7 +204,6 @@ const removePetFromSelection = (petId: string): void => {
       starterPetId.value = selectedPets.value[0] || ''
     }
   }
-  emitSelectionChange()
 }
 
 const resetSelection = (): void => {
@@ -330,23 +212,15 @@ const resetSelection = (): void => {
   emitSelectionChange()
 }
 
-const confirmSelection = (): void => {
-  const selection: BattleTeamSelection = {
-    selectedPets: props.config.mode === 'TEAM_SELECTION' ? selectedPets.value : props.fullTeam.map(pet => pet.id),
-    starterPetId: starterPetId.value || props.fullTeam[0]?.id || '',
-  } as BattleTeamSelection
+const selection = computed(
+  () =>
+    ({
+      selectedPets: props.config.mode === 'TEAM_SELECTION' ? selectedPets.value : props.fullTeam.map(pet => pet.id),
+      starterPetId: starterPetId.value || selectedPets.value[0] || props.fullTeam[0]?.id || '',
+    }) as BattleTeamSelection,
+)
 
-  emit('confirm', selection)
-}
-
-const emitSelectionChange = (): void => {
-  const selection: BattleTeamSelection = {
-    selectedPets: props.config.mode === 'TEAM_SELECTION' ? selectedPets.value : props.fullTeam.map(pet => pet.id),
-    starterPetId: starterPetId.value || selectedPets.value[0] || props.fullTeam[0]?.id || '',
-  } as BattleTeamSelection
-
-  emit('selectionChange', selection)
-}
+const emitSelectionChange = () => emit('selectionChange', selection.value)
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -354,88 +228,120 @@ const formatTime = (seconds: number): string => {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-const getVisibleOpponentPets = (): PetMessage[] => {
-  if (!props.opponentTeam) return []
-
-  switch (props.config.teamInfoVisibility) {
-    case 'HIDDEN':
-      return []
-    case 'BASIC':
-    case 'FULL':
-      return props.opponentTeam
-    default:
-      return []
-  }
-}
-
-const getOpponentStatusText = (): string => {
-  switch (props.opponentProgress) {
-    case 'not_started':
-      return i18next.t('battle:teamSelection.opponentProgress.not_started')
-    case 'in_progress':
-      return i18next.t('battle:teamSelection.opponentProgress.in_progress')
-    case 'completed':
-      return i18next.t('battle:teamSelection.opponentProgress.completed')
-    default:
-      return i18next.t('battle:teamSelection.opponentProgress.unknown')
-  }
-}
-
-const getOpponentStatusClass = (): string => {
-  switch (props.opponentProgress) {
-    case 'not_started':
-      return 'text-gray-400'
-    case 'in_progress':
-      return 'text-yellow-400 animate-pulse'
-    case 'completed':
-      return 'text-green-400'
-    default:
-      return 'text-gray-400'
-  }
-}
-
-// Timer management
-const startTimer = (): void => {
-  if (!props.timeLimit) return
-
-  remainingTime.value = props.timeLimit
-  timerInterval = setInterval(() => {
-    remainingTime.value--
-    if (remainingTime.value <= 0) {
-      stopTimer()
-      emit('timeout')
-    }
-  }, 1000)
-}
-
-const stopTimer = (): void => {
-  if (timerInterval) {
-    clearInterval(timerInterval)
-    timerInterval = null
-  }
-}
-
-// Lifecycle
 onMounted(() => {
-  if (props.timeLimit && props.timeLimit > 0) {
-    startTimer()
-  }
-
-  // Initialize selection for full team mode
-  if (props.config.mode === 'FULL_TEAM') {
+  if (props.config.mode === 'FULL_TEAM' && !props.initialSelection) {
     selectedPets.value = props.fullTeam.map(pet => pet.id)
-    if (!starterPetId.value && props.fullTeam.length > 0) {
-      starterPetId.value = props.fullTeam[0].id
-    }
+    starterPetId.value = selectedPets.value[0] || ''
     emitSelectionChange()
   }
-})
-
-onUnmounted(() => {
-  stopTimer()
 })
 </script>
 
 <style scoped>
-/* 所有样式已迁移到 TailwindCSS */
+.selection {
+  box-sizing: border-box;
+  width: min(100%, 1000px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  font: 15px/1.35 var(--seer-body);
+  container-type: inline-size;
+}
+.selection-header,
+.selection-actions,
+.selection-roster {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.selection-header .seer-title {
+  flex: 1 1 220px;
+}
+.selection-clock {
+  font: 18px var(--seer-number);
+  min-width: 4ch;
+}
+.selection-clock.urgent {
+  color: var(--seer-red);
+}
+.selection-header .seer-meter {
+  width: 108px;
+}
+.selection-teams {
+  overflow: auto;
+  min-height: 0;
+  padding: 0 4px 6px;
+}
+.selection-teams h3 {
+  margin: 0 0 10px;
+}
+.selection-roster + h3 {
+  margin-top: 16px;
+}
+.selection-pet {
+  position: relative;
+  box-sizing: border-box;
+  width: 120px;
+  display: grid;
+  justify-items: center;
+  padding: 8px 3px;
+  font: 14px/1.35 var(--seer-body);
+  color: var(--seer-sub);
+}
+.selection-avatar {
+  width: 60px;
+  aspect-ratio: 1;
+}
+.selection-name {
+  font: 16px/1.4 var(--seer-title);
+  color: var(--seer-light);
+  overflow-wrap: anywhere;
+}
+.selection-hp {
+  color: var(--seer-green);
+}
+.selection-order,
+.selection-star {
+  position: absolute;
+  top: 3px;
+  text-shadow: 0 1px 2px #000;
+}
+.selection-order {
+  left: 5px;
+  color: var(--seer-light);
+  font: 18px var(--seer-number);
+}
+.selection-star {
+  right: 4px;
+  font-size: 17px;
+}
+.selection-pet.starter {
+  border-color: var(--seer-gold);
+  box-shadow: inset 0 -3px var(--seer-gold);
+}
+.selection-star,
+.selection strong {
+  color: var(--seer-gold);
+}
+.selection-actions .seer-btn {
+  min-height: 44px;
+  min-width: min(42%, 150px);
+}
+@container (width < 800px) {
+  .selection-roster {
+    gap: 8px;
+  }
+  .selection-pet {
+    width: min(108px, (100% - 16px) / 3);
+    min-width: 0;
+    font-size: 12px;
+  }
+  .selection-avatar {
+    width: 48px;
+  }
+}
 </style>

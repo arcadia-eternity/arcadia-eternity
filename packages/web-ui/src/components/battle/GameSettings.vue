@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import SeerDialog from '@/components/SeerDialog.vue'
+import SeerRange from '@/components/SeerRange.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
 import DebugExport from '@/components/DebugExport.vue'
 
@@ -18,11 +20,16 @@ const channels = [
   { label: '音乐', mute: 'musicMute', volume: 'musicVolume' },
   { label: '音效', mute: 'soundMute', volume: 'soundVolume' },
 ] as const
+function show() {
+  open.value = true
+}
 </script>
 <template>
-  <button type="button" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="open = true">
-    <Setting aria-hidden="true" />
-  </button>
+  <slot name="trigger" :show="show">
+    <SeerButton variant="glass" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="show">
+      <Setting aria-hidden="true" />
+    </SeerButton>
+  </slot>
   <SeerDialog v-if="open" title="游戏设置" close-label="关闭设置" class="preferences" @close="open = false">
     <div class="sheet">
       <div class="sound seer-inset seer-scan">
@@ -42,15 +49,10 @@ const channels = [
                 v-model="audio[channel.mute]"
             /></label>
           </div>
-          <input
+          <SeerRange
             v-if="audio.adjustable"
-            class="seer-range"
-            type="range"
-            min="0"
-            max="100"
+            v-model="settings[channel.volume]"
             :aria-label="channel.label + '音量'"
-            :style="{ '--value': settings[channel.volume] + '%' }"
-            v-model.number="settings[channel.volume]"
           />
         </div>
       </div>
@@ -84,6 +86,7 @@ const channels = [
 .battle-theme button.gear {
   display: inline-grid;
   place-items: center;
+  font: inherit;
   width: 44px;
   height: 44px;
   padding: 0;

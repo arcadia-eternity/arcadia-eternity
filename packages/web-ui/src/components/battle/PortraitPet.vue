@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import type { PetMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
-import { petMatchup, petName, petStat } from './commandDock'
+import { petIconProps, petMatchup, petName, petStat } from './commandDock'
 import PetIcon from '../PetIcon.vue'
 import ElementIcon from './ElementIcon.vue'
 const props = defineProps<{ pet: PetMessage; foe?: PetMessage; compact?: boolean; side?: string }>()
 const data = useGameDataStore()
-const species = computed(() => (props.pet.isUnknown ? undefined : data.getSpecies(props.pet.speciesID)))
 function value(key: 'currentHp' | 'maxHp' | 'level') {
   return petStat(props.pet, key)
 }
@@ -24,18 +23,12 @@ const rates = computed(() => {
 </script>
 <template>
   <span class="face" :class="{ dead: !pet.isUnknown && value('currentHp') <= 0 }">
-    <PetIcon
-      :species="species"
-      :id="species?.num"
-      :skin-id="pet.skinId"
-      :original-species-id="pet.originalSpeciesID"
-      :is-unknown="pet.isUnknown"
-    />
+    <PetIcon v-bind="petIconProps(pet, data)" />
     <span v-if="!compact && !pet.isUnknown" class="kinds"
       ><ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="side ? 23 : 19"
     /></span>
   </span>
-  <span v-if="!compact" class="identity" :class="{ heading: side }">
+  <span v-if="!compact" :class="side ? 'heading' : 'identity'">
     <span class="name"
       >{{ petName(pet) }}<small v-if="side">{{ side }}精灵</small></span
     >
@@ -81,7 +74,7 @@ const rates = computed(() => {
   filter: grayscale(1);
   opacity: 0.6;
 }
-.face :deep(.pet-icon) {
+.face > .pet-icon {
   height: 100%;
   width: 100%;
   border-radius: inherit;
@@ -95,7 +88,33 @@ const rates = computed(() => {
   filter: drop-shadow(0 1px 1px black);
 }
 .identity {
-  display: contents;
+  display: grid;
+  grid-template-rows: 22px 18px 5px;
+  grid-auto-rows: 20px;
+  align-items: center;
+  min-width: 0;
+}
+.identity .name {
+  margin-right: 19px;
+  font-size: 15px;
+}
+.identity .hp {
+  white-space: nowrap;
+}
+.identity .rates {
+  grid-row: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  font: bold 11px/14px Arial, sans-serif;
+}
+.identity .rates span + span {
+  padding-left: 7px;
+  border-left: 1px solid #396179;
+}
+.identity .rates svg {
+  width: 13px;
+  height: 13px;
 }
 .heading {
   display: grid;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InventorySlot from './InventorySlot.vue'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, ref, watch } from 'vue'
 import { Present, MagicStick, Star, FirstAidKit, Operation, Ticket } from '@element-plus/icons-vue'
@@ -11,11 +12,10 @@ import {
   type Rarity,
   type Run,
 } from '@arcadia-eternity/expedition'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
-import { rewardName } from './labels'
+import { itemName, rarities, rewardName } from './labels'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; run?: Run | null; developerMode: boolean }>()
 const data = useGameDataStore()
@@ -37,7 +37,6 @@ interface Entry {
   family?: string
   source: string
 }
-const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
 const gemFamilyDetails: Partial<Record<string, string>> = {
   substitute: '目标带有指定异常时，也满足原招的异常增威条件',
 }
@@ -74,9 +73,7 @@ const entries = computed(() => {
           : item.freeOnly
             ? '战利品'
             : '远征奖励',
-      name: item.nature
-        ? '性格药剂 · ' + gameplayName('nature', item.nature, data.getNature(item.nature)?.name)
-        : (item.title ?? rewardName(item.id)),
+      name: itemName(item, data),
       detail: item.detail,
       rarity: item.rarity,
       family: item.gem?.family,
@@ -163,23 +160,7 @@ const categoryTotal = computed(() => cards.value.filter(c => c.first.group === g
       </h2>
       <ul v-if="shown.length" ref="grid" class="item-book-grid seer-scroll" aria-label="图鉴条目" tabindex="0">
         <li v-for="card in shown" :key="card.key" :class="{ locked: !card.isUnlocked }">
-          <button
-            v-if="card.isUnlocked"
-            class="seer-slot seer-inventory-slot seer-rarity-frame"
-            :class="card.first.rarity"
-            :aria-pressed="card === current"
-            @click="picked = card.key"
-          >
-            <ItemIcon :icon="rewardIcon(card.first.id, card.first.family)" />
-            <div class="slot-description">
-              <strong>{{ card.name }}</strong><small>{{ card.rarity }}</small>
-              <p v-if="card.detail">{{ card.detail }}</p>
-            </div>
-          </button>
-          <div v-else class="sealed seer-inventory-slot">
-            <span class="seer-locked-item" aria-hidden="true"></span>
-            <span class="slot-description">未解锁</span>
-          </div>
+          <InventorySlot :card="card" :selected="card === current" @select="picked = card.key" />
         </li>
       </ul>
       <p v-else class="item-book-empty">没有匹配的道具</p>
@@ -270,29 +251,6 @@ const categoryTotal = computed(() => cards.value.filter(c => c.first.group === g
   overflow: auto;
   padding: 5px;
   list-style: none;
-}
-.item-book-grid .seer-inventory-slot {
-  width: 100%;
-  padding: 0;
-}
-.item-book-grid .item-art {
-  width: 70%;
-  height: 70%;
-}
-.sealed {
-  --tint: #40677c;
-  box-shadow: inset 0 1px #2d4959;
-  background: var(--seer-sheen), #040f1e;
-}
-.sealed .seer-locked-item {
-  width: 58%;
-}
-.slot-description {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
 }
 .item-book-detail {
   margin-left: 1em;

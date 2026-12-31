@@ -1,19 +1,18 @@
 <script setup lang="ts">
+import ArchiveCase from './ArchiveCase.vue'
 import SeerSelect from '@/components/SeerSelect.vue'
-import SeerDigits from '@/components/SeerDigits.vue'
 import { effectiveElements } from '@arcadia-eternity/const'
+import RosterFilters from './RosterFilters.vue'
+import { useRosterIcons } from './useRosterIcons'
 import { useExpeditionSearch } from './useExpeditionSearch'
-import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import { Lock, Check, Search } from '@element-plus/icons-vue'
 import PetIcon from '@/components/PetIcon.vue'
-import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { gameplayName } from '@/i18n/environment'
 import { candySources, skillName, stats } from './labels'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
-import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
 const data = useGameDataStore()
 const world = props.content.world!
@@ -31,14 +30,12 @@ function cost(key: string) {
     ? departureCost(props.content, props.profile, key)
     : props.content.family(key).cost
 }
-const prices = computed(() => [...new Set(guide.value.map(g => cost(g.family)))].sort((a, b) => a - b))
-const elements = computed(() => [
-  ...new Set(
-    guide.value.flatMap(g =>
-      g.forms.flatMap(id => effectiveElements(props.content.index.getSpecies(id), data.rules?.mechanics?.dualElements)),
-    ),
+const prices = computed(() => guide.value.map(g => cost(g.family)))
+const elements = computed(() =>
+  guide.value.flatMap(g =>
+    g.forms.flatMap(id => effectiveElements(props.content.index.getSpecies(id), data.rules?.mechanics?.dualElements)),
   ),
-])
+)
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
   return guide.value.flatMap(g => {
@@ -157,32 +154,7 @@ function clear() {
   element.value = ''
   fee.value = ''
 }
-// Only mount leased portraits within a row of the visible collection.
-const visible = shallowReactive(new Set<string>())
-const observer =
-  typeof IntersectionObserver === 'undefined'
-    ? undefined
-    : new IntersectionObserver(
-        entries => {
-          for (const e of entries) {
-            if (!e.target.isConnected) continue
-            const id = (e.target as HTMLElement).dataset.family!
-            if (e.isIntersecting) visible.add(id)
-            else visible.delete(id)
-          }
-        },
-        { rootMargin: '110px' },
-      )
-const vIcon: ObjectDirective<HTMLElement> = {
-  mounted(el) {
-    observer?.observe(el)
-  },
-  beforeUnmount(el) {
-    observer?.unobserve(el)
-    visible.delete(el.dataset.family!)
-  },
-}
-onBeforeUnmount(() => observer?.disconnect())
+const { vRosterIcon, showIcon } = useRosterIcons('110px')
 </script>
 <template>
   <div class="book-spread book-guide" :class="{ collapsed: collapsed || !matches.length }">
@@ -202,16 +174,7 @@ onBeforeUnmount(() => observer?.disconnect())
           <option value="missing">未获得</option>
           <option value="gate">终章首领</option>
         </SeerSelect>
-        <SeerSelect v-model="element" aria-label="属性">
-          <option value="">全部属性</option>
-          <option v-for="type in elements" :key="type" :value="type">
-            {{ gameplayName('element', type, data.getElement(type)?.name) }}
-          </option>
-        </SeerSelect>
-        <SeerSelect v-model="fee" aria-label="费用">
-          <option value="">全部费用</option>
-          <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
-        </SeerSelect>
+        <RosterFilters v-model:element="element" v-model:fee="fee" :elements="elements" :prices="prices" />
       </div>
       <div class="book-count">
         <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
@@ -225,7 +188,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <button
           v-for="row in matches"
           :key="row.family"
-          v-icon
+          v-roster-icon
           class="seer-avatar"
           :data-family="row.family"
           :aria-pressed="chosen === row.family"
@@ -234,7 +197,7 @@ onBeforeUnmount(() => observer?.disconnect())
         >
           <div class="seer-avatar-frame">
             <PetIcon
-              v-if="!observer || visible.has(row.family)"
+              v-if="showIcon(row.family)"
               aria-hidden="true"
               :species="data.getSpecies(row.id)"
               :id="data.getSpecies(row.id)?.num"
@@ -261,34 +224,13 @@ onBeforeUnmount(() => observer?.disconnect())
         </button>
 
         <div class="book-dossier">
-          <div class="seer-display book-case">
-            <h2>
-              <small class="book-number"
-                ><SeerDigits tone="cyan" :value="String(species.num).padStart(4, '0')"
-              /></small>
-              <span
-                ><ElementIcon
-                  v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)"
-                  :key="kind"
-                  :element="kind"
-                  aria-hidden="true"
-                />{{ world.name(form) }}</span
-              >
-            </h2>
-            <div class="book-stage seer-pedestal">
-              <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
-              <PartnerArt :species="form" />
-            </div>
-            <div v-if="entry" class="book-tally">
-              <span
-                >捕捉 <b>{{ entry.captured }}</b></span
-              ><span
-                >孵化 <b>{{ entry.hatched }}</b></span
-              ><span
-                >糖果 <b>{{ entry.candy }}</b></span
-              >
-            </div>
-          </div>
+          <ArchiveCase
+            :species="form"
+            :number="species.num"
+            :name="world.name(form)"
+            :elements="effectiveElements(species, data.rules?.mechanics?.dualElements)"
+            :entry="entry"
+          />
           <div class="seer-display book-facts">
             <h3>{{ entry ? '最佳个体值' : '种族值' }}</h3>
             <svg

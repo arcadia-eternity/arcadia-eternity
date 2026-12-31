@@ -37,7 +37,7 @@ function elements(id: string) {
     <button
       v-for="m in members"
       :key="m.id + m.species"
-      :class="{ 'seer-avatar': compact, lead: compact && openers.includes(m) }"
+      :class="{ 'seer-avatar': compact, 'seer-glass exp-action': !compact, lead: compact && openers.includes(m) }"
       :aria-pressed="selected === m.id"
       :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"

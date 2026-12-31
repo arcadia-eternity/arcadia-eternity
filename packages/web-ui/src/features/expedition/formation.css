@@ -275,7 +275,15 @@ input::placeholder {
   flex: 1;
 }
 .exp-ivs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
   font-size: 0.9em;
+  text-align: center;
+}
+.exp-ivs dd {
+  color: var(--battle-cyan);
+  font-weight: bold;
+  margin: 0;
 }
 .moves {
   display: grid;
