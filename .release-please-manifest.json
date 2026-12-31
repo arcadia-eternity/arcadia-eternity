@@ -1,6 +1,6 @@
 {
   ".": "7.19.0",
-  "packages": "7.9.0",
+  "packages": "7.10.0",
   "packs/base": "7.6.0",
   "packs/environment-default": "7.4.8",
   "packs/environment-training-120": "7.4.8",
