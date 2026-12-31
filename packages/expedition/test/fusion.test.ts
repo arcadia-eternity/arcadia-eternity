@@ -69,6 +69,17 @@ it('uses a different pair, form, elements and skill supplied by the content pack
   expect(configureFusion(game, c, { ...setup, species: 'unknown' })).toBeUndefined()
   const joined = configureFusion(game, c, setup)!
   expect(expeditionTeam(game, joined.run)[0].skills).toEqual(['skill_lizhua', 'skill_paida'])
+  // Evolution Limit contributes to each stat's maximum regardless of party order.
+  const boosted = { ...a, evolutionLimit: true as const, ivs: { ...a.ivs, atk: 31, spe: 20 } }
+  const partner = { ...b, ivs: { ...b.ivs, atk: 31 } }
+  for (const team of [
+    [boosted, partner],
+    [partner, boosted],
+  ]) {
+    const [fused] = expeditionTeam(game, { ...joined.run, team })
+    expect(fused.ivs).toEqual({ ...individualValueSpread(25), atk: 32, spe: 24 })
+  }
+  expect(boosted.ivs.atk).toBe(31)
   const mature = { ...joined.run, team: joined.run.team.map(m => ({ ...m, level: 60 })) }
   expect(expeditionTeam(game, mature)).toMatchObject([
     { id: a.id, species: rule.species, skills: ['skill_lizhua', 'skill_paida', rule.climax] },

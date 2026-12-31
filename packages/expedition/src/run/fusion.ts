@@ -134,7 +134,7 @@ export function fusionMember(
   const [first, second] = pair
   const ivs = { ...effectiveIvs(first) }
   const other = effectiveIvs(second)
-  for (const stat of Object.values(StatType)) ivs[stat] = Math.max(first.ivs[stat], other[stat])
+  for (const stat of Object.values(StatType)) ivs[stat] = Math.max(ivs[stat], other[stat])
   const level = Math.floor((first.level + second.level) / 2)
   const skills = moves.map(m => m.skill)
   if (level >= climaxLevel) skills.push(rule.climax)
