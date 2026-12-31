@@ -241,7 +241,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
           throw Error('Invalid recall')
       } else if (!getRecallChoices(content, current, recall.member).length) throw Error('Invalid recall')
     }
-    validateRoute(content, run)
+    validateRoute(content, run, profile)
     restoreEventPage(content, { ...campaign, run })
     content.rewards.benefits(run, 'audit')
     const phase = run.phase

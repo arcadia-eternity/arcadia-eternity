@@ -184,6 +184,7 @@ const events = new Map<string, Scenery>([
     'track-champions',
     { place: track, portraits: { pet_shahuangniao: { facing: 'right' }, pet_juchuimogu: { facing: 'left' } } },
   ],
+  ['star-invitation', { backdrop: 'bg:universe', mood: 'gold' }],
   ['satan-dawn', { place: rift, prop: shadow }],
   ['quest-leads', { place: maps.水仙溪口, actor: fisher }],
   ['fire-bait', { place: maps.赤链山脉, actor: fisher }],
@@ -397,6 +398,29 @@ interface Chronicle {
 }
 const stories = new Map<string, Chronicle>([
   [
+    'stargazer',
+    {
+      anonymous: new Map(),
+      omen: { place: wreckPassage, actor: npc.多罗, mood: 'dusk' },
+      finale: { backdrop: 'bg:universe', mood: 'gold' },
+      lines: new Map([
+        [10, '「……这里是赛尔号Ⅱ……请求支援……」多罗愣住了。「队长，咱们的飞船叫什么来着？」'],
+        [20, '辛迪船长接通了通讯。「查到是谁发的了。是我。飞船刚被这颗星球的引力拖住时，我们向整片星域发过求救。」'],
+        [30, '伊娃博士分出了六道引力波。「请求协助脱离。」录音本该在这里结束。寂静过后，一个声音答道：「吾已知晓。」'],
+        [40, '夜空浮出六芒星阵。「横渡星海的钢铁生灵，汝等的求救，吾已收到。星辰归位之时，吾将送汝等重归星海。」'],
+        [
+          48,
+          '「归队名单怎么只有我们几个？」巴蒂指着日期。「这是当年飞船上的人员名单。」多罗在最后一行下面画了条横线。「那得多准备几张纸。」',
+        ],
+        [56, '「亮晶晶小队，这里是辛迪。还有一艘救援艇没有回来。去六道引力波汇聚的地方，拜托观星者再等一会儿！」'],
+        [57, '圣徒从翘曲点走出。「星空之主所注视的，是发出求救时的你们。氏族、伙伴、约定……那时都尚未发生。」'],
+        [58, '六道引力波汇成星阵。通讯器里又响起了失事那天的声音。「……请求协助脱离。」'],
+        [59, '母船正缓缓升起。观星者俯下身来。「吾跨越星海，为汝等开辟归途。如今，又为何阻拦吾？」「还有人没回来。」'],
+        [60, '六芒星阵停了。「这里是救援艇！我们看见母船了，申请返航！」「准许返航。欢迎回来。」'],
+      ]),
+    },
+  ],
+  [
     'joseph',
     {
       anonymous: new Map([
@@ -451,4 +475,67 @@ export function storyCue(id: string, wins: number) {
   const line = story?.lines.get(wins)
   if (!story || !line) return
   return { line, anonymous: story.anonymous.get(wins) ?? line, scene: wins >= 56 ? story.finale : story.omen }
+}
+
+const starQuestions = [
+  '钢铁的生灵，汝等可还记得启航之日？',
+  '连自己的方舟都无法护全，何以庇护此间生灵？',
+  '此地的纷争，何须由汝等插手？',
+  '因意外而止步，为责任而驻足。汝等当真有此觉悟？',
+  '星海已为汝等让路。为何仍要回头？',
+  '昔日所求，今日又为何拒绝？',
+]
+
+// Optional pages only refer to choices already settled on this trip.
+export function starMessages(run: Run) {
+  if (run.story !== 'stargazer') return []
+  const spent = (id: string) => run.spentInvites?.includes(id)
+  const witnessed = (id: string) => run.storyFlags?.includes(id)
+  const lines: string[] = []
+  switch (run.wins) {
+    case 20:
+      lines.push('「可那已经是很久以前的事了。」营地上空，一颗星始终悬在头顶。')
+      break
+    case 40:
+      lines.push('辛迪看着重新亮起的动力仪表。「……我们的飞船，能够离开了。」')
+      if (spent('postcard')) lines.push('安吉反复比对两枚邮戳。「这封信明天才会寄出去呀。怎么今天就收到回信了？」')
+      break
+    case 48:
+      if (spent('seahorse-escort')) lines.push('巴蒂叹了口气。「你上次说留下来陪一只小海马，结果我们接回来了六只。」')
+      lines.push('旧星图上找不到新建的据点。辛迪一次次撤销求救，传回来的却总是那句「请求协助脱离」。')
+      break
+    case 56:
+      if (witnessed('lantern-lit'))
+        lines.push(
+          run.team.some(m => m.species === 'pet_yingguangdie')
+            ? '荧光蝶从队伍里飞了出去。远处，最后一盏灯亮了。'
+            : '远处，最后一盏灯里还有一对翅膀在扇动。',
+        )
+      else if (witnessed('ice-heat-spent'))
+        lines.push('「我们看见你们的船了！信标还亮着。这次换我们替你们指路。」是冰沁的声音。')
+      if (run.starPair !== undefined) lines.push('星影拦住了去路。「' + starQuestions[run.starPair] + '」')
+      if (run.starPair === 3) lines.push('多罗：「它问我们为什么还不走？还有人没回来呀。这有什么好问的？」')
+      break
+    case 57:
+      lines.push('「若想让他看见今日的阿卡迪亚，就亲自走到他的面前吧。」')
+      break
+    case 58:
+      if (witnessed('starlight-escort') && spent('starlight-bloom'))
+        lines.push('多罗想起了星小瓢。「它们也排成了一幅星图。可是少了一只，它们就一直没走。」')
+      break
+    case 59:
+      lines.push(
+        '「方舟之上，生灵已尽数归位。」「你数的是我们出发时的名单。」',
+        '观星者沉默片刻。「……星辰已然移动。若执意令其驻足，便让吾见识一下，汝等承担这份责任的力量。」',
+      )
+      break
+    case 60:
+      lines.push('观星者望向阿卡迪亚。旧星图上一片漆黑的地方，沿着走过的氏族和营地，一处接一处亮起了灯。')
+      if (witnessed('friends-reunited')) lines.push('荆棘林的老树上，花瓣和针孔旁边，多了一枚小小的机械手印。')
+      lines.push(
+        '「当初向星海求救的，确是汝等？」「是啊。」「那如今……」通讯器突然响了。',
+        '「这里是阿卡迪亚地面巡逻队！有两只小精灵掉进山谷了！附近有人能收到吗？」多罗一把抢过通讯器。「这里是赛尔号Ⅱ！收到！」',
+      )
+  }
+  return lines
 }

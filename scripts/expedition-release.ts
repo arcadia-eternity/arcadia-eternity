@@ -16,7 +16,7 @@ export const withExpeditionProject = <T>(run: (directory: string) => Promise<T>)
 // this build. Never accept source text from an installed environment or a save.
 export async function readCommunityGroups(root: string): Promise<unknown> {
   const groups: Record<string, unknown> = {}
-  for (const namespace of ['seven-purgatories-community', 'phantom-knights-community']) {
+  for (const namespace of ['seven-purgatories-community', 'phantom-knights-community', 'star-shadow-community']) {
     const file = resolve(root, 'node_modules/@arcadia-eternity', namespace, 'dist/content-groups.json')
     groups[namespace] = JSON.parse(await readFile(file, 'utf8'))
   }

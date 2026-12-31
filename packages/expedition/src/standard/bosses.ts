@@ -1,3 +1,6 @@
+import { individualValueSpread } from '@arcadia-eternity/const'
+import { stargazer, stargazerSkills } from './starRoster'
+import { stargazerPolicy } from './starPolicies'
 import type { EncounterRules } from '../run/encounters'
 import { chapterFor } from '../world/schedule'
 import type { BattlePolicy, InitialMark } from '@arcadia-eternity/battle/engine'
@@ -30,17 +33,50 @@ interface Status {
   title: string
 }
 type Vitals = Pick<PetMessage, 'speciesID'> & {
-  readonly marks: readonly { readonly baseId: string; readonly stack: number }[]
+  readonly marks: readonly {
+    readonly baseId: string
+    readonly stack: number
+    readonly counters?: { readonly storedDamage?: number }
+  }[]
 }
 type Boss = {
   species: string
   opening?: () => InitialMark[]
   policy: string
   forecast: () => string[]
-  fighter: (baseHp: number) => { maxHp: number; skills: string[]; ability?: string; emblem?: string }
+  fighter: NonNullable<NonNullable<EncounterRules['lead']>['fighter']>
   status: (pet: Vitals) => Status | undefined
 }
 const registry = new Map<string, Boss>([
+  [
+    'stargazer',
+    {
+      species: stargazer,
+      policy: stargazerPolicy,
+      forecast: () => [
+        '星移使双攻、双防和速度降低 50 点，可用其他天气覆盖',
+        '幻盾记录最近一击，单次至多 400 点。星尘裁决追加记录的伤害。',
+      ],
+      fighter: () => ({
+        maxHp: 1100,
+        nature: 'Hardy',
+        ivs: { ...individualValueSpread(16), hp: 31 },
+        evs: { ...individualValueSpread(0), hp: 252 },
+        skills: [...stargazerSkills],
+        emblem: 'star-shadow-community:mark_emblem_canxing',
+      }),
+      status(pet) {
+        const shield = pet.marks.find(m => m.baseId === 'star-shadow-community:mark_xingchenhuandun')
+        return {
+          phase: 1,
+          total: 1,
+          segments: 5,
+          title: '浩瀚星空之主宰',
+          field: shield ? '幻盾储伤 ' + (shield.counters?.storedDamage ?? 0) : undefined,
+        }
+      },
+    },
+  ],
   [
     'joseph',
     {
@@ -127,6 +163,7 @@ export function finaleEncounter(run: Run): EncounterRules | undefined {
   if (!boss) return
   return {
     policy: boss.policy,
+    ...(boss.policy === stargazerPolicy && { history: { capacity: 512 } }),
     openingRage: 30,
     lead: { fighter: boss.fighter, divisions: 5, marks: boss.opening?.() },
   }

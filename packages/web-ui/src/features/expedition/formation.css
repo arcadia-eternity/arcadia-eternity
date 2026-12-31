@@ -42,6 +42,23 @@ header {
 header h2 {
   margin-right: auto;
 }
+header .story {
+  border: 1px solid #638caa;
+  border-radius: 6px;
+  padding: 5px;
+  font: inherit;
+  color: #ffe3a4;
+  background: #12324b;
+}
+@media (max-width: 660px) {
+  header:has(.story) {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  header:has(.story) h2 {
+    display: none;
+  }
+}
 header .quick-team {
   color: #89f7ff;
   border-color: #4eb6c7;

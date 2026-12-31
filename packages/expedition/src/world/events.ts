@@ -121,6 +121,8 @@ export interface RoadEvent {
     | {
         title: string
         text: string
+        /** Present a single immediate invitation alongside the scheduled wild battle. */
+        asRoute?: true
         options: EventOption[]
         seenKey?: string
         guest?: NonNullable<Run['eventPage']>['guest']
@@ -374,17 +376,31 @@ export function eventActions(
 ) {
   const pending = reservation(current.run)
   const desk = current.run.arena ? arenaActions(content, current) : undefined
-  const encounter = desk ? undefined : draw(content, world, current, forcedEvent)
-  const invite = !encounter && pending?.arrived && pending.stage.optional ? pending : undefined
+  const drawn = desk ? undefined : draw(content, world, current, forcedEvent)
+  const encounter = drawn?.asRoute ? undefined : drawn
+  const invite = !drawn && pending?.arrived && pending.stage.optional ? pending : undefined
   const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
     if (invite) return invite.trial ? { ...run, trialBooking: undefined } : { ...run, contract: undefined }
-    if (encounter) return recordVisit(run, encounter)
+    if (drawn) return recordVisit(run, drawn)
     if ((!pending || pending.trial) && run.visit?.wins !== run.wins && openSlot(world, run)) {
       const pace = run.eventPace ?? initialEventPace()
       return { ...run, eventPace: { ...pace, gap: pace.gap + 1 } }
     }
     return run
+  }
+  function routeInvitation() {
+    if (!drawn?.asRoute) return
+    const [option] = drawn.options
+    if (drawn.options.length !== 1 || !option.contract || option.disabled) throw Error('Invalid route invitation')
+    const contract = reserve(current.run, drawn.id, option.key, option.contract)
+    const stop = reservedStop(world, { ...current.run, contract })
+    if (!stop?.invitation) throw Error('Expected an immediate invitation')
+    return {
+      stop,
+      preview: { id: drawn.id, title: drawn.title, text: drawn.text, detail: option.detail },
+      book: (state: Journey) => resolveOption(content, world, state, drawn, option),
+    }
   }
   const options = new Map(encounter?.options.filter(o => !o.disabled).map(o => [o.key, o]))
   const choose = defineAction<'road.event', [string, string[]?], Journey, Journey>(
@@ -503,5 +519,13 @@ export function eventActions(
           }),
         ),
       }
-  return { choose, event, skip, occupiesSlot, ordinary: encounter?.ordinary, trialPrompt: encounter?.trial }
+  return {
+    choose,
+    event,
+    skip,
+    occupiesSlot,
+    ordinary: drawn?.ordinary,
+    trialPrompt: encounter?.trial,
+    route: routeInvitation(),
+  }
 }

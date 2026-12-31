@@ -408,6 +408,10 @@ for p in current["species"]:
         for text in sorted(texts):
             reason = level_reason
             spec = condition(text, learned)
+            if original == "18541" and p["num"] == 2564 and text == "2021级学习":
+                # 星刃斩 has no HideMove rule. Match the other level-only adaptations.
+                reason = "原表仅列2021级学习，改用星之锁接流刃转灭"
+                spec = ["sequence", 1, resolve_move("星之锁", learned), resolve_move("流刃转灭", learned)]
             if original in overrides:
                 spec = None
             if original in ("11047", "11031"):

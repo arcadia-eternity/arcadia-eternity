@@ -31,13 +31,26 @@ function requiredWorld(content: ExpeditionContent) {
   if (!content.world) throw Error('No itinerary installed')
   return content.world
 }
-export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]): Journey {
+export function launch(
+  content: ExpeditionContent,
+  c: Campaign,
+  seed: string,
+  choices: readonly Starter[],
+  selected?: string,
+): Journey {
   const { spec } = requiredWorld(content)
-  const journey = depart(content, c, seed, choices, {
-    stories: spec.stories.map(s => s.id),
-    budget: spec.budget,
-    level: spec.startLevel,
-  })
+  const journey = depart(
+    content,
+    c,
+    seed,
+    choices,
+    {
+      stories: spec.stories.map(s => s.id),
+      budget: spec.budget,
+      level: spec.startLevel,
+    },
+    selected,
+  )
   const collection = { ...journey.profile.collection }
   for (const { family, nature, gender, skills } of choices) {
     collection[family] = {
@@ -100,9 +113,16 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   const escort = seahorseJourney(c.run)
   const contract = reservation(c.run)
   const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
+  const { choose, event, skip, occupiesSlot, trialPrompt, route } = eventActions(
+    content,
+    world,
+    c,
+    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
+    forcedEvent,
+  )
   const bindings = new Map<string, { path: string[]; trial: ReturnType<typeof regionalTrial>; encounter: Encounter }>()
   const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
-    (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
+    (forced ? [forced] : schedule(world, c.run, path).concat(route?.stop ?? [])).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const trial = path.length > c.run.path!.length ? regionalTrial(content, c.run, path) : undefined
@@ -141,6 +161,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         path,
         trial,
         stop,
+        invitation: route?.stop === stop ? route.preview : undefined,
         scouted,
         preview,
         scan: scans.at(0),
@@ -156,6 +177,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     z.tuple([id]),
     (state: Journey, key) => {
       const choice = bindings.get(key)!
+      if (route && choice.encounter.invitation) return enterBattle(route.book(state), choice.encounter)
       const run = { ...skip(state.run), path: choice.path }
       if (choice.path.length > state.run.path!.length) run.trialPlan = choice.trial?.plan
       return enterBattle({ ...state, run }, choice.encounter)
@@ -245,13 +267,6 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         : [],
     }
   }
-  const { choose, event, skip, occupiesSlot, trialPrompt } = eventActions(
-    content,
-    world,
-    c,
-    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
-    forcedEvent,
-  )
   // Resolve a friendly match before opening a merchant on the same stop.
   const stalls = forcedEvent || c.run.arena || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length

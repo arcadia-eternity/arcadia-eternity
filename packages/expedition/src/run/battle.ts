@@ -1,3 +1,4 @@
+import { selectStarPair } from '../standard/starInvitation'
 import { arenaInput, settleArena } from '../standard/arena'
 import { createArenaRecord } from '../standard/arenaRecord'
 import { deployParty, expeditionTeam } from './fusion'
@@ -492,6 +493,7 @@ export function observeBattle(
       next.trialProgress = trial.progress
       if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
       let profile = trial.profile
+      if (next.wins === 56 && next.story === 'stargazer') next.starPair = selectStarPair(content, profile, next.seed)
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'trainer') profile = hatchery.trainerDrop(profile, e, key)
       if (e.kind === 'final')

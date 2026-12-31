@@ -195,6 +195,9 @@ function runFields(mode: SaveMode) {
     statistics: { read: statistics, write: writtenStatistics, audit: auditStatistics }[mode].optional(),
     serial: count,
     story: id,
+    // Missing on journeys drawn from the original two-story pool.
+    storyChoice: z.enum(['random', 'selected']).optional(),
+    starPair: z.int().min(0).max(5).optional(),
     path: (audit ? z.array(id).max(6) : z.array(id)).optional(),
     recruited: (audit ? unique : z.array(id)).optional(),
     starters: audit ? z.array(id).min(1).max(6) : z.array(id),

@@ -8,7 +8,7 @@ import { breaks, chapterFor, type Site, type World, type WorldDefinition } from 
 
 type Position = Pick<
   Run,
-  'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles'
+  'seed' | 'wins' | 'story' | 'starPair' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles'
 > & { modifiers?: Run['modifiers']; team?: Run['team']; fusion?: Run['fusion'] }
 export interface Stop {
   id: string
@@ -85,6 +85,22 @@ function ending(world: World, position: Position, path: string[]): Stop {
   if (!level) throw Error('No further encounters')
   const region = s.title
   const draw = (label: string) => stream(seed, [...path, story], label)
+  if (s.id === 'stargazer' && offset < 3) {
+    if (offset === 2)
+      return { region, id: s.guardSite, location: s.guardSite, kind: 'champion', roster: [...s.guards], level }
+    // Preview tools without a profile sample from the complete set.
+    const pair = position.starPair ?? draw('star-pair').nextInt(0, s.guards.length - 1)
+    const site = s.rare[2 * pair + offset]
+    return {
+      region,
+      id: world.name(site.species),
+      location: site.location,
+      kind: 'wild',
+      roster: [site.species],
+      level,
+      capture: 0.2,
+    }
+  }
   const guards = draw('guard')
     .shuffle([...s.guards])
     .slice(0, s.guardCount)

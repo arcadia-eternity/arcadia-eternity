@@ -1,6 +1,7 @@
 import { builtInApprovals, createBundledPackReader as createReader, readApprovedArchives } from './shipped-packs'
 
 const archives: Record<string, () => Promise<{ default: string }>> = {
+  'star-shadow-community': () => import('./shipped/star-shadow.tgz'),
   'expedition-phantom': () => import('./shipped/expedition-phantom.tgz'),
   'phantom-knights-community': () => import('./shipped/phantom-knights.tgz'),
   'joseph-community': () => import('./shipped/joseph.tgz'),

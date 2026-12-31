@@ -1,3 +1,4 @@
+import { formation, soloStars } from '../standard/starRoster'
 import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../run/experience'
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import { Category, individualValueSpread, StatType, trainingLimits } from '@arcadia-eternity/const'
@@ -79,10 +80,17 @@ export function encounterFor(
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
-    const tactical = (run.themedTrainers || stop.trainer) && !stop.moves
-    let skills = stop.moves ?? (tactical ? [] : loadout(content.index, species, level))
+    const fixed =
+      stop.moves ??
+      (stop.kind === 'champion' && soloStars.has(species)
+        ? formation[i]
+        : stop.kind === 'wild' || stop.invitation
+          ? soloStars.get(species)
+          : undefined)
+    const tactical = (run.themedTrainers || stop.trainer) && !fixed
+    let skills = fixed ?? (tactical ? [] : loadout(content.index, species, level))
     let bonusMove: string | undefined
-    const catchable = stop.kind === 'wild' && stop.capture && !stop.moves
+    const catchable = stop.kind === 'wild' && stop.capture && !fixed
     if (catchable) {
       const family = content.forSpecies(species)!
       const natural = content.index

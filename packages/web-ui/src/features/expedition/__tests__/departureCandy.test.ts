@@ -15,7 +15,7 @@ function profile(candy: number) {
   } as unknown as Profile
 }
 
-async function mountHall(candy: number, budget = 10) {
+async function mountHall(candy: number, budget = 10, unlocked = false) {
   await i18next.init({ lng: 'zh-CN', resources: {} })
   const family = {
     id: 'dilan',
@@ -38,7 +38,16 @@ async function mountHall(candy: number, budget = 10) {
     hiddenForms: () => undefined,
     canInherit: () => true,
     events: [],
-    world: { name: () => '迪兰', spec: { startLevel: 5, budget, regions: [] } },
+    canCapture: () => unlocked,
+    world: {
+      name: () => '迪兰',
+      spec: {
+        startLevel: 5,
+        budget,
+        regions: [],
+        stories: [{ id: 'stargazer', title: '星神降临', final: { species: 'boss' } }],
+      },
+    },
     index: {
       species: [species],
       getSpecies: () => species,
@@ -61,6 +70,23 @@ async function mountHall(candy: number, budget = 10) {
     },
   })
 }
+
+it('defaults to a random story and passes an unlocked choice with the same party and seed', async () => {
+  const locked = await mountHall(0)
+  expect(locked.find('select.story').exists()).toBe(false)
+  locked.unmount()
+  const view = await mountHall(0, 10, true)
+  await view.get('.actions .join').trigger('click')
+  const select = view.get<HTMLSelectElement>('select.story')
+  expect(select.element.value).toBe('')
+  await view.get('.launch').trigger('click')
+  await select.setValue('stargazer')
+  await view.get('.launch').trigger('click')
+  const [random, selected] = view.emitted('depart')!
+  expect(random[2]).toBeUndefined()
+  expect(selected).toEqual([random[0], random[1], 'stargazer'])
+  view.unmount()
+})
 
 it('keeps the joined marker and the lineup when filtering the compact roster by ribbons', async () => {
   const view = await mountHall(0)
