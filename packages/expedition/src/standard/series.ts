@@ -19,6 +19,12 @@ export function scout(c: Journey, chapter: number): Journey {
 export function page(key: string, label: string, text: string, options: EventOption[], detail?: string): EventOption {
   return { key, label, detail, next: { text, options }, apply: c => c }
 }
+// Keep the original choice key for visit records and ambushes. Only the last page spends resources.
+export function reply(option: EventOption, text: string): EventOption {
+  const finish = { ...option, label: '继续', detail: undefined }
+  return { ...page(option.key, option.label, text, [finish], option.detail), disabled: option.disabled }
+}
+
 export const back: EventOption = { key: 'back', label: '返回', returnToRoot: true, apply: c => c }
 
 export function train(member: Member, stat: StatType, amount: number) {

@@ -1,4 +1,4 @@
-import { thunderDuel, thunderFlash } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
+import { flashReady, thunderDuel, thunderFlash } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { GameRng, type BattlePolicy } from '@arcadia-eternity/battle/engine'
 import { BattleMessageType, type BattleMessage } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
@@ -10,10 +10,13 @@ import { tactics } from './tactics'
 const fallback = tactics('wild')
 export const thunderPolicy: BattlePolicy = {
   decide(ctx) {
-    return (
-      ctx.actions.find(action => action.type === 'use-skill' && ctx.skill(action)?.baseId === thunderFlash) ??
-      fallback.decide(ctx)
-    )
+    const flash = ctx.actions.find(action => ctx.skill(action)?.baseId === thunderFlash)
+    if (!flash) return fallback.decide(ctx)
+    // Joint candidates are generated before the ordinary turn's cooldown check.
+    const mark = ctx.self.active.marks.find(m => m.isActive && m.baseId === thunderDuel)
+    if (!mark || flashReady(ctx.turn, mark.stack)) return flash
+    const actions = ctx.actions.filter(action => action !== flash)
+    return actions.length ? fallback.decide({ ...ctx, actions }) : flash
   },
 }
 

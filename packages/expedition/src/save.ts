@@ -205,12 +205,15 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
         throw Error('Invalid clear ribbons')
       for (const family of Object.keys(run.report.eventCandy ?? {}))
         if (!content.find(family) || !profile.collection[family]) throw Error('Invalid event candy reward')
+      for (const family of run.report.friendshipCandy ?? [])
+        if (!profile.collection[family]?.friendship) throw Error('Invalid friendship reward')
       for (const hatch of run.report.hatched) {
         const f = content.family(hatch.family)
         const record = profile.collection[f.id]
         if (
           !f.egg ||
           !record?.hatched ||
+          (hatch.nature && !record.natures.includes(hatch.nature)) ||
           (hatch.hidden && (!record.hidden.includes(hatch.hidden) || f.trial.includes(hatch.hidden)))
         )
           throw Error('Invalid hatch report')
@@ -241,7 +244,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
           throw Error('Invalid recall')
       } else if (!getRecallChoices(content, current, recall.member).length) throw Error('Invalid recall')
     }
-    validateRoute(content, run)
+    validateRoute(content, run, profile)
     restoreEventPage(content, { ...campaign, run })
     content.rewards.benefits(run, 'audit')
     const phase = run.phase

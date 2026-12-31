@@ -21,6 +21,42 @@ import {
   type MediaResource,
 } from './mediaRegistry'
 
+const newCounters = () => ({
+  memoryHits: 0,
+  storedHits: 0,
+  storedMisses: 0,
+  archiveHits: 0,
+  sourceReads: 0,
+  sharedReads: 0,
+  readErrors: 0,
+  invalidEntries: 0,
+  writes: 0,
+  writeErrors: 0,
+  quotaErrors: 0,
+})
+const totals = newCounters()
+const swfReads = newCounters()
+function count(key: keyof typeof totals, kind?: MediaKind) {
+  totals[key]++
+  if (kind === 'swf') swfReads[key]++
+}
+
+// Session counters only. Never enumerate disk entries or export cache keys.
+export function mediaCacheSnapshot() {
+  return {
+    backend: desktopCache()?.readMediaCache ? 'desktop' : canWriteMediaCache() ? 'browser' : 'none',
+    writable: canWriteMediaCache(),
+    memoryEntries: memory.size,
+    memoryBytes: memory.calculatedSize,
+    memoryLimit: memory.maxSize,
+    bufferedBytes: recentWrites.calculatedSize,
+    pendingReads: pending.size,
+    pendingWrites: writes.size,
+    totals: { ...totals },
+    swf: { ...swfReads },
+  }
+}
+
 const MEMORY_LIMIT = 96 * 1024 * 1024
 const BULK_BUFFER_LIMIT = 1024 * 1024
 const HIDDEN_MEMORY_LIMIT = 16 * 1024 * 1024
@@ -239,12 +275,16 @@ async function readStoredMedia(
     let bytes: Uint8Array | null | undefined
     if (desktop?.readMediaCache) {
       bytes = await desktop.readMediaCache(scope, address, maxBytes, url)
-      if (!validBytes(bytes, maxBytes, digest)) return
+      if (!validBytes(bytes, maxBytes, digest)) {
+        if (bytes) count('invalidEntries', kind)
+        return
+      }
       if (kind) inspectOwnedMedia(kind, bytes)
     } else if (globalThis.caches) {
       const cached = await matchBrowserMedia(scope, url, digest)
       if (!cached.response) return
       bytes = await verifiedBrowserEntry(url, cached.response, cached.digest, options, kind)
+      if (!bytes) count('invalidEntries', kind)
       if (!bytes && cached.digest) {
         // CacheStorage.match stops at the first copy. Only a failed verification needs a scan.
         for (const name of await caches.keys()) {
@@ -266,6 +306,7 @@ async function readStoredMedia(
       return bytes
     }
   } catch {
+    if (!options.signal.aborted) count('readErrors', kind)
     /* A cache miss or unavailable storage falls through to the declared source. */
   }
 }
@@ -432,9 +473,15 @@ export async function warmMedia(
       const mediaKey = declaredHash ?? key
       const done = writeStoredMedia(scope, url, pinned, content)
         .then(() => {
+          count('writes', options.kind)
           noteStored(content.bytes, key, digest)
           if (bulk && (!memory.has(content.hash) || (!pinned && aliases.peek(mediaKey) !== content.hash)))
             recentWrites.set(mediaKey, content)
+        })
+        .catch(error => {
+          count('writeErrors', options.kind)
+          if (error instanceof DOMException && error.name === 'QuotaExceededError') count('quotaErrors', options.kind)
+          throw error
         })
         .finally(() => writes.delete(key))
       write = { scope, mediaKey, content, done }
@@ -482,6 +529,7 @@ async function acquireMediaBytes(
     signal?.throwIfAborted()
     if (content.bytes.length > maxBytes) throw new ResourceSizeError()
     if (kind) inspectOwnedMedia(kind, content.bytes)
+    count('archiveHits', kind)
     return content
   }
   const alias = JSON.stringify([scope, url])
@@ -495,7 +543,10 @@ async function acquireMediaBytes(
   if (live) {
     try {
       const hit = cachedMedia(digest, alias, bulk, maxBytes, kind)
-      if (hit) return hit
+      if (hit) {
+        count('memoryHits', kind)
+        return hit
+      }
     } catch (error) {
       if (digest || error instanceof ResourceSizeError) throw error
       recentWrites.delete(alias)
@@ -516,13 +567,17 @@ async function acquireMediaBytes(
     assertLive()
     let bytes: Uint8Array | undefined
     if (!lease) {
-      if (canPersistMedia(environment, url, digest)) bytes = await readStoredMedia(scope, url, digest, options, kind)
+      if (canPersistMedia(environment, url, digest)) {
+        bytes = await readStoredMedia(scope, url, digest, options, kind)
+        if (!readSignal.aborted) count(bytes ? 'storedHits' : 'storedMisses', kind)
+      }
       if (digest && !bytes) {
         const mirrors = new Set(Array.from(localMediaFiles(digest), entry => entry.url))
         for (const local of mirrors) {
           if (local === url) continue
           readSignal.throwIfAborted()
           try {
+            count('sourceReads', kind)
             bytes = await readVerifiedSource(local, options, digest, localOnly)
             break
           } catch {
@@ -534,12 +589,14 @@ async function acquireMediaBytes(
     readSignal.throwIfAborted()
     const cache = lease ? 'no-store' : 'default'
     if (!bytes && !lease && !localOnly && /^https?:/i.test(url)) onDownload?.()
+    if (!bytes) count('sourceReads', kind)
     bytes ??= await readVerifiedSource(url, { ...options, cache }, digest, localOnly)
     readSignal.throwIfAborted()
     assertLive()
     return { bytes, hash: digest ?? sha256Hex(bytes) }
   })
   if (localOnly && !flight.source.localOnly) throw new Error('资源已在加载')
+  if (flight.source !== source) count('sharedReads', kind)
   if (source.priority === 'high' || (foreground && !priority && kind === 'image')) flight.source.priority = 'high'
   let result
   try {

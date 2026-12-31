@@ -25,6 +25,7 @@ function mountGuide() {
   }))
   const content = {
     families,
+    companions: { hint: ({ species }: { species: string }) => (species === 'a2' ? '每胜一场额外孵化一步' : undefined) },
     events: [],
     canCapture: (_family: unknown, p: Profile) => !!(p.collection.a || p.collection.b),
     family: (key: string) => families.find(f => f.id === key),
@@ -111,10 +112,12 @@ it('shows family prices, reopens on selection and switches level skills with the
   const wrapper = mountGuide()
   expect(wrapper.findAll('.book-cost').map(el => el.text())).toEqual(['3', '5'])
   expect(wrapper.text()).toContain('原价 5 费')
+  expect(wrapper.text()).not.toContain('每胜一场额外孵化一步')
   await wrapper.get('.book-moves button').trigger('click')
   expect(wrapper.get('expedition-skill-stub').attributes('move')).toBe('a-move')
   expect(wrapper.get('.book-forms button:last-child').text()).toContain('Lv.20 自动进化')
   await wrapper.get('.book-forms button:last-child').trigger('click')
+  expect(wrapper.text()).toContain('每胜一场额外孵化一步')
   expect(wrapper.get('.book-moves').text()).toContain('Lv.3')
   expect(wrapper.find('expedition-skill-stub').exists()).toBe(false)
   await wrapper.get('.book-toggle').trigger('click')

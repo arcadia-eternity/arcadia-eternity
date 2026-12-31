@@ -9,6 +9,7 @@ interface Combatant {
 interface Defender {
   level: number
   currentHp: number
+  isUnknown?: boolean
   marks: readonly { isActive: boolean; baseId: string; stack: number }[]
 }
 interface ScoredMove {
@@ -58,7 +59,7 @@ export function scoreMove(
   const roll = (factor: number) =>
     Math.max(modifiers.floor ?? 0, damage * factor * (modifiers.multiplier ?? 1) + (modifiers.flat ?? 0))
   const expected = roll(0.925) * hits * accuracy
-  const lethal = roll(0.85) * minimumHits >= foe.currentHp && accuracy >= 0.75
+  const lethal = !foe.isUnknown && roll(0.85) * minimumHits >= foe.currentHp && accuracy >= 0.75
   let score = attack ? 10 + 100 * Math.min(1, expected / Math.max(1, foe.currentHp)) : 3
   if (attack && lethal) score += 300 + skill.priority * 12 - skill.rage * 0.35
   return { score, attack, lethal, expected }

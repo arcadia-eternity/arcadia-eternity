@@ -13,11 +13,14 @@ import {
   type Journey,
 } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
+import ResourceImage from '@/components/ResourceImage.vue'
+import { mediaEnvironment } from '@/services/mediaLoader'
+import { battleScene } from '@/services/environmentMedia'
 import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Close, Present, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScene'
+import { eventScene, starMessages, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
@@ -88,6 +91,7 @@ function leaveLineup() {
 }
 const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
 const contract = computed(() => road.value.contract)
+const showFinale = computed(() => reveal.value || (run.value.story === 'stargazer' && run.value.wins >= 56))
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
 const omen = computed(() => {
   const frame = cue.value
@@ -96,9 +100,10 @@ const omen = computed(() => {
   const index = story.finale ? run.value.wins + story.finale.length - standardLength : -1
   const stop = story.finale?.[index]
   return {
-    scene: { ...frame.scene, species: reveal.value ? stop?.roster[0] : undefined },
+    scene: { ...frame.scene, species: showFinale.value ? stop?.roster[0] : undefined },
     title: stop?.location ?? story.title ?? '沿途异象',
-    text: reveal.value ? frame.line : frame.anonymous,
+    text: showFinale.value ? frame.line : frame.anonymous,
+    lines: starMessages(run.value),
   }
 })
 const managing = ref(false)
@@ -135,6 +140,12 @@ const selectedRoute = ref('')
 const offer = computed(() =>
   road.value.offers.length === 1 ? road.value.offers[0] : road.value.offers.find(o => o.key === selectedRoute.value),
 )
+const hasInvitation = computed(() => road.value.offers.some(o => o.invitation))
+const invitationBackdrop = computed(() => {
+  const invitation = offer.value?.invitation
+  const scene = invitation && eventScene(invitation.id).backdrop
+  return scene && battleScene(mediaEnvironment(), 'background', scene)
+})
 function wildPair(stop: (typeof road.value.offers)[number]['stop']) {
   return stop.kind === 'wild' && stop.roster.length === 2
 }
@@ -272,6 +283,7 @@ const bubbles = computed(() => {
     const itemCount = Object.values(report.items ?? {}).reduce((sum, count) => sum + count, 0)
     const loot = [
       ...(report.trainerEgg ? [world.name(props.content.family(report.trainerEgg).starter) + '精元蛋 × 1'] : []),
+      ...(report.friendshipCandy ?? []).map(id => world.name(props.content.family(id).starter) + '糖果 × 1'),
       ...(itemCount ? ['道具 × ' + itemCount] : []),
       ...(report.income > 0 ? ['赛尔豆 +' + report.income] : []),
       ...(report.hatched.length ? ['孵化 ' + report.hatched.length + ' 只精灵'] : []),
@@ -364,7 +376,10 @@ function dismissBubble(key: string) {
       </TransitionGroup>
 
       <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" data-testid="expedition-omen" />
-      <div v-if="reveal && (forecast.warning || (!omen && forecast.hint))" class="warning">
+      <div
+        v-if="(reveal || run.story === 'stargazer') && (forecast.warning || (!omen && forecast.hint))"
+        class="warning"
+      >
         <p><WarningFilled />{{ forecast.warning ?? forecast.hint }}</p>
         <details v-if="forecast.mechanics?.length">
           <summary>终章机制</summary>
@@ -381,14 +396,14 @@ function dismissBubble(key: string) {
           :class="{ passed: standardLength - forecast.finale.length + i < run.wins }"
         >
           <PetIcon
-            v-if="reveal"
+            v-if="showFinale"
             aria-hidden="true"
             :species="data.getSpecies(stop.roster[0])"
             :id="data.getSpecies(stop.roster[0])?.num"
           />
           <span
             >{{ standardLength - forecast.finale.length + i + 1 }} · {{ stop.location }}
-            <small v-if="reveal">{{ stop.roster.map(world.name).join('、') }} Lv.{{ stop.level }}</small></span
+            <small v-if="showFinale">{{ stop.roster.map(world.name).join('、') }} Lv.{{ stop.level }}</small></span
           >
         </li>
       </ol>
@@ -421,15 +436,24 @@ function dismissBubble(key: string) {
           :aria-pressed="offer?.key === o.key"
           @click="selectedRoute = o.key"
         >
-          <b>
-            <ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}
-            <strong v-if="wildPair(o.stop)">双打</strong>
-          </b>
-          <small v-if="reveal"
-            >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
-          >
-          <small v-if="o.trial" class="trial-hint">{{ o.trial.hint }}</small>
-          <small v-if="reveal && o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
+          <template v-if="o.invitation">
+            <b>邀战 · {{ world.name(o.stop.roster[0]) }}</b>
+            <small>{{ o.invitation.detail }}</small>
+          </template>
+          <template v-else>
+            <b>
+              <ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ hasInvitation ? '野战' : o.region }} ·
+              {{ o.stop.location }}
+              <strong v-if="wildPair(o.stop)">双打</strong>
+            </b>
+            <small v-if="reveal"
+              >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
+            >
+            <small v-if="o.trial" class="trial-hint">{{ o.trial.hint }}</small>
+            <small v-if="reveal && o.preview && !o.stop.invitation && !hasInvitation"
+              >首领 · {{ world.name(o.preview.roster[0]) }}</small
+            >
+          </template>
         </button>
       </div>
       <section class="next-battle" aria-label="下一战">
@@ -447,7 +471,9 @@ function dismissBubble(key: string) {
             class="event"
             :class="{ 'picking-lineup': fight || pickingEffort }"
             aria-label="事件对白"
-            :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
+            :key="
+              event.id === 'evolution-limit' ? event.id : JSON.stringify([event.id, run.eventPage?.path, event.title])
+            "
             :scene="
               eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1), {
                 team,
@@ -523,14 +549,25 @@ function dismissBubble(key: string) {
         <article
           v-if="offer && !event"
           class="path-choice"
+          :class="{ 'invitation-fork': hasInvitation }"
           :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
         >
-          <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
-          <template v-if="reveal">
+          <ResourceImage v-if="invitationBackdrop" class="path-scene" :src="invitationBackdrop" alt="" />
+          <ExpeditionImage
+            v-else
+            class="path-scene"
+            :asset="journeyBackdrop(offer.stop.region, offer.stop.location)"
+            alt=""
+          />
+          <template v-if="reveal || offer.invitation">
             <PartnerArt :species="offer.stop.roster[0]" class="path-opponent" :class="{ paired: doubles }" />
             <PartnerArt v-if="doubles" :species="offer.stop.roster[1]" class="path-opponent" />
           </template>
-          <span class="path-details"
+          <span v-if="offer.invitation" class="path-details">
+            <em>{{ offer.invitation.title }} · Lv.{{ encounterLevel(run, offer.stop) }}</em>
+            <b>{{ offer.invitation.text }}</b>
+          </span>
+          <span v-else class="path-details"
             ><em>{{ offer.region }} · {{ offer.stop.location }}<strong v-if="doubles">双打</strong></em>
             <b v-if="reveal"
               >{{
@@ -801,6 +838,9 @@ function dismissBubble(key: string) {
   background: #17334d;
   color: #fff;
   text-shadow: 0 1px 4px #030d18;
+}
+.itinerary .path-choice.invitation-fork {
+  min-height: clamp(96px, 16cqh, 180px);
 }
 .itinerary .path-scene {
   position: absolute;

@@ -4,7 +4,15 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { journeyBackdrop, eventScene, storyCue, objectiveText } from '../roadScene'
+import {
+  journeyBackdrop,
+  eventScene,
+  battleSuccessScene,
+  recruitmentScene,
+  starMessages,
+  storyCue,
+  objectiveText,
+} from '../roadScene'
 import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { expeditions, phantom } from '../../../../../expedition/src/standard/expeditions'
@@ -25,6 +33,22 @@ vi.mock('@vueuse/core', async importOriginal => ({
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it('keeps the rescue signal independent of invitations and echoes only witnessed choices', () => {
+  const frames = [10, 20, 30, 40, 48, 56, 57, 58, 59, 60].map(n => storyCue('stargazer', n)!)
+  expect(new Set(frames.map(f => f.line))).toHaveLength(10)
+  expect(
+    frames
+      .slice(0, 3)
+      .map(f => f.anonymous)
+      .join(''),
+  ).not.toMatch(/观星者|星神/)
+  const base = { story: 'stargazer', starPair: 3, wins: 56, team: [] } as unknown as Run
+  expect(starMessages(base).join('')).toContain('觉悟')
+  expect(starMessages(base).join('')).not.toContain('灯')
+  expect(starMessages({ ...base, storyFlags: ['lantern-lit'] }).join('')).toContain('一对翅膀')
+  expect(starMessages({ ...base, story: 'satan' })).toEqual([])
+  expect(starMessages({ ...base, wins: 60 }).at(-1)).toContain('赛尔号Ⅱ！收到！')
+})
 it.each(['joseph', 'satan'])(
   'keeps %s cues before the reveal anonymous and gives every finale stop an individual beat',
   story => {
@@ -355,4 +379,107 @@ it.each(['ray', 'thunder-rescue'])('shows the shout only for the rival thunder f
   await view.setProps({ skill: 'skill_leishentianmingshan', overlay: undefined })
   expect(view.find('img').exists()).toBe(false)
   view.unmount()
+})
+
+it('only plays the current Salun scene and recalls a rescued companion', () => {
+  const run = {
+    wins: 2,
+    phase: { kind: 'battle' },
+    team: [{ species: 'pet_fengyong' }],
+    contract: {
+      id: 'grass-defense',
+      stages: [
+        { at: 2, location: '信奉广场', recruit: 'pet_fengyong' },
+        { at: 5, location: '碧玉森林', recruit: 'pet_qingfeng' },
+      ],
+    },
+  } as Run
+  expect(recruitmentScene(run)?.text).toContain('最厉害的精灵')
+  expect(recruitmentScene({ ...run, wins: 3 })).toBeUndefined()
+  expect(recruitmentScene({ ...run, wins: 5 })?.text).toContain('队伍里传来三声')
+  expect(eventScene('officer-return', undefined, undefined, 'wind')).toMatchObject({
+    place: 'map-890',
+    species: 'pet_wuzhuangxiluo',
+  })
+})
+
+it('shows the alliance ending only after winning its own stage, without requiring a recruit', () => {
+  const start = {
+    wins: 34,
+    phase: { kind: 'battle' },
+    contract: { id: 'anti-salun', choice: 'cover', stages: [{ at: 34, location: '超能广场' }] },
+  } as Run
+  const lost = { wins: 34, phase: { kind: 'road' } } as Run
+  expect(battleSuccessScene(start, lost)).toBeUndefined()
+  const won = { ...lost, wins: 35 }
+  expect(battleSuccessScene(start, won)?.text).toContain('提尔')
+  expect(battleSuccessScene({ ...start, wins: 33 }, lost)).toBeUndefined()
+})
+
+it('gives each of Tina’s challenges a distinct ending only on recruitment', () => {
+  const start = {
+    wins: 8,
+    phase: { kind: 'battle' },
+    contract: { id: 'water-source', choice: 'bell', stages: [{ at: 8, location: '水源之心', recruit: 'pet_azi' }] },
+  } as Run
+  const timeout = { wins: 9, phase: { kind: 'road' } } as Run
+  expect(battleSuccessScene(start, timeout)).toBeUndefined()
+  const recruited = { wins: 9, phase: { kind: 'recruit' } } as Run
+  const endings = ['bell', 'tide', 'upstream'].map(
+    choice => battleSuccessScene({ ...start, contract: { ...start.contract!, choice } }, recruited)?.text,
+  )
+  expect(endings.every(Boolean)).toBe(true)
+  expect(new Set(endings).size).toBe(3)
+})
+
+it('moves the alliance from the square to the hideout with both original portraits', async () => {
+  const ids = ['map-3830', 'map-3827', 'npc-1016_0', 'npc-821_0', 'npc-1016_1', 'npc-821_1']
+  const resources = ids.map(id => ({
+    id: 'expedition-' + id,
+    source: 'expedition/assets/' + id + '.webp',
+    kind: 'file' as const,
+    bytes: 1,
+    mime: 'image/webp',
+    sha256: '1'.repeat(64),
+  }))
+  const unregister = registerExpeditionArt(
+    { version: 2, bindings: [], locales: {}, defaultLocale: 'zh-CN', resources },
+    new URL('https://example.test/app/'),
+  )
+  const scene = (page?: string) => eventScene('anti-salun', undefined, undefined, 'psychic', page)
+  const view = mount(RoadVignette, { props: { scene: scene(), title: '反萨联盟', text: '提尔', fullscreen: true } })
+  try {
+    const images = () => view.findAll('.setting, .speaker').map(img => img.attributes('src')?.split('/').at(-1))
+    await flushPromises()
+    expect(images()).toEqual(['map-3830.webp', 'npc-1016_0.webp', 'npc-821_0.webp'])
+    await view.setProps({ scene: scene('success') })
+    await flushPromises()
+    expect(images()).toEqual(['map-3827.webp', 'npc-1016_1.webp', 'npc-821_1.webp'])
+    expect(scene('scatter')).toEqual(scene('success'))
+  } finally {
+    view.unmount()
+    unregister()
+  }
+})
+
+it('keeps Salun combatants, recruits and disguise pages visually distinct', () => {
+  expect(eventScene('false-guardian', undefined, undefined, 'grass', 'pursue').prop).toBe('items-100477')
+  expect(eventScene('grass-defense').actor).toBe('npc-38_0')
+  expect(eventScene('grass-defense', 'pet_qingfeng')).toMatchObject({
+    place: 'map-101',
+    actor: 'npc-15_0',
+    species: 'pet_qingfeng',
+  })
+  expect(eventScene('water-source', 'pet_azi', '水源之心', 'water', 'success')).toMatchObject({
+    actor: 'npc-39_1',
+    species: 'pet_zidian',
+  })
+  expect(eventScene('frozen-sentry').actor).toBe('npc-32_2')
+  expect(eventScene('salun-checkpoint', undefined, undefined, 'fire', 'sentry').actor).toBe('npc-32_1')
+  expect(eventScene('officer-return', 'pet_wuzhuangxiluo').actor).toBe('npc-32_0')
+  expect(eventScene('salun-factory').place).toBe('map-3836')
+  expect(eventScene('salun-factory', undefined, undefined, 'psychic', 'copy')).toMatchObject({
+    place: 'map-20',
+    actor: 'npc-2_0',
+  })
 })

@@ -48,3 +48,9 @@ test('callback quotas recover only after an elapsed window', () => {
   now = 1000
   assert.equal(gate(), true)
 })
+
+test('only accepts supported SWF resolution overrides', () => {
+  for (const ratio of [0, 0.75, 1, 1.5]) assert.equal(validCommand({ ...envelope, type: 'resolution', ratio }), true)
+  for (const ratio of [undefined, -1, 100, '1', Infinity])
+    assert.equal(validCommand({ ...envelope, type: 'resolution', ratio }), false)
+})

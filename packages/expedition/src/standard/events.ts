@@ -1,3 +1,4 @@
+import { salunEvents } from './salun'
 import { competitive } from './challengePolicies'
 import { tailwind } from '../modifiers/definitions'
 import { phantomKnights, timeTraveler } from './phantomKnights'
@@ -6,18 +7,21 @@ import { sandArena } from './arena'
 import { yiteBrawl } from './yiteBrawl'
 import { lanternWatch } from './lanternWatch'
 import { guestReply } from './guestGifts'
-import { contest, stoneDoor, knows, note, scout, page } from './series'
+import { contest, stoneDoor, knows, note, scout, page, reply } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
 import { join, researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, savedInvasion, phantom } from './expeditions'
+import { stargazer } from './starRoster'
+import { starInvitation } from './starInvitation'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
 import { letterEvents } from './letters'
 import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
+import { evolutionLimit } from './evolutionLimit'
 import { remainingEvents } from './remainingEvents'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
@@ -142,15 +146,23 @@ const guardian: RoadEvent = {
         ? world.region(region).trial
         : undefined
     const options: EventOption[] = [
-      { key: 'patrol', label: '请酋长守住雕像', detail: '侦察本区剩余野生遭遇', apply: c => scout(c, chapter) },
+      reply(
+        { key: 'patrol', label: '请酋长守住雕像', detail: '侦察本区剩余野生遭遇', apply: c => scout(c, chapter) },
+        '酋长把族人拢到雕像跟前。桥那头还在喊「大家过桥」，这回谁也没动。巡逻队趁机摸清了林子里的动静。',
+      ),
     ]
     if (openSlots[0] === current.run.wins)
-      options.push({
-        key: 'pursue',
-        label: '追到异蘑谷',
-        detail: '可能遭遇伏兵',
-        apply: c => note(c, 'uniform'),
-      })
+      options.push(
+        reply(
+          {
+            key: 'pursue',
+            label: '披上军装追到异蘑谷',
+            detail: '可能遭遇伏兵',
+            apply: c => note(c, 'uniform'),
+          },
+          '多罗把军帽往下一压。桥下有人喊：「换岗的？快回异蘑谷去！」巴蒂拽了拽你的袖子，指向声音传来的地方。',
+        ),
+      )
     if (
       !current.run.contract &&
       options.length > 1 &&
@@ -160,14 +172,14 @@ const guardian: RoadEvent = {
         page(
           'dream',
           '让法拉重现梦境',
-          '多罗：「它过桥的时候，地上连个脚印都没有！」桥洞下，重甲独角和青蜂正等着你们。',
+          '法拉的梦里，守护兽走过泥地，留下两排深深的脚印。多罗指着桥头平整的泥地。「那这只……是怎么过去的？」桥洞下，重甲独角和青蜂守着一台播音器。',
           [...options],
         ),
       )
     return {
       title: '真假守护兽',
       text:
-        '多罗：「队长！梦里神兽叫大家过桥！」巴蒂：「胡说，明明只叫咱们过桥，族人留在雕像……」桥对面的神兽，正重复着多罗那半句话。' +
+        '桥那头，守护兽喊道：「大家快过桥！」族人纷纷离开了雕像。\n巴蒂：「等等！昨晚它在梦里只叫咱们过桥，还特意嘱咐族人守住雕像。」\n桥下也传来一声「大家快过桥」，一模一样。多罗探头一看，桥墩旁晾着一套萨伦军装。' +
         (trial ? '半册日志已收好，原试炼保留。' : ''),
       options,
     }
@@ -478,6 +490,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     bazaar,
     forge,
     shelter,
+    ...salunEvents,
     ...expeditions,
     ...(families?.has(phantom) ? [savedInvasion] : []),
     ...bountyEvents,
@@ -487,12 +500,14 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...fieldNoteEvents,
     ...routeEvents,
     ...remainingEvents,
+    evolutionLimit,
     ...growthEvents,
     sandArena,
     yiteBrawl,
     lanternWatch,
     ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),
     ...(families?.has('phantom-knights-community:pet_jufeng') ? [phantomKnights] : []),
+    ...(families?.has(stargazer) ? [starInvitation] : []),
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]

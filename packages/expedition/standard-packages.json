@@ -39,11 +39,18 @@
       "resolved": "https://registry.npmjs.org/@arcadia-eternity/phantom-knights-community/-/phantom-knights-community-0.1.1.tgz"
     },
     {
-      "name": "@arcadia-eternity/expedition-phantom",
-      "version": "1.0.1",
+      "name": "@arcadia-eternity/shadow-phantom-community",
+      "version": "0.1.0",
       "namespace": "expedition-phantom",
-      "integrity": "sha512-MpeGlOxYn4DHEenV+H8V6sZNUL1qp6oH0ekP0wryvSFkmV8+JYjfoRmTEugqsxP4dQh1QdL5RvGx6s90TXg5ew==",
-      "resolved": "file:expedition-phantom.tgz"
+      "integrity": "sha512-PoRdJmOsnfXnP6vAMmiNz/vUJTj7licfUO1PM2xbULbvIpkcsu0Y6W5A5PPJqhqv81zhkBNTCImcaZoylS6b/w==",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/shadow-phantom-community/-/shadow-phantom-community-0.1.0.tgz"
+    },
+    {
+      "name": "@arcadia-eternity/star-shadow-community",
+      "version": "0.1.1",
+      "namespace": "star-shadow-community",
+      "integrity": "sha512-Rwlc7v2yunjT/Dskk0D1WO2IWaVj+jK4yfmdbCGtDymslzw4IEQxx1Y0Otrsq7idgAb1QPKuyxrYWowRyXYo6A==",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/star-shadow-community/-/star-shadow-community-0.1.1.tgz"
     }
   ],
   "mediaSourceOverrides": {

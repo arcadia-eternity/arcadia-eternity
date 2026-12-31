@@ -71,6 +71,7 @@ const relics: Record<string, ItemIcon> = {
   scanner: { asset: 'items-scanner' },
   potential: { asset: 'items-potential' },
   homebell: original(401300),
+  'yite-king-badge': original(401038),
   dew: original(400096),
   baton: { asset: 'items-baton' },
   battery: original(401091),

@@ -1,8 +1,9 @@
+import { selectStarPair } from '../standard/starInvitation'
 import { arenaInput, settleArena } from '../standard/arena'
 import { createArenaRecord } from '../standard/arenaRecord'
 import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
-import { memberMaxHp } from './member'
+import { effectiveIvs, memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
 import {
   beforeChapterLeader,
@@ -32,7 +33,7 @@ import type { ExpeditionContent } from '../content'
 import { createHatchery } from '../profile/hatchery'
 import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
-import { award } from '../profile/progression'
+import { award, awardFriendship } from '../profile/progression'
 import { identity } from './party'
 import { afterCapture, isWildDouble, openingMember, type Encounter, type Journey, type Member, type Run } from './state'
 
@@ -58,6 +59,7 @@ function recoverTeam(team: Member[]) {
 }
 
 function fighter({
+  evolutionLimit,
   hp: _hp,
   experience: _experience,
   blessing: _blessing,
@@ -68,7 +70,7 @@ function fighter({
   partnerGems: _partnerGems,
   ...fields
 }: Member) {
-  return structuredClone(fields)
+  return structuredClone({ ...fields, ivs: effectiveIvs({ ivs: fields.ivs, evolutionLimit }) })
 }
 
 // Use the same order for setup and settlement. Only borrowed guests take an extra slot.
@@ -104,7 +106,14 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     const ally = encounter.ally
     const autonomous = ally && encounter.allyRole !== 'partner'
     const doubles = !!(ally || encounter.lineup)
-    const benefits = doubles && content?.rewards.benefits(run)
+    // Friendly doubles keep equipped relics but reserve temporary opening effects for the scheduled battle.
+    const benefits =
+      doubles &&
+      content?.rewards.benefits({
+        modifiers: { relics: run.modifiers.relics },
+        team: run.team,
+        wins: run.wins,
+      })
     return {
       players: [
         { id: player, name: '远征队', team: participants.map(fighter) },
@@ -122,13 +131,19 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
               encounter.allyRole !== 'partner' && {
                 players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns, encounter.allyRole)] } },
               }),
-            // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
             pets: Object.fromEntries(
               participants
                 .filter(m => m !== ally)
                 .map(m => [
                   m.id,
-                  { hp: { ratio: m.hp }, marks: [...gemOpening(m), ...(benefits ? relicOpening(m, benefits) : [])] },
+                  {
+                    hp: { ratio: m.hp },
+                    marks: [
+                      ...gemOpening(m),
+                      ...(benefits ? relicOpening(m, benefits) : []),
+                      ...(benefits && m === participants[0] ? benefits.leadMarks : []),
+                    ],
+                  },
                 ]),
             ),
           },
@@ -156,6 +171,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     }
     return rival
   })
+  if (rivalLead?.emblem) rivals[0].emblem = rivalLead.emblem
   if (rivalLead?.fighter && content) {
     const spec = rivalLead.fighter(content.index.getSpecies(enemies[0].species).baseStats.hp)
     for (const skill of spec.skills ?? []) content.index.getSkill(skill)
@@ -334,12 +350,24 @@ export function observeBattle(
           .filter(m => m.hp > 0)
           .slice(0, slots)
       : undefined)
+  // Only actual field appearances count. A reserve can still own damage from a passive effect.
+  const doubles = run.phase.kind === 'battle' && (run.phase.encounter.ally || run.phase.encounter.lineup)
+  const opening = friendly
+    ? friendly.slice(0, doubles ? 2 : 1)
+    : (starters ?? run.team.filter(m => m.hp > 0).slice(0, slots))
+  const deployed = new Set(opening.map(m => m.id))
+  function withFriendship(profile: Journey['profile']) {
+    const pair = !friendly && !challengeTeam(run) && activePair(run)
+    if (pair && deployed.has(pair[0].id)) deployed.add(pair[1].id)
+    return awardFriendship(content, profile, run.team, deployed)
+  }
   const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
   const rules = encounterRules(content, run)
   const session = rules.start?.(run)
   const arena = run.arena && createArenaRecord(arenaInput(content, run), run.arena.matches[run.arena.index].flipped)
   const off = host.BattleEvent(
     m => {
+      if (m.type === BattleMessageType.PetSwitch) deployed.add(m.data.toPet)
       arena?.observe(m)
       evidence.observe(m)
       session?.observe(m)
@@ -393,7 +421,7 @@ export function observeBattle(
           // or intercept the regular encounter on this same route slot.
           visit: doubles && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
-        const campaign = { ...c, run }
+        const campaign = { ...c, profile: won ? withFriendship(c.profile) : c.profile, run }
         const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
@@ -414,7 +442,10 @@ export function observeBattle(
       // A last-chance invitation is additional. Leave the leader and its route rewards intact.
       if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
         const run: Run = { ...settleBattle(result, 'additional'), contract: undefined, phase: { kind: 'road' } }
-        return { campaign: resolveContract(content, c.run, { ...c, run }), hatched: [] }
+        return {
+          campaign: resolveContract(content, c.run, { ...c, profile: withFriendship(c.profile), run }),
+          hatched: [],
+        }
       }
       const carried = settleBattle(result, winner === identity(key, 'player') ? 'victory' : 'defeat')
       const facts = evidence.snapshot()
@@ -462,7 +493,7 @@ export function observeBattle(
       )
         next.missed = { wins: next.wins, species: e.enemies[0].species }
       const rewards = hatchery.victory(
-        c.profile,
+        withFriendship(c.profile),
         1 + bonuses.incubation + content.companions.benefits(carried).incubation,
       )
       const player = state.players.find(p => p.id === winner)!
@@ -478,6 +509,7 @@ export function observeBattle(
       next.trialProgress = trial.progress
       if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
       let profile = trial.profile
+      if (next.wins === 56 && next.story === 'stargazer') next.starPair = selectStarPair(content, profile, next.seed)
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'trainer') profile = hatchery.trainerDrop(profile, e, key)
       if (e.kind === 'final')

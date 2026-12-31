@@ -9,7 +9,7 @@ export function regionMusic(content: ExpeditionContent, run: Run) {
   // The last clan still owns the capture and reward screens of its closing battle.
   const end = breaks[breaks.length - 1]
   if (run.wins > end || (run.wins === end && (run.phase.kind === 'road' || run.phase.kind === 'battle')))
-    return run.story === 'joseph' ? music.psychic : music.purgatory
+    return run.story === 'satan' ? music.purgatory : music.psychic
   const area = run.path?.at(-1) ?? (content.world && exits(content.world, run.seed, [])[0])
   return area && Object.hasOwn(music, area) ? music[area as keyof typeof music] : music.party
 }
@@ -29,7 +29,7 @@ export function journeyMusic(content: ExpeditionContent, run: Run) {
         if (!e.capture) return music.challenge
         break
       case 'final':
-        return run.story === 'joseph' ? music.joseph : music.satan
+        return run.story === 'stargazer' ? music.champion : run.story === 'joseph' ? music.joseph : music.satan
     }
   }
   return regionMusic(content, run)

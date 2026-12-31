@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { swfQualityOptions } from '@/services/swf/quality'
 import DebugExport from '@/components/DebugExport.vue'
 
 import { distribution } from '@/services/mediaDistribution'
 import { natureTranslation } from '@/i18n/environment'
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
 import { Setting, Close } from '@element-plus/icons-vue'
-import { useGameSettingStore } from '@/stores/gameSetting'
+import { switchSettingsKey, useGameSettingStore } from '@/stores/gameSetting'
 import { useVolumeControls } from '@/composition/mediaVolume'
 
 const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
+const switches = inject(switchSettingsKey, undefined)
 const audio = useVolumeControls(settings)
 const dialog = ref<HTMLDialogElement>()
 const channels = [
@@ -35,6 +37,11 @@ const channels = [
         <button type="button" class="gear" aria-label="关闭设置" @click="dialog?.close()"><Close /></button>
       </div>
       <slot />
+      <fieldset v-if="switches" class="switch-settings">
+        <legend>单打规则 · 下一场生效</legend>
+        <label>击破奖励换宠<input type="checkbox" v-model="switches.allowFaintSwitch" /></label>
+        <label>击破后换宠时选招<input type="checkbox" v-model="switches.simultaneousSwitchSkills" /></label>
+      </fieldset>
       <label class="row">全部静音<input type="checkbox" v-model="settings.mute" /></label>
       <div v-for="channel in channels" :key="channel.volume">
         <div class="row">
@@ -66,6 +73,11 @@ const channels = [
           <option value="image">纯图片战斗</option>
         </select></label
       >
+      <label v-if="!staticRenderer && settings.battleRenderer === 'swf'" class="row">
+        渲染分辨率<select v-model="settings.swfQuality">
+          <option v-for="(label, mode) in swfQualityOptions" :key="mode" :value="mode">{{ label }}</option>
+        </select>
+      </label>
       <label class="row"
         >动效模式<select v-model="settings.battleMotion">
           <option value="standard">标准动效</option>
@@ -126,6 +138,17 @@ const channels = [
 }
 .sheet strong {
   font-size: 20px;
+}
+.switch-settings {
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid #81a8c855;
+}
+.switch-settings legend {
+  padding: 0;
+  color: #a9c9df;
+  font-size: 14px;
 }
 .sheet input[type='range'] {
   width: 100%;

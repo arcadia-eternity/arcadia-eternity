@@ -12,6 +12,7 @@ import { profileSchema, auditProfileSchema, writtenProfileSchema } from '../prof
 
 import { capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export { capsule, type Capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
+export const maxEventDepth = 32
 export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 // Stored data describes the encounter already in progress. The generation rules
@@ -151,7 +152,8 @@ function victoryReport(mode: SaveMode) {
     candyPerMember: count.positive().optional(),
     newRibbons: list(id, 6).optional(),
     eventCandy: z.record(id, count.positive()).optional(),
-    hatched: list(object({ family: id, hidden: id.optional() }), capacity),
+    friendshipCandy: list(id, 6).optional(),
+    hatched: list(object({ family: id, hidden: id.optional(), nature: id.optional() }), capacity),
     growth: list(
       object({
         species: id,
@@ -194,6 +196,9 @@ function runFields(mode: SaveMode) {
     statistics: { read: statistics, write: writtenStatistics, audit: auditStatistics }[mode].optional(),
     serial: count,
     story: id,
+    // Missing on journeys drawn from the original two-story pool.
+    storyChoice: z.enum(['random', 'selected']).optional(),
+    starPair: z.int().min(0).max(5).optional(),
     path: (audit ? z.array(id).max(6) : z.array(id)).optional(),
     recruited: (audit ? unique : z.array(id)).optional(),
     starters: audit ? z.array(id).min(1).max(6) : z.array(id),
@@ -223,7 +228,7 @@ function runFields(mode: SaveMode) {
       guest: object({ species: id, draws: count }).optional(),
       campDreams: z.literal(true).optional(),
       wins: wins(55),
-      path: audit ? z.array(id).min(1).max(4) : z.array(id),
+      path: z.array(id).min(1).max(maxEventDepth),
     }).optional(),
     eventPace: object({
       gap: wins(58),

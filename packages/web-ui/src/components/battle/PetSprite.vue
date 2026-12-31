@@ -292,8 +292,8 @@ watch(
         failedMovie.value = true
         return
       }
+      fallbackActive.value = true
       if (fallbackUrl.value) {
-        fallbackActive.value = true
         if (imageFailed.value || portraitLoadError.value) fail?.(new Error('精灵图片加载失败'))
         else if (portraitLoaded.value) finish?.()
       } else fail?.(error instanceof Error ? error : new Error('精灵动画加载失败'))
@@ -366,6 +366,13 @@ const handleImageError = (event?: Event) => {
 watch(portraitLoadError, error => {
   if (error) handleImageError()
 })
+const movieStatus = computed(() => {
+  if (props.imageOnly) return 'image-mode'
+  if (!movieUrl.value) return 'no-movie'
+  if (fallbackActive.value) return 'failed'
+  if (inited.value) return 'ready'
+  return loadedStates.value.length ? 'waiting-for-recovery' : 'loading'
+})
 function canPlaySkill(state: ActionState, skillId: string) {
   if (!inited.value) return false
   const override = appearance.value.skills?.[skillId]?.action
@@ -388,6 +395,7 @@ defineExpose({
   setState,
   getState,
   canPlaySkill,
+  movieStatus,
   availableState,
   ready,
   movieReady,

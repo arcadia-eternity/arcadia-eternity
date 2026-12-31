@@ -5,6 +5,7 @@ import { sha256Hex } from '@arcadia-eternity/const'
 import { SkinReleaseSchema } from '@arcadia-eternity/schema'
 import { prepareSkins } from '@/services/skins'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { diagnosticReport, diagnosticSummary } from '@/services/diagnostics'
 import PetSprite from '../PetSprite.vue'
 import { setServerContentText } from '@/i18n/serverContent'
 import unknownPet from '@/assets/images/unknown-pet.svg'
@@ -325,6 +326,7 @@ describe('isolated PetSprite readiness', () => {
     await sprite.vm.ready
     expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(true)
 
+    expect(sprite.vm.movieStatus).toBe('waiting-for-recovery')
     sprite.vm.activateLoadedSwf()
     await sprite.vm.$nextTick()
     expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(false)
@@ -340,10 +342,12 @@ describe('isolated PetSprite readiness', () => {
     await sprite.get('img').trigger('load')
     await sprite.vm.ready
     expect(movie).not.toHaveBeenCalled()
+    expect(sprite.vm.movieStatus).toBe('loading')
     expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(true)
     pending.resolve?.(['待机'])
     await flushPromises()
     expect(movie).toHaveBeenCalledOnce()
+    expect(sprite.vm.movieStatus).toBe('ready')
     expect(sprite.vm.availableState).toEqual(['待机'])
     sprite.unmount()
   })
@@ -374,12 +378,28 @@ describe('isolated PetSprite readiness', () => {
     expect(ready).toHaveBeenCalledOnce()
     sprite.unmount()
   })
+  it('separates cancelled startup from a failed load even if the player rejects later', async () => {
+    const before = diagnosticReport({}).swf
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
+    await flushPromises()
+    expect(diagnosticReport({}).swf.starting).toBe(before.starting + 1)
+    sprite.unmount()
+    pending.reject?.(new Error('Playback disposed'))
+    await flushPromises()
+    expect(diagnosticReport({}).swf).toEqual({ ...before, cancelled: before.cancelled + 1 })
+  })
   it('rejects a player failure', async () => {
+    const before = diagnosticReport({}).swf
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
     const failed = expect(sprite.vm.ready).rejects.toThrow('broken SWF')
     pending.reject?.(new Error('broken SWF'))
     await failed
+    const report = diagnosticReport({})
+    expect(report.swf).toEqual({ ...before, failures: before.failures + 1 })
+    expect(sprite.vm.movieStatus).toBe('failed')
+    expect(diagnosticSummary(report)).toContain('swf-starting')
+    expect(JSON.stringify(report)).not.toContain('broken SWF')
     sprite.unmount()
   })
   it('image mode requests no SWF player or bytes', async () => {
@@ -433,6 +453,7 @@ describe('isolated PetSprite readiness', () => {
     }
   })
   it('clears recovered states after a live player failure', async () => {
+    const before = diagnosticReport({}).swf
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
     pending.resolve?.(['待机'])
@@ -442,6 +463,11 @@ describe('isolated PetSprite readiness', () => {
     await flushPromises()
     expect(sprite.vm.availableState).toEqual([])
     expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(true)
+    expect(diagnosticReport({}).swf).toEqual({
+      ...before,
+      ready: before.ready + 1,
+      playbackErrors: before.playbackErrors + 1,
+    })
     await sprite.setProps({ allowRecovery: false })
     await sprite.setProps({ allowRecovery: true })
     expect(sprite.vm.availableState).toEqual([])

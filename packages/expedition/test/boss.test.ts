@@ -165,6 +165,57 @@ it('keeps the scored move pool after restoring a native decision window', async 
     await host.cleanup()
   }
 })
+it.each([true, false])(
+  'keeps the half-health transformation through consecutive joint turns (reward %s)',
+  async allowFaintSwitch => {
+    const c = setup()
+    if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
+    c.run.phase.encounter.enemies[0].hp = 0.5
+    c.run.team[0].hp = 0.002
+    for (const [species, skill] of [
+      ['pet_xiuxiu', 'skill_lizhua'],
+      ['pet_laao', 'skill_zhongzibaodan'],
+    ]) {
+      c.run.team.push(
+        createMember(content, species, {
+          species,
+          name: species,
+          skills: [skill],
+          level: 100,
+          nature: 'Hardy',
+          ivs: individualValueSpread(31),
+        }),
+      )
+    }
+    const input = journeyBattleInput(content, c)
+    const battle = createHostBattle(catalog, {
+      ...input,
+      options: { ...input.options, allowFaintSwitch, simultaneousSwitchSkills: true },
+    })
+    const host = new LocalBattleSystem(battle, catalog)
+    const casts: string[] = []
+    battle.registerListener(m => {
+      if (m.type === 'SKILL_USE' && m.data.user === battle.playerB.activePet.id) casts.push(m.data.baseSkill)
+    })
+    try {
+      await host.ready()
+      const first = await host.waitForPendingDecision()
+      await host.submitAction(first.selections[0].find(a => a.type === 'use-skill')!)
+      for (const move of ['skill_mingwangmieshi', 'skill_liuyimotianshan']) {
+        const pending = await host.waitForPendingDecision()
+        const locked = battle.playerB.selection
+        if (locked?.type !== 'switch-skill' || !locked.skill) throw Error('Missing joint decision')
+        expect(battle.getSkillByID(locked.skill).baseId).toBe(move)
+        await host.submitAction(pending.selections[0].find(a => a.type === 'switch-skill')!)
+      }
+      await host.waitForPendingDecision()
+      expect(casts).toEqual(['skill_kuangbaozhiyi', 'skill_mingwangmieshi', 'skill_liuyimotianshan'])
+    } finally {
+      await host.cleanup()
+    }
+  },
+)
+
 it('reveals the final boss thresholds at 40 wins', () => {
   const run = { ...setup().run, story: 'joseph', path: ['grass', 'water', 'ground', 'sand'], wins: 39 }
   expect(bossForecast(run)).toBeUndefined()

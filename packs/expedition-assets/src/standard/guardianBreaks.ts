@@ -185,7 +185,7 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
       if (ctx.trigger === EffectTrigger.OnConsumeStack) {
         const { mark: paid, actualAmount } = ctx.parent
         if (kind !== 'shadow' || paid.owner !== pet || paid.baseId !== prefix + 'mark_yinggou') return
-        const pursuit = target.marks.find(m => m.isActive && m.baseId === prefix + 'mark_anyingzhuizong')
+        const pursuit = pet.marks.find(m => m.isActive && m.baseId === prefix + 'mark_anyingzhuizong')
         if (pursuit) consumeMarkStacks(ctx, pursuit, actualAmount)
         return
       }

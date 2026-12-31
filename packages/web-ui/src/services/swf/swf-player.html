@@ -134,6 +134,10 @@
           incoming = x.seq
           const loadingTask = task
           try {
+            if (x.type === 'load' || x.type === 'resolution') {
+              window.__arcadiaSwfRatio = [0.75, 1, 1.5].includes(x.ratio) ? x.ratio : 0
+              if (x.type === 'resolution') return
+            }
             if (x.type === 'dispose') {
               release()
               disposed = true

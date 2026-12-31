@@ -71,6 +71,8 @@ function camp(content: ExpeditionContent, c: Journey, chapter: number, choice: s
 function seek(content: ExpeditionContent, region: string, event: string, choice: string) {
   const world = content.world!
   const c = standardCampaign(content, 'growth-legends')
+  // This fixture samples individual stops without playing through the first arena invitation.
+  if (region === 'sand') c.profile.sandArenaInvited = true
   for (let i = 0; i < 128; i++) {
     const state = launch(content, c, 'legend-' + i, [starterOptions(content, c.profile, 'dilan').choice])
     state.run.team[0].level = 100

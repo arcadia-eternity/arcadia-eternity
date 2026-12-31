@@ -1,7 +1,7 @@
 import { Category } from '@arcadia-eternity/const'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import i18next from 'i18next'
 import { newProfile, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import DepartureHall from '../DepartureHall.vue'
@@ -15,7 +15,7 @@ function profile(candy: number) {
   } as unknown as Profile
 }
 
-async function mountHall(candy: number, budget = 10) {
+async function mountHall(candy: number, budget = 10, unlocked = false) {
   await i18next.init({ lng: 'zh-CN', resources: {} })
   const family = {
     id: 'dilan',
@@ -38,7 +38,16 @@ async function mountHall(candy: number, budget = 10) {
     hiddenForms: () => undefined,
     canInherit: () => true,
     events: [],
-    world: { name: () => '迪兰', spec: { startLevel: 5, budget, regions: [] } },
+    canCapture: () => unlocked,
+    world: {
+      name: (id: string) => (id === 'boss' ? '观星者' : '迪兰'),
+      spec: {
+        startLevel: 5,
+        budget,
+        regions: [],
+        stories: [{ id: 'stargazer', title: '星神降临', final: { species: 'boss' } }],
+      },
+    },
     index: {
       species: [species],
       getSpecies: () => species,
@@ -61,6 +70,63 @@ async function mountHall(candy: number, budget = 10) {
     },
   })
 }
+
+function mockDialog() {
+  const proto = HTMLDialogElement.prototype
+  const { showModal, close } = proto
+  proto.showModal = function () {
+    this.open = true
+  }
+  proto.close = function () {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  onTestFinished(() => {
+    Object.assign(proto, { showModal, close })
+  })
+}
+
+it('shows locked bosses and their requirements even before the first unlock', async () => {
+  mockDialog()
+  const view = await mountHall(0)
+  await view.get('button.story').trigger('click')
+  const boss = view.get('.boss')
+  expect(boss.text()).toContain('观星者')
+  expect(boss.text()).toContain('12 只')
+  expect(boss.text()).toContain('未解锁')
+  expect(boss.attributes('disabled')).toBeDefined()
+  expect(view.get('dialog footer button').attributes('aria-pressed')).toBe('true')
+  view.unmount()
+})
+
+it('only commits confirmed choices and keeps the party and seed when switching back to random', async () => {
+  mockDialog()
+  const view = await mountHall(0, 10, true)
+  await view.get('.actions .join').trigger('click')
+  const trigger = view.get('button.story')
+  expect(trigger.text()).toBe('随机剧本')
+  await view.get('.launch').trigger('click')
+  await trigger.trigger('click')
+  await view.get('.boss').trigger('click')
+  await view.get('button[aria-label=关闭]').trigger('click')
+  expect(trigger.text()).toBe('随机剧本')
+  await trigger.trigger('click')
+  expect(view.get('.boss').attributes('aria-pressed')).toBe('false')
+  await view.get('.boss').trigger('click')
+  await view.get('.confirm').trigger('click')
+  expect(trigger.text()).toContain('观星者')
+  expect(view.find('dialog').exists()).toBe(false)
+  await view.get('.launch').trigger('click')
+  await trigger.trigger('click')
+  await view.get('dialog footer button').trigger('click')
+  await view.get('.confirm').trigger('click')
+  await view.get('.launch').trigger('click')
+  const [random, selected, restored] = view.emitted('depart')!
+  expect(random[2]).toBeUndefined()
+  expect(selected).toEqual([random[0], random[1], 'stargazer'])
+  expect(restored).toEqual(random)
+  view.unmount()
+})
 
 it('keeps the joined marker and the lineup when filtering the compact roster by ribbons', async () => {
   const view = await mountHall(0)
@@ -129,4 +195,17 @@ it.each([
   await view.get('.moves [aria-pressed="true"]').trigger('click')
   expect(view.get('.launch').attributes()).toHaveProperty('disabled')
   view.unmount()
+})
+
+it('shows family friendship and spends five candies on a focused egg', async () => {
+  const view = await mountHall(5)
+  await view.setProps({
+    profile: { ...profile(5), collection: { dilan: { ...profile(5).collection.dilan, friendship: 19 } } },
+  })
+  expect(view.get('.candy').text()).toContain('亲密度 4/15')
+  await view.get('select[aria-label="培养倾向"]').setValue('spe')
+  await view.get('.egg-exchange button').trigger('click')
+  const next = view.emitted<[Profile]>('profile')![0][0]
+  expect(next.eggs[0]).toMatchObject({ target: 'dilan', focus: 'spe', source: 'candy' })
+  expect(next.collection.dilan.candy).toBe(0)
 })

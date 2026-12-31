@@ -103,7 +103,7 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
   // Generate pre-trial saves, then restore them with the current event registry.
   const legacy = { ...content, events: [invasion] }
   const reached = new Set<string>()
-  for (let n = 0; n < 128 && reached.size < 2; n++) {
+  for (let n = 0; n < 128 && reached.size < world.spec.stories.length; n++) {
     const c = launch(route, profile, 'energy-tree-' + n, starters)
     if (reached.has(c.run.story)) continue
     c.run.path = exits(world, c.run.seed, [])
@@ -204,5 +204,5 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       break
     }
   }
-  assert.deepEqual(reached, new Set(['joseph', 'satan']))
+  assert.deepEqual(reached, new Set(world.spec.stories.map(s => s.id)))
 }

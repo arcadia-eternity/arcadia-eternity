@@ -1,6 +1,9 @@
 /** Per-consumer transport. Limits apply to actual streamed bytes, never just HTTP headers. */
 import { mediaLimits } from '@arcadia-eternity/schema'
 import { petContainerUrl } from 'seer2-pet-animator/core'
+
+declare const __RUFFLE_RUNTIME_SHA256__: Readonly<Record<string, string>>
+
 export const RESOURCE_MAX_BYTES = mediaLimits.image
 export class ResourceUnavailableError extends Error {}
 export class ResourceSizeError extends Error {
@@ -139,7 +142,17 @@ export function readBundledSwfContainer(signal: AbortSignal) {
 
 export function readBundledRuffleFile(name: string, signal: AbortSignal, cache: RequestCache) {
   const url = new URL(`${import.meta.env.BASE_URL}ruffle/${name}`, location.href)
-  return readBytes(publicHttpUrl(url.href), { ...playerReadOptions, signal, cache, maxBytes: 32 * 1024 * 1024 }, fetch)
+  // The packaged desktop client serves the verified runtime through its own protocol.
+  const bundled =
+    location.protocol === 'arcadia-client:' &&
+    location.host === 'app' &&
+    Object.hasOwn(__RUFFLE_RUNTIME_SHA256__, name) &&
+    url.href === 'arcadia-client://app/ruffle/' + name
+  return readBytes(
+    bundled ? url : publicHttpUrl(url.href),
+    { ...playerReadOptions, signal, cache, maxBytes: 32 * 1024 * 1024 },
+    fetch,
+  )
 }
 
 async function readBytes(

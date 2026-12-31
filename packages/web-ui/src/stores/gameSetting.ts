@@ -1,11 +1,28 @@
+import { swfQuality } from '@/services/swf/quality'
 import { distribution } from '@/services/mediaDistribution'
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { reactive, ref, watch, type ComputedRef, type InjectionKey } from 'vue'
 import { defaultSettings, SettingsSchema } from '@arcadia-eternity/local-profile'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
 
 const STORAGE_PREFIX = 'gameSetting.'
+
+export interface SwitchSettings {
+  allowFaintSwitch: boolean
+  simultaneousSwitchSkills: boolean
+}
+export const switchSettingsKey: InjectionKey<ComputedRef<SwitchSettings | undefined>> = Symbol('switch settings')
+
+// Keep these device preferences outside the player profile and expedition saves.
+// An unset preference inherits the active environment's rule.
+function expeditionSwitchPreference(rule: keyof SwitchSettings) {
+  const key = 'expedition.' + rule
+  const stored = readLocalData(key)
+  const choice = ref(stored === 'true' ? true : stored === 'false' ? false : undefined)
+  watch(choice, value => writeLocalData(key, String(value)), { flush: 'sync' })
+  return choice
+}
 
 function loadFromStorage<T>(key: string, defaultValue: T): T {
   try {
@@ -44,6 +61,10 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   const soundMute = ref(loadFromStorage('soundMute', defaults.soundMute))
   const background = ref(loadFromStorage('background', defaults.background))
   const battleMusic = ref(loadFromStorage('battleMusic', defaults.battleMusic))
+  const expeditionSwitches = reactive({
+    allowFaintSwitch: expeditionSwitchPreference('allowFaintSwitch'),
+    simultaneousSwitchSkills: expeditionSwitchPreference('simultaneousSwitchSkills'),
+  })
   const logs = createLogFilter(loadFromStorage('visibleLogTypes', defaults.visibleLogTypes))
   const { visibleLogTypes } = logs
 
@@ -79,6 +100,8 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
 
   return {
     reloadFromLocal,
+    expeditionSwitches,
+    swfQuality,
     battleRenderer,
     battleMotion,
     mute,

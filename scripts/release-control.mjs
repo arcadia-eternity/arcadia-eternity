@@ -49,8 +49,8 @@ function validArtifact(pkg) {
   assert.equal(pkg.dist?.tarball, registry + pkg.name + '/-/' + short(pkg.name) + '-' + pkg.version + '.tgz')
   assert.match(pkg.dist?.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/)
 }
-async function checkCommunity(pin, baseVersion, get) {
-  const pkg = await get(pin.name, pin.version)
+async function checkCommunity(pin, baseVersion) {
+  const pkg = await npm(pin.name, pin.version)
   validArtifact(pkg)
   assert.equal(pkg.dist.integrity, pin.integrity, pin.name + ' 摘要不匹配')
   assert.equal(pkg.dist.tarball, pin.resolved, pin.name + ' 来源不匹配')
@@ -227,9 +227,7 @@ async function workspace(online) {
     await npm(scope + name, sdkRange.slice(1))
   }
   await Promise.all(
-    json('packages/expedition/standard-packages.json')
-      .extensions.filter(p => p.namespace !== 'expedition-phantom')
-      .map(p => checkCommunity(p, versions['packs/base'], npm)),
+    json('packages/expedition/standard-packages.json').extensions.map(p => checkCommunity(p, versions['packs/base'])),
   )
 }
 
@@ -258,9 +256,7 @@ async function report(channels, plan) {
     ['基础包', 'packs/base', 'data-pack-base', ['packs/base']],
     ...recipes.map(([id, name]) => [id, 'packs/' + short(name), short(name), ['packs/' + short(name)]]),
   ]
-  const pins = json('packages/expedition/standard-packages.json').extensions.filter(
-    p => p.namespace !== 'expedition-phantom',
-  )
+  const pins = json('packages/expedition/standard-packages.json').extensions
   const community = new Set([
     ...pins.map(p => p.name),
     ...recipes.flatMap(([, n]) => Object.keys(communityDependencies(json('packs/' + short(n) + '/package.json')))),

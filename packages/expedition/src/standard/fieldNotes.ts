@@ -87,6 +87,7 @@ const reunion: RoadEvent = {
         apply: c => ({ ...c, run: content.rewards.grantRelic(c.run, 'pollen-mark') }),
       },
     ]
+    const witnessed = gifts.map((o): EventOption => ({ ...o, apply: c => note(o.apply(c), 'friends-reunited') }))
     const ending =
       '\n草丛里冲出一只呆呆葵，张开双臂挡在麦麦迪身前。「你、你是谁？麦麦迪是我的朋友！我们好不容易才又见面了！不许你欺、欺负它！」\n「……以前明明都是我保护你的。」\n「那这次换我啦！」'
     return {
@@ -104,13 +105,13 @@ const reunion: RoadEvent = {
           '树上的针孔是你扎的？',
           '「嘘！自从那回碰见古斯，它就怕得要命。我每天等它走了才去扎一下，让它知道有人陪它。」麦麦迪压低声音。「你可别告诉它啊。」' +
             ending,
-          gifts,
+          witnessed,
         ),
         page(
           'meet',
           '我认识呆呆葵，带你去见它？',
           '「现在？！等一下！」麦麦迪深吸一口气。「……这样看起来瘦一点了吗？」' + ending,
-          gifts,
+          witnessed,
         ),
       ],
     }

@@ -62,6 +62,11 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
         if (run.eventPace !== previous.eventPace) eligible++
         const id = a.event?.id ?? (run.seenEvents !== previous.seenEvents ? run.seenEvents?.at(-1) : undefined)
         if (!id) continue
+        // A guaranteed invitation can appear during cooldown without consuming a random draw.
+        if (!a.ordinary) {
+          add('nonordinary/' + id)
+          continue
+        }
         assert(!id.startsWith('trace-'))
         hits.add(wins)
         longest = Math.max(longest, wins - last - 1)

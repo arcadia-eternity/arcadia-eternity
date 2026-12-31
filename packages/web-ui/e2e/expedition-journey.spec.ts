@@ -134,6 +134,15 @@ test('a full collection keeps the team visible while finding starters on desktop
   await expect(page.locator('.book-grid button')).toHaveCount(total - 2)
   await button('关闭图鉴').click()
   await button('组建队伍').click({ timeout: 45000 })
+  const script = page.locator('.formation .story')
+  await expect(script).toHaveText('随机剧本')
+  await script.click()
+  const picker = page.getByRole('dialog', { name: '选择终章首领' })
+  for (const id of [1000, 496, 503]) {
+    await expect(picker.locator(`.pet-icon[aria-label="Pet icon ${id}"]`)).toBeVisible()
+  }
+  await picker.getByRole('button', { name: /星神降临/ }).click()
+  await picker.getByRole('button', { name: '确认选择' }).click()
   await button('选择三主宠').click()
   const nature = page.getByRole('combobox', { name: '性格' })
   await expect(nature).toContainText('特攻↑ 物攻↓')
@@ -208,6 +217,8 @@ test('a full collection keeps the team visible while finding starters on desktop
   await page.getByRole('combobox', { name: '费用' }).selectOption('available')
   await button('重置筛选').click()
   await expect(entries).toHaveCount(total)
+  await expect(script).toBeInViewport()
+  await expect(script).toContainText('观星者')
   await expect(page.locator('.formation')).toHaveJSProperty('clientWidth', 390)
   await expect(button('首发 小小葵')).toContainText('♀')
   await button('出发').click()
@@ -233,6 +244,57 @@ test('scanner reveals the finale opponent before battle', async ({ page }) => {
   await expect(page.locator('.path-details')).toContainText('Lv.105')
   await expect(page.locator('.itinerary .warning')).toContainText('约瑟')
 })
+
+test('star invitation is an optional route beside the original wild battle', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageFinale(false, 'stargazer', 44)
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const routes = page.getByRole('group', { name: '选择路线' })
+  const next = page.getByRole('button', { name: '下一战', exact: true })
+  await expect(routes.getByRole('button')).toHaveCount(2)
+  await expect(page.getByTestId('expedition-event-dialogue')).toHaveCount(0)
+  await expect(next).toBeDisabled()
+  const invitation = routes.getByRole('button', { name: /邀战 · 星之/ })
+  const species = (await invitation.locator('b').innerText()).split(' · ')[1]
+  await invitation.click()
+  const preview = page.locator('.path-choice')
+  await expect(preview).toContainText('星海陨影')
+  await expect(preview.locator('.path-details b')).toHaveText(/^「.+」$/)
+  await routes.getByRole('button', { name: /野战 ·/ }).click()
+  await expect(preview).not.toContainText('星海陨影')
+  await expect(preview.locator('.path-opponent')).toHaveCount(0)
+  await invitation.click()
+  await next.click()
+  await expect(page.locator('[data-skill-base-id]:enabled').first()).toBeVisible({ timeout: 45_000 })
+  await expect(page.locator('.battle-status__name').last()).toHaveText(species)
+})
+
+for (const wins of [58, 59])
+  test('star formation reveals the four stops before battle ' + (wins + 1), async ({ page }) => {
+    test.setTimeout(90000)
+    await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+    await page.evaluate(async n => {
+      const path = '/e2e/helpers/expedition-roster.ts'
+      await (await import(path)).stageFinale(false, 'stargazer', n)
+    }, wins)
+    await page.goto('/expedition')
+    await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45000 })
+    await expect(page.locator('.finale small')).toHaveCount(4)
+    await expect(page.locator('.finale')).toContainText('观星者')
+    await expect(page.locator('.itinerary .vignette')).toContainText(wins === 58 ? '六道引力波' : '为何阻拦吾')
+    await page.getByRole('button', { name: '下一战', exact: true }).click()
+    await expect(page.locator('[data-skill-base-id]:enabled').first()).toBeVisible({ timeout: 45000 })
+    await expect(page.getByRole('progressbar', { name: '远征战次' })).toHaveAttribute('value', String(wins + 1))
+  })
 
 for (const story of ['joseph', 'satan'] as const)
   test('renders the finale without revealing the next move ' + story, async ({ page }) => {

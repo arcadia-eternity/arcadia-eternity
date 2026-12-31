@@ -2,6 +2,54 @@ import { expect, test } from 'playwright/test'
 import { setupExpeditionBattle } from './helpers/expedition-battle'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
+test('expedition keeps the current knockout rules and applies both switch preferences to the next battle', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepareLocalBattle(page)
+  await page.addInitScript(() => localStorage.setItem('gameSetting.battleMotion', '"reduced"'))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const reward = page.getByRole('checkbox', { name: '击破奖励换宠' })
+  const combined = page.getByRole('checkbox', { name: '击破后换宠时选招' })
+  const attack = page.locator('[data-skill-base-id="skill_paida"]')
+  const bench = page.locator('.battle-dock__pets')
+  async function startTrainer() {
+    await expect.poll(() => page.evaluate(() => window.expeditionDev?.status().ready), { timeout: 45_000 }).toBe(true)
+    const team = await page.evaluate(async () => {
+      const dev = window.expeditionDev!
+      await dev.start('switch-settings')
+      await dev.jump(3)
+      await dev.cheat({ level: 100 })
+      const battle = await dev.proceed(dev.road().offers[0].key)
+      return battle.campaign.run!.team.map(m => m.name)
+    })
+    await expect(attack).toBeEnabled({ timeout: 30_000 })
+    return team
+  }
+
+  await page.goto('/expedition?expeditionDev=1')
+  const [lead, reserve] = await startTrainer()
+  await button('游戏设置').click()
+  await expect(reward).toBeChecked()
+  await expect(combined).not.toBeChecked()
+  await reward.uncheck()
+  await combined.check()
+  await button('关闭设置').click()
+  await attack.click()
+  await expect(bench.getByRole('button', { name: lead, exact: true })).toBeEnabled()
+  await expect(bench.getByRole('button', { name: reserve, exact: true })).toBeEnabled()
+
+  await page.reload()
+  await startTrainer()
+  await attack.click()
+  await expect(page.locator('.battle-dock__waiting')).toContainText(lead + ' · 预计')
+  await button('换宠').click()
+  // Without a reward, choosing a reserve spends the turn instead of opening its skill list.
+  await bench.getByRole('button', { name: reserve, exact: true }).click()
+  await expect(page.getByTestId('battle-log-list')).toContainText(lead + ' → ' + reserve)
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
+})
+
 test('keeps the battlefield through capture, recruits and opens a fresh second battle in the same environment', async ({
   page,
 }) => {

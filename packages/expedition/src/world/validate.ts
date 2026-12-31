@@ -1,23 +1,30 @@
 import { auditArena } from '../standard/arena'
 import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
-import { validLineup, type Run } from '../run/state'
+import { validLineup, type Campaign, type Run } from '../run/state'
 import { eventPartner } from '../run/capture'
-import { drawStory } from '../run/party'
+import { selectableStories, drawStory } from '../run/party'
 import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
 import { chapterFor, firstTrialChapter, routeExits, savedStops, schedule } from './schedule'
 import { eventBattle, friendlyLineup } from './events'
 import { encounterFor } from './roster'
 
-export function validateRoute(content: ExpeditionContent, r: Run) {
+export function validateRoute(content: ExpeditionContent, r: Run, profile?: Campaign['profile']) {
   const world = content.world
   if (!world) {
     if (r.path) throw Error('Unexpected path')
     return
   }
   const stories = world.spec.stories.map(s => s.id)
-  if (r.story !== drawStory(r.seed, stories)) throw Error('Story does not match the expedition seed')
+  if (r.storyChoice === 'selected') {
+    if (!profile || !selectableStories(content, profile).some(s => s.id === r.story))
+      throw Error('Story is not unlocked')
+  } else {
+    const pool = r.storyChoice ? stories : stories.filter(id => id !== 'stargazer')
+    if (r.story !== drawStory(r.seed, pool)) throw Error('Story does not match the expedition seed')
+  }
+  if ((r.story === 'stargazer' && r.wins >= 56) !== (r.starPair !== undefined)) throw Error('Invalid star pair')
   const path = r.path
   const entered = r.wins + Number(r.phase.kind === 'battle' || r.phase.kind === 'failed')
   const visited = breaks.slice(0, -1).filter(start => entered > start).length

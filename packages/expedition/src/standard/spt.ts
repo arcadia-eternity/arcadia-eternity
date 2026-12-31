@@ -9,6 +9,7 @@ import {
   RAGE_PER_TURN,
 } from '@arcadia-eternity/const'
 import { counterUrgency } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
+import { planningContext } from '@arcadia-eternity/expedition-assets/battle/standard/planning'
 import type { EncounterRules } from '../run/encounters'
 import { climaxLevel, meetsMoveLevel, type Member } from '../run/member'
 import { chapterFor } from '../world/registry'
@@ -312,8 +313,9 @@ function priorities(ctx: DecisionContext, recent: readonly string[], moves: read
 
 const fallback = tactics('leader')
 export const sptPolicy: BattlePolicy = {
-  decide(ctx) {
-    if (ctx.window !== 'turn') return fallback.decide(ctx)
+  decide(input) {
+    if (input.window !== 'turn' && input.window !== 'switch-skill') return fallback.decide(input)
+    const ctx = planningContext(input)
     const user = ctx.self.active
     const foe = ctx.opponent.active
     const recent =

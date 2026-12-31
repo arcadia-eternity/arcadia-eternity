@@ -10,6 +10,7 @@ import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
 import { computed, ref } from 'vue'
 import {
+  effectiveIvs,
   fusionOptions,
   expeditionTeam,
   skillTrials,
@@ -54,7 +55,8 @@ const member = computed(() => form.value ?? original.value)
 const editing = ref<string>()
 const fusion = computed(() => fusions.value.find(o => o.rule.species === editing.value))
 const items = ref(false)
-const values = computed(() => buildStatSteps(member.value, data))
+const ivs = computed(() => effectiveIvs(member.value))
+const values = computed(() => buildStatSteps({ ...member.value, ivs: ivs.value }, data))
 const natureEffects = computed(() => {
   const multipliers = data.getNature(member.value.nature)?.multipliers
   return statList.map(stat => {
@@ -202,7 +204,7 @@ function equip(move: string, old: string) {
           </tr>
           <tr>
             <th>资质</th>
-            <td v-for="stat in statList" :key="stat">{{ member.ivs[stat] }}</td>
+            <td v-for="stat in statList" :key="stat">{{ ivs[stat] }}</td>
           </tr>
           <tr>
             <th>学习力</th>

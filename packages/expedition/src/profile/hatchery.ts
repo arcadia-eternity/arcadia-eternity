@@ -6,6 +6,8 @@ import {
   capacity,
   count,
   eggIvFloor,
+  eggFocus,
+  type EggFocus,
   hatchWins,
   id,
   machine,
@@ -93,12 +95,15 @@ export function createHatchery(content: ExpeditionContent) {
     { canExecute: (p, _m, v) => p.tickets[v] > 0 && p.eggs.length + pulls[v] <= capacity },
   )
 
-  function targetedEgg(p: Profile, target: string, source: 'candy' | 'trainer'): Profile {
+  function targetedEgg(p: Profile, target: string, source: 'candy' | 'trainer', focus?: EggFocus): Profile {
     const tier = content.family(target).egg!.tier
     return {
       ...p,
       serial: p.serial + 1,
-      eggs: [...p.eggs, { serial: p.serial, source, tier, remaining: hatchWins[tier], target }],
+      eggs: [
+        ...p.eggs,
+        { serial: p.serial, source, tier, remaining: hatchWins[tier], target, ...(focus && { focus }) },
+      ],
     }
   }
 
@@ -121,12 +126,12 @@ export function createHatchery(content: ExpeditionContent) {
 
   const exchange = defineAction(
     'eggs.exchange',
-    z.tuple([id]),
-    (p: Profile, family): Profile => {
+    z.tuple([id, eggFocus.optional()]),
+    (p: Profile, family: string, focus?: EggFocus): Profile => {
       const offer = content.family(family).egg!
       const entry = p.collection[family]
       return {
-        ...targetedEgg(p, family, 'candy'),
+        ...targetedEgg(p, family, 'candy', focus),
         collection: { ...p.collection, [family]: { ...entry, candy: entry.candy - offer.candy } },
       }
     },
@@ -138,6 +143,21 @@ export function createHatchery(content: ExpeditionContent) {
     },
   )
 
+  // Keep the original roll for the tier and the hidden move RNG stream.
+  // Never cross tiers when every matching nature is already known.
+  function hatchNature(p: Profile, e: Egg, family: string, rolled: string) {
+    if (e.source !== 'candy') return rolled
+    const { doubleBoost, regular } = content.wildNaturePools
+    const pool = doubleBoost.includes(rolled) ? doubleBoost : regular
+    const focus = e.focus
+    const matches = focus ? pool.filter(n => content.index.getNature(n).multipliers[focus] > 1) : pool
+    const candidates = matches.length ? matches : pool
+    const known = p.collection[family]?.natures
+    const fresh = candidates.filter(n => !known?.includes(n))
+    const options = fresh.length ? fresh : candidates
+    return options.includes(rolled) ? rolled : pick(stream(p, e.serial, 'nature'), options)
+  }
+
   function hatch(p: Profile, e: Egg) {
     const rng = stream(p, e.serial, 'hatch')
     const t = e.tier
@@ -147,13 +167,11 @@ export function createHatchery(content: ExpeditionContent) {
     const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
-    if (e.source !== 'candy') {
-      const available = Object.values(StatType).filter(stat => ivs[stat] < 31)
-      if (available.length) {
-        const bonus = stream(p, e.serial, 'aptitude')
-        const stat = pick(bonus, available)
-        ivs[stat] = bonus.nextInt(Math.max(eggIvFloor[t], ivs[stat] + 1), 31)
-      }
+    const available = Object.values(StatType).filter(stat => ivs[stat] < 31)
+    if (available.length) {
+      const bonus = stream(p, e.serial, 'aptitude')
+      const stat = pick(bonus, available)
+      ivs[stat] = bonus.nextInt(Math.max(eggIvFloor[t], ivs[stat] + 1), 31)
     }
     const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
     // Roll the branch before rarity so a rare move on one form cannot bias the family.
@@ -166,7 +184,7 @@ export function createHatchery(content: ExpeditionContent) {
     const pet: Acquisition = {
       family: f.id,
       ivs,
-      nature: pick(rng, content.natures),
+      nature: hatchNature(p, e, f.id, pick(rng, content.natures)),
       ...(hidden.length ? { hidden: pick(rng, hidden) } : {}),
     }
     const duplicates = track

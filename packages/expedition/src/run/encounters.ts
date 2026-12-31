@@ -14,6 +14,7 @@ export interface EncounterRules {
     fighter?: (
       baseHp: number,
     ) => Partial<Pick<Member, 'level' | 'skills' | 'nature' | 'ivs' | 'evs' | 'ability' | 'emblem'>> & { maxHp: number }
+    emblem?: string
     extraSkills?: readonly string[]
     marks?: readonly InitialMark[]
     divisions?: number

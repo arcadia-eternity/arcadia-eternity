@@ -2,15 +2,20 @@
 
 标准远征使用当前构建的基础包和 [standard-packages.json](../../packages/expedition/standard-packages.json) 中锁定的扩展包。该配方记录扩展包的来源、版本和完整性校验值。Web 和 Toy 发行物附带 `expedition/environment.json`，可直接查看该次构建的包清单。
 
-| 内容包     | npm 包名（统一使用 `@arcadia-eternity/` 前缀） |
-| ---------- | ---------------------------------------------- |
-| 基础包     | `data-pack-base`                               |
-| 精灵王约瑟 | `joseph-community`                             |
-| 北半球灵兽 | `northern-spirit-beasts-community`             |
-| 七宗罪     | `seven-purgatories-community`                  |
-| 南半球魂兽 | `southern-soul-beasts-community`               |
-| 幻灵骑士团 | `phantom-knights-community`                    |
-| 远征幻影   | `expedition-phantom`（本地归档）               |
+| 内容包     | 包名（统一使用 `@arcadia-eternity/` 前缀） |
+| ---------- | ------------------------------------------ |
+| 基础包     | `data-pack-base`                           |
+| 精灵王约瑟 | `joseph-community`                         |
+| 北半球灵兽 | `northern-spirit-beasts-community`         |
+| 七宗罪     | `seven-purgatories-community`              |
+| 南半球魂兽 | `southern-soul-beasts-community`           |
+| 幻灵骑士团 | `phantom-knights-community`                |
+| 影灵的幻视 | `shadow-phantom-community`                 |
+| 星海陨影   | `star-shadow-community`                    |
+
+标准远征的发行配方锁定了 npm 上的[星海陨影 0.1.1](https://www.npmjs.com/package/@arcadia-eternity/star-shadow-community/v/0.1.1)。该包提供观星者、六星影和六圣徒。远征负责安排跨剧本邀战和[「星神降临」终章](../../packages/expedition/stargazer.md)，并根据档案收录情况判定剧本自选和首捕资格。
+
+[影灵的幻视](https://www.npmjs.com/package/@arcadia-eternity/shadow-phantom-community)也可从创意工坊安装，与基础包一起加入自定义对战环境。社区包沿用 `expedition-phantom` 命名空间，旧队伍中的精灵、技能和印记 ID 保持不变。
 
 标准远征在浏览器中通过内容包安装流程装配这套环境。发行构建用同一配方校验包版本和战斗执行材料。自定义远征仍从选中的本地环境读取战斗内容。
 

@@ -154,7 +154,15 @@ const catalog = createContentCatalog(data, 'spt-test', createCatalog, ({ marks }
 function duel(
   species: string,
   chapter: number,
-  options: { seed?: string; level?: number; skill?: string; rage?: number; bossHp?: number; targetHp?: number } = {},
+  options: {
+    seed?: string
+    level?: number
+    skill?: string
+    rage?: number
+    bossHp?: number
+    targetHp?: number
+    joint?: boolean
+  } = {},
 ) {
   const { run, encounter } = scenario(species, chapter, options.seed)
   const target = (id: string) =>
@@ -168,6 +176,7 @@ function duel(
     })
   const team = [target('target'), target('reserve')]
   const input = battleInput({ ...run, team, lead: team[0].id }, game)
+  if (options.joint) input.options!.simultaneousSwitchSkills = true
   const player = input.players[0] as { team: { maxHp?: number }[] }
   for (const pet of player.team) pet.maxHp = 4000
   const opening = input.options!.opening!
@@ -196,8 +205,30 @@ function duel(
     }
     await host.waitForPendingDecision()
   }
-  return { host, play, casts, uses, hits }
+  return { battle, host, play, casts, uses, hits }
 }
+
+it.each(bosses.map(b => b.species))('commits the next %s skill before seeing a replacement', async species => {
+  const { battle, host, casts } = duel(species, 5, { joint: true, targetHp: 1 })
+  try {
+    await host.ready()
+    let pending = await host.waitForPendingDecision()
+    while (battle.playerA.activePet.isAlive && pending.turn < 8) {
+      await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+      pending = await host.waitForPendingDecision()
+    }
+    const locked = battle.playerB.selection
+    if (locked?.type !== 'switch-skill' || !locked.skill) throw Error('Missing joint decision')
+    const move = battle.getSkillByID(locked.skill).baseId
+    if (species === 'pet_maimaidi') expect(move).toBe('skill_maimaijinzhen')
+    casts.length = 0
+    await host.submitAction(pending.selections[0].find(a => a.type === 'switch-skill')!)
+    await host.waitForPendingDecision()
+    expect(casts).toEqual([move])
+  } finally {
+    await host.cleanup()
+  }
+})
 
 it('retries a missed sand setup instead of assuming the boost landed', async () => {
   const { host, play, casts, hits } = duel('pet_shahuangniao', 5, { seed: 'spt' })

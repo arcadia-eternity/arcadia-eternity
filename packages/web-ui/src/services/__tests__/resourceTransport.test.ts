@@ -188,3 +188,21 @@ it('allows a progressing Ruffle download beyond five minutes and cancels a stall
     vi.useRealTimers()
   }
 })
+
+it('limits packaged protocol reads to installed Ruffle files in the desktop app', async () => {
+  vi.stubGlobal('location', new URL('arcadia-client://app/index.html'))
+  const fetcher = vi.fn(async () => new Response(Uint8Array.of(1)))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  await expect(readBundledRuffleFile('ruffle.js', signal, 'default')).resolves.toEqual(Uint8Array.of(1))
+  expect(fetcher).toHaveBeenCalledWith(
+    'arcadia-client://app/ruffle/ruffle.js',
+    expect.objectContaining({ credentials: 'omit' }),
+  )
+  for (const name of ['../index.html', 'other.js', 'ruffle.js?x', 'constructor'])
+    expect(() => readBundledRuffleFile(name, signal, 'default')).toThrow('资源地址无效')
+  await expect(readResourceBytes('arcadia-client://app/ruffle/ruffle.js')).rejects.toThrow('资源地址无效')
+  vi.stubGlobal('location', new URL('arcadia-client://other/index.html'))
+  expect(() => readBundledRuffleFile('ruffle.js', signal, 'default')).toThrow('资源地址无效')
+  expect(fetcher).toHaveBeenCalledOnce()
+})

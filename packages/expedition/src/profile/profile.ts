@@ -19,6 +19,7 @@ const entry = z.looseObject({
   natures: z.array(id),
   hidden: z.array(id),
   candy: count,
+  friendship: count.optional(),
   discounts: count,
   hatched: count,
   captured: count,

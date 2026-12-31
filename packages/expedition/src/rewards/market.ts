@@ -60,10 +60,14 @@ function pickVariant(pool: Candidate[], rng: GameRng, run: Run) {
     variants.set(family, group)
   }
   const choices = [...variants.values()]
-  // Draw a family before its variants. Favored items receive one additional
-  // ticket, after the independent category and quality draw.
-  const preferred = choices.filter(rows => rows[0].item.favored?.(run))
-  const group = [...choices, ...preferred][rng.nextInt(0, choices.length + preferred.length - 1)]
+  // Append bonus tickets after the base tickets to preserve seeded draws for existing preferences.
+  const tickets = [...choices]
+  for (const rows of choices) {
+    const weight = rows[0].item.variantWeight?.(run) ?? 1
+    if (!Number.isSafeInteger(weight) || weight < 1) throw Error('Invalid reward variant weight')
+    for (let i = 1; i < weight; i++) tickets.push(rows)
+  }
+  const group = tickets[rng.nextInt(0, tickets.length - 1)]
   return group.length === 1 ? group[0] : group[rng.nextInt(0, group.length - 1)]
 }
 function locked(board: Board, key: string) {

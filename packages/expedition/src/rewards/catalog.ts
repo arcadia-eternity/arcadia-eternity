@@ -18,8 +18,8 @@ export interface Reward {
     readonly stone: string
   }
   readonly ivGain?: readonly [number, number]
-  /** Regional preference within one category and tier, never a new category roll. */
-  readonly favored?: (run: Run) => boolean
+  /** Relative ticket count within an already selected category and tier. Defaults to one. */
+  readonly variantWeight?: (run: Run) => number
   readonly id: string
   readonly category: string
   readonly drawPool?: string
@@ -69,10 +69,10 @@ export interface Relic {
   readonly fixedOnly?: boolean
   readonly overflowIncome?: number
   readonly label?: string
-  readonly favored?: (run: Run) => boolean
+  readonly variantWeight?: Reward['variantWeight']
   readonly available?: (run: Run) => boolean
   readonly earnings?: (pay: number, bounty: number) => boolean
-  readonly contribute: (value: Benefits, stacks: number) => void
+  readonly contribute: (value: Benefits, stacks: number, team: readonly Member[]) => void
 }
 export interface Economy {
   revision: string
@@ -159,14 +159,14 @@ export function registerRewards(config: Economy) {
         id: def.id,
         category: 'relic',
         title: def.label,
-        favored: def.favored,
+        variantWeight: def.variantWeight,
         rarity: def.rarity,
         targets: r =>
           (r.modifiers.relics[relic.id] ?? 0) < relic.limit && (relic.available?.(r) ?? true) ? ['party'] : [],
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
       })
   }
-  function benefits(r: Pick<Run, 'modifiers'> & Partial<Pick<Run, 'wins'>>, mode: ValidationMode = 'play') {
+  function benefits(r: Pick<Run, 'modifiers'> & Partial<Pick<Run, 'wins' | 'team'>>, mode: ValidationMode = 'play') {
     const values = modifierBenefits(r)
     const active = Object.entries(r.modifiers.relics).flatMap(([id, n]) => {
       const def = relics.get(id)
@@ -175,7 +175,7 @@ export function registerRewards(config: Economy) {
       return def && n > 0 ? [{ def, n }] : []
     })
     active.sort((a, b) => (b.def.priority ?? 0) - (a.def.priority ?? 0) || (a.def.id < b.def.id ? -1 : 1))
-    for (const { def, n } of active) def.contribute(values, n)
+    for (const { def, n } of active) def.contribute(values, n, r.team ?? [])
     return values
   }
   function victory(

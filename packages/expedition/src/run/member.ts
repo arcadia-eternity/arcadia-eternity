@@ -12,9 +12,36 @@ export function meetsMoveLevel(index: ContentIndex, level: number, move: string)
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
 export const savedStats = savedCounts(Object.values(StatType))
 export const standardLength = 60
+function experimentNameParts(name: string) {
+  const match = /^((?:[^·]{1,3}·){10})远古[\s\S]{1,256}·([^·]+)·([^·]+)·超$/.exec(name)
+  if (!match) return
+  const [, prefix, first, second] = match
+  const title = first === '觉醒' ? second : second === '觉醒' ? first : ''
+  if (!['创世之帝', '混沌之皇', '万劫之尊', '永恒之主'].includes(title)) return
+  const parts = prefix.slice(0, -1).split('·').reverse()
+  const ordered = (...chain: string[]) =>
+    chain.every((part, i) => parts.indexOf(part) > (i ? parts.indexOf(chain[i - 1]) : -1))
+  const valid =
+    ordered('星光', '星耀', '星魂') &&
+    ordered('完全体', '王') &&
+    (ordered('神化', '圣化') || ordered('魔化', '冥化')) &&
+    (parts.includes('神迹') || parts.includes('神遁')) &&
+    parts.includes('圣甲') &&
+    parts.includes('圣灵')
+  return valid ? { prefix, suffix: '·' + first + '·' + second + '·超' } : undefined
+}
+
+export function evolvedName(member: Member, speciesName: string) {
+  if (!member.evolutionLimit) return speciesName
+  const parts = experimentNameParts(member.name)
+  return parts ? parts.prefix + '远古' + speciesName + parts.suffix : member.name
+}
+
 export const member = z.looseObject({
   id: z.nanoid(),
-  name: id,
+  // Only a completed experiment may wrap a full-length original name.
+  name: id.or(z.string().refine(name => !!experimentNameParts(name))),
+  evolutionLimit: z.literal(true).optional(),
   species: id,
   level: z.int().positive(),
   experience: count.optional(),
@@ -57,9 +84,17 @@ export const auditMember = member.strict().extend({
   hp: z.number().min(0).max(1),
 })
 export type Member = z.infer<typeof member>
+// Keep collection and fruit values on the ordinary 0–31 scale.
+export function effectiveIvs(m: Pick<Member, 'ivs' | 'evolutionLimit'>) {
+  if (!m.evolutionLimit) return m.ivs
+  const values = { ...m.ivs }
+  for (const stat of Object.values(StatType)) values[stat]++
+  return values
+}
+
 export function memberMaxHp(index: ContentIndex, m: Member) {
   const base = index.getSpecies(m.species).baseStats.hp
-  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
+  return trainingStat('hp', base, m.level, effectiveIvs(m).hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
 }
 
 export const auditTeam = z

@@ -6,6 +6,7 @@ import {
   installDiagnostics,
   traceError,
   traceEvent,
+  trackSwfLoad,
   useDiagnosticSection,
 } from '../diagnostics'
 
@@ -53,4 +54,20 @@ it('omits exception text, links, local paths and credentials, without consuming 
   app.unmount()
   window.dispatchEvent(event)
   expect(diagnosticReport({}).errors).toEqual([])
+})
+
+it('distinguishes SWF resource failures from startup and ignores late results after unmount', () => {
+  const app = createApp({ render: () => null })
+  app.use(installDiagnostics)
+  app.mount(document.createElement('div'))
+  const { signal } = new AbortController()
+  const pending = trackSwfLoad(signal)
+  trackSwfLoad(signal).fail(Error('Failed to fetch'))
+  const report = diagnosticReport({})
+  expect(report.swf).toMatchObject({ assets: 1, starting: 0, failures: 1 })
+  expect(diagnosticSummary(report)).toContain('swf-assets · Error · fetch-failed')
+  app.unmount()
+  pending.fail(Error('late'))
+  expect(diagnosticReport({}).errors).toEqual([])
+  expect(diagnosticSummary(diagnosticReport({}))).not.toContain('SWF')
 })

@@ -4,6 +4,7 @@ import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
 import {
   collectionGuide,
+  friendshipPerCandy,
   departureCost,
   starterRibbons,
   type Profile,
@@ -82,6 +83,9 @@ const hiddenMoves = computed(() =>
   active.value.moves.filter(
     move => form.value === active.value.forms[0] || !move.forms || move.forms.includes(form.value),
   ),
+)
+const companionHint = computed(() =>
+  props.content.companions.hint({ species: form.value, ability: species.value.ability[0] }),
 )
 const species = computed(() => props.content.index.getSpecies(form.value))
 const family = computed(() => props.content.family(chosen.value))
@@ -255,7 +259,10 @@ onBeforeUnmount(() => observer?.disconnect())
           </h2>
           <p v-if="entry?.origin">首次获得 · {{ entry.origin }}</p>
           <p v-if="ribbons.has(chosen)" class="ribbon-total"><ClearRibbon />{{ ribbonLabel(ribbons, chosen) }}</p>
-          <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
+          <p v-if="entry">
+            捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }} · 亲密度
+            {{ (entry.friendship ?? 0) % friendshipPerCandy }}/{{ friendshipPerCandy }}
+          </p>
         </div>
       </div>
       <div
@@ -313,6 +320,7 @@ onBeforeUnmount(() => observer?.disconnect())
         </dl>
       </template>
       <ExpeditionTraits :abilities="species.ability" :emblems="species.emblem" />
+      <p v-if="companionHint">{{ companionHint }}</p>
       <h3>升级技能</h3>
       <p v-if="!learned.length">暂无升级技能</p>
       <div class="book-moves">

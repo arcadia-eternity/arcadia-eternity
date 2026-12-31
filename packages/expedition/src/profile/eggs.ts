@@ -25,18 +25,22 @@ export const moveDenominator = {
 export const pity = z.looseObject({ rare: count, epic: count, legendary: count })
 export type Pity = z.infer<typeof pity>
 export const zeroPity = () => ({ rare: 0, epic: 0, legendary: 0 })
+export const eggFocus = z.enum(['atk', 'def', 'spa', 'spd', 'spe'])
+export type EggFocus = z.infer<typeof eggFocus>
 export const egg = z.looseObject({
   serial: count,
   tier,
   remaining: count,
   source: z.union([machine, z.literal('candy'), z.literal('trainer')]),
   target: id.optional(),
+  focus: eggFocus.optional(),
 })
 export const auditEgg = egg
   .strict()
   .extend({ remaining: count.positive() })
   .refine(
     e =>
+      (!e.focus || e.source === 'candy') &&
       e.remaining <= hatchWins[e.tier] &&
       (e.source === 'candy' || e.source === 'trainer'
         ? !!e.target

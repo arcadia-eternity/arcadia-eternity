@@ -1,6 +1,8 @@
 import type { ExpeditionContent } from '../content'
 import type { EncounterRules } from '../run/encounters'
 import type { Run } from '../run/state'
+import { soloStars } from './starRoster'
+import { formationPolicy, soloPolicy } from './starPolicies'
 import { reservation } from '../world/contracts'
 import { finaleEncounter, guardianEncounter } from './bosses'
 import { sptEncounter } from './spt'
@@ -19,6 +21,9 @@ export function encounterRules(
     return { policy: match?.policy ?? 'offensive' }
   }
   const booking = reservation(run)
+  if (run.story === 'stargazer' && run.wins >= 56 && run.wins < 59 && soloStars.has(encounter.enemies[0].species)) {
+    return { policy: run.wins === 58 ? formationPolicy : soloPolicy, openingRage: 20, history: { capacity: 512 } }
+  }
   const stageRules = booking?.arrived
     ? content?.events.find(e => e.id === booking.id)?.battle?.(encounter, booking.stage)
     : undefined

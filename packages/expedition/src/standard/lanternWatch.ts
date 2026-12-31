@@ -1,8 +1,9 @@
 import { pressure } from './challengePolicies'
-import { encounter, escortLineup } from '../run/state'
+import { encounter, escortLineup, type Journey } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { encounterFor } from '../world/roster'
 import { schedule } from '../world/schedule'
+import { note } from './series'
 import { join } from './growthEvents'
 
 const id = 'lantern-watch'
@@ -61,8 +62,8 @@ export const lanternWatch: RoadEvent = {
         text: '远处亮起两点微光，一前一后，平安拐过了弯。荧光蝶这才从灯罩里钻出来，落在你的肩上。\n「轮到你啦。你要往哪儿走？」',
         options: [
           join(ctx, speaker, origin, 'join', '一起走吧', title),
-          { key: 'leave', label: '挥手道别', apply: c => c },
-        ],
+          { key: 'leave', label: '挥手道别', apply: (c: Journey) => c },
+        ].map(option => ({ ...option, apply: c => note(option.apply(c), 'lantern-lit') })),
       }
     return {
       title,

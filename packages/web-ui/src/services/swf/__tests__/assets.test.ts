@@ -1,4 +1,5 @@
 import { installedRuffleBytes } from './runtimeFixture'
+import { runInNewContext } from 'node:vm'
 import { webcrypto } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -77,6 +78,14 @@ it('shares player files between lobby warmup and independent players and isolate
   new Uint8Array(a)[0] = 0
   expect(new Uint8Array(b)[0]).toBe(5)
   expect(Object.keys(runtime1)).toHaveLength(5)
+  const { swfRuntimeSnapshot } = await import('../assets')
+  expect(swfRuntimeSnapshot()).toMatchObject({
+    playbackFilesReady: true,
+    cachedRuntimeFiles: 5,
+    pending: 0,
+    movieContainer: true,
+    runtimeBytes: Object.values(runtime1).reduce((sum, bytes) => sum + bytes.byteLength, 0),
+  })
   expect(runtime1['ruffle.js']).toBe(runtime2['ruffle.js'])
   await preloadSwfPlayer(remaining)
   expect(fetcher).toHaveBeenCalledTimes(6)
@@ -101,4 +110,38 @@ it('retries only the failed runtime file and reuses its successful siblings', as
   await expect(readSwfRuntime(signal)).rejects.toThrow('878d548199cddef07035.wasm')
   await readSwfRuntime(signal)
   expect([...calls.values()]).toEqual([1, 1, 1, 2, 1])
+})
+
+it('reads live resolution overrides in both installed cores without changing native fallback', async () => {
+  const { readSwfRuntime } = await import('../assets')
+  vi.stubGlobal('fetch', async (url: string) => new Response(installedRuffleBytes(url)))
+  const runtime = await readSwfRuntime(new AbortController().signal)
+  const cores = Object.keys(runtime).filter(name => name.startsWith('core.'))
+  expect(cores).toHaveLength(2)
+  for (const name of cores) {
+    const source = new TextDecoder().decode(runtime[name])
+    const binding = source.match(/__wbg_devicePixelRatio_\w+:(function\(e\){[^}]+})/)?.[1]
+    expect(binding).toBeDefined()
+    const host = { We: (value: unknown) => value, __arcadiaSwfRatio: 0 }
+    const readRatio = runInNewContext(`(${binding})`, host)
+    for (const ratio of [1, 0.75, 1.5, 0]) {
+      host.__arcadiaSwfRatio = ratio
+      expect(readRatio({ devicePixelRatio: 3 })).toBe(ratio || 3)
+    }
+  }
+})
+
+it('loads and reuses the verified playback runtime from the packaged Electron origin', async () => {
+  vi.stubGlobal('location', new URL('arcadia-client://app/index.html'))
+  const fetcher = vi.fn(async (url: string) => new Response(installedRuffleBytes(url)))
+  vi.stubGlobal('fetch', fetcher)
+  const { readSwfRuntime, swfRuntimeSnapshot } = await import('../assets')
+  const signal = new AbortController().signal
+  const first = await readSwfRuntime(signal, 'playback')
+  const second = await readSwfRuntime(signal, 'playback')
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(
+    Object.keys(first).map(name => 'arcadia-client://app/ruffle/' + name),
+  )
+  expect(second['ruffle.js']).toBe(first['ruffle.js'])
+  expect(swfRuntimeSnapshot()).toMatchObject({ playbackFilesReady: true, cachedRuntimeFiles: 3, hits: 3 })
 })

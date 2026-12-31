@@ -15,6 +15,7 @@ import {
   RageContext,
   changeRage,
   RemoveMarkContext,
+  baseRageAfterSwitch,
   battlePolicies,
   defineNativeEffect,
   removeMark,
@@ -22,6 +23,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { Category, ELEMENT_CHART, IgnoreStageStrategy, elementMultiplier, type effectId } from '@arcadia-eternity/const'
 import { counterUrgency, nextFinisher, scoreMove } from './scoring'
+import { planningSkills, unknownTarget } from './planning'
 
 export const guardian = 'expedition/guardian'
 export const guardianEffectId = 'expedition/guardian-plan' as effectId
@@ -55,12 +57,18 @@ function traitText(trait: (typeof traits)[keyof typeof traits], activated: boole
 }
 export const guardianTraits = Object.values(traits).map(trait => trait.id)
 
+type Target = Pick<Pet, 'level' | 'element' | 'currentHp' | 'marks'> & {
+  stat: { maxHp: number; weight: number }
+  actualStat: { spe: number }
+}
 interface Perception {
   turn: number
   late: boolean
   previous: string
   self: Pet
-  target: Pet
+  target: Target
+  reserve: boolean
+  fallen: number
   rage: number
   counter: (name: string | readonly string[], levels: number, followingUp?: boolean) => number
 }
@@ -73,7 +81,7 @@ interface Tactic {
   weights?: (input: Perception) => Record<string, number>
   landAfter?: string
 }
-const count = (pet: Pet, key: string) =>
+const count = (pet: Target, key: string) =>
   pet.marks.find(m => m.baseId === key && m.isActive && !m.isSuppressed)?.stack ?? 0
 const altitude = north + 'mark_shengkong'
 const flight = north + 'mark_tengfei'
@@ -93,7 +101,7 @@ const paralysisResists = new Set<string>([
   'Ancient',
 ])
 // The engine distinguishes disabling conditions from damage-over-time statuses.
-const immune = (pet: Pet, tag: 'status' | 'exceptional') =>
+const immune = (pet: Target, tag: 'status' | 'exceptional') =>
   pet.marks.some(
     mark =>
       mark.isActive && !mark.isSuppressed && mark.effects.some(effect => effect.id === 'effect_mark_immune_' + tag),
@@ -102,8 +110,8 @@ const immune = (pet: Pet, tag: 'status' | 'exceptional') =>
 const reverseWind = south + 'mark_niliufeng'
 const frostbite = 'mark_dongshang'
 const bleeding = 'mark_qiangliliuxie'
-const healingBlocked = (p: Pet) => count(p, north + 'mark_xuemaidongjie') > 0
-const stageCount = (p: Pet, direction: 'up' | 'down') =>
+const healingBlocked = (p: Target) => count(p, north + 'mark_xuemaidongjie') > 0
+const stageCount = (p: Target, direction: 'up' | 'down') =>
   p.marks.reduce(
     (sum, m) =>
       m.isActive && !m.isSuppressed && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_' + direction)
@@ -111,7 +119,7 @@ const stageCount = (p: Pet, direction: 'up' | 'down') =>
         : sum,
     0,
   )
-const highestBoost = (p: Pet) =>
+const highestBoost = (p: Target) =>
   p.marks.reduce(
     (peak, m) =>
       m.isActive && !m.isSuppressed && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_up')
@@ -120,7 +128,7 @@ const highestBoost = (p: Pet) =>
     0,
   )
 // Mirror deterministic bonuses only. Proc chances are tactical preferences, never guaranteed KOs.
-function estimate(name: string, self: Pet, target: Pet, rage: number) {
+function estimate(name: string, self: Pet, target: Target, rage: number) {
   switch (name) {
     case 'kuangfengchao':
       return { flat: Math.min(150, Math.floor(self.getEffectiveStat(false, IgnoreStageStrategy.all).spe / 4)) }
@@ -175,7 +183,7 @@ function estimate(name: string, self: Pet, target: Pet, rage: number) {
   }
 }
 // Zero elemental damage does not cancel OnHit, independent damage or a skill floor.
-function usefulAgainstImmunity(name: string, self: Pet, target: Pet, weights: Record<string, number>) {
+function usefulAgainstImmunity(name: string, self: Pet, target: Target, weights: Record<string, number>) {
   switch (name) {
     case 'shenying':
     case 'tongshen':
@@ -511,11 +519,9 @@ const tactics: Record<string, Tactic> = {
       'heianhunpo',
       'anyingcichang',
     ],
-    weights: ({ self, target, rage, previous, late, counter }) => {
+    weights: ({ self, target, rage, previous, late, counter, reserve, fallen }) => {
       const n = hooks(self)
-      const reserve = target.owner!.team.some(p => p !== target && p.isAlive)
-      const trapped = count(target, pursuit)
-      const fallen = [...self.owner!.team, ...target.owner!.team].filter(p => !p.isAlive).length
+      const trapped = count(self, pursuit)
       const spear = self.currentHp * 2 <= self.stat.maxHp && n > 0
       // A switch can clear the trap immediately. Finish the combo instead of trapping every replacement.
       const follow = previous === 'anyingzhuizong'
@@ -668,9 +674,9 @@ export const guardianPolicy: BattlePolicy = {
     const pet = ctx.self.active
     const trial = trials.get(pet.speciesID)
     const mark = pet.marks.find(m => m.baseId === guardian)
-    if (ctx.window === 'turn' && trial && mark) {
+    if (trial && mark) {
       const choice = trial.boss.plannedSkill(mark.stack)
-      const action = ctx.actions.find(a => a.type === 'use-skill' && ctx.skill(a)?.baseId === choice)
+      const action = ctx.actions.find(a => choice && ctx.skill(a)?.baseId === choice)
       if (action) return action
     }
     return battlePolicies.offensive.decide(ctx)
@@ -730,21 +736,29 @@ export const guardianEffect = defineNativeEffect({
     if (ctx.trigger === EffectTrigger.OnDetermineSelections) {
       const options = ctx.parent
       if (options.player !== self.owner || !self.isActive()) return
+      const candidates = planningSkills(options)
+      if (!candidates) return
       if (!plan.late && self.currentHp * 2 <= self.stat.maxHp) plan = { ...plan, late: true }
       const opponent = ctx.battle.getOpponent(self.owner)
-      const target = opponent.activePet
+      const active = opponent.activePet
+      const alive = opponent.team.filter(p => p.isAlive).length
+      const target: Target = active.isAlive
+        ? active
+        : {
+            ...unknownTarget(active.level, active.stat.maxHp),
+            stat: { maxHp: active.stat.maxHp, weight: 0 },
+            actualStat: { spe: self.actualStat.spe },
+          }
+      const foeRage = active.isAlive ? opponent.currentRage : baseRageAfterSwitch(opponent.currentRage)
       const rage = self.owner.currentRage
-      const available = options.options
-        .filter(o => !options.disabledOptions.includes(o))
-        .flatMap(o => (o.type === 'use-skill' ? [ctx.battle.getSkillByID(o.skill)] : []))
-        .filter(skill => skill.rage <= rage)
+      const available = candidates.filter(skill => skill.rage <= rage)
       // Leave a new challenger an action before starting the paralysis combo.
       const control = (id: string) => id === south + 'skill_dianchangli' || id === south + 'skill_cichangli'
-      const spare = needsFirstMove(self, target) && available.some(s => !control(s.baseId))
+      const spare = (!active.isAlive || needsFirstMove(self, active)) && available.some(s => !control(s.baseId))
       const counter: Perception['counter'] = (name, levels, followingUp) => {
         const moves = typeof name === 'string' ? [name] : name
         if (moves.includes(names[plan.previous - 1]) || moves.includes(names[plan.prior - 1])) return 0
-        return counterUrgency(levels, target.currentHp / target.stat.maxHp, opponent.currentRage, followingUp)
+        return counterUrgency(levels, target.currentHp / target.stat.maxHp, foeRage, followingUp)
       }
       const weights: Record<string, number> =
         tactic.weights?.({
@@ -753,6 +767,8 @@ export const guardianEffect = defineNativeEffect({
           previous: names[plan.previous - 1] ?? '',
           self,
           target,
+          reserve: alive > 1,
+          fallen: self.owner.team.filter(p => !p.isAlive).length + opponent.team.length - alive,
           rage,
           counter,
         }) ?? {}

@@ -1,5 +1,49 @@
 # Changelog
 
+## [7.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.19.0...arcadia-eternity-v7.20.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **expedition:** 使用影灵的幻视社区发行包并按施术者结算暗影追踪 ([cabf3ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/cabf3cefa2f7ac6d02b0631bef715f0bc173ac89))
+* **expedition:** 加入稀有事件「进化的尽头」并区分普通事件与保底邀约统计 ([4ce399d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ce399d0e1e6b5a31c91ab079ba4e233ba7725d1))
+* **expedition:** 加入观星者终章、星图邀战与剧本自选 ([a6d39e2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6d39e29043c4eb66f10bc400f7fe721fa32400c))
+* **expedition:** 按远征种子随机编排「进化的尽头」实验顺序 ([f978149](https://github.com/arcadia-eternity/arcadia-eternity/commit/f978149ef438ef1781e31cb4fcb29ca8e03fbb08))
+* **expedition:** 支持设置击破奖励换宠与换宠时选招 ([0ab38b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0ab38b862f44401e271ebd78eb9bd152219f6c75))
+* **expedition:** 新增按伊特家族数量加权的史诗遗物伊特王徽章 ([139be99](https://github.com/arcadia-eternity/arcadia-eternity/commit/139be996d575a33483ae8dc12cc10a86dd3a31b6))
+* **expedition:** 永久解锁药剂性格，增加参战亲密度奖励和定向蛋培养倾向 ([dcea65e](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcea65e7065bfd9ce35e41f6408b254a3a47aff0))
+* **expedition:** 用首领选择弹窗展示终章头像和解锁条件 ([443c1be](https://github.com/arcadia-eternity/arcadia-eternity/commit/443c1be0f6a88e9721e934ed76a000479b4b521f))
+* **expedition:** 补齐萨伦事件立绘、场景与战后表情切换 ([cad1f67](https://github.com/arcadia-eternity/arcadia-eternity/commit/cad1f67790da9608083723c109e8b9a57f961f24))
+* **expedition:** 重做萨伦事件并接入武装昔洛与分支战后剧情 ([cd068c4](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd068c46537bc1ebe09c9665b499a494550339a4))
+* **web:** add live SWF resolution settings and adaptive scaling ([0e9634e](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e9634e70db77b8ac527f08ac2f5bc3c29aee9ed))
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** load bundled Ruffle runtime through the packaged client protocol ([3ef1057](https://github.com/arcadia-eternity/arcadia-eternity/commit/3ef105780f0660d3cbcdbc78a1662b34e7263f17))
+* **expedition:** 合体时按双方实际资质取高值，保留进化的尽头加成 ([83b8808](https://github.com/arcadia-eternity/arcadia-eternity/commit/83b8808b025fc1d7f6dd9fd3882c1c7ea9b1a718))
+* **expedition:** 将因卡斯特的初始出发费用上调至 4 费 ([d30d13d](https://github.com/arcadia-eternity/arcadia-eternity/commit/d30d13d06376be702870a1c9373c7580caa822d6))
+* **expedition:** 让远征 AI 在换宠揭晓前锁定联合选招 ([db0aa75](https://github.com/arcadia-eternity/arcadia-eternity/commit/db0aa756204a6f90f29dc6d6345bd3d50d3b7ca1))
+* **expedition:** 进化和芯片换形时更新「进化的尽头」长名中的物种名 ([48292a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/48292a21b599034042493617c8288a57f7192180))
+* **web:** preserve adaptive SWF resolution and backoff between battles ([72bbf0e](https://github.com/arcadia-eternity/arcadia-eternity/commit/72bbf0ebd760e7dd8f21724a35933dee1932795b))
+* **web:** retry stalled expedition SWF playback and report player and cache diagnostics ([a6e4de0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6e4de0171e66c1a8ee977e5901462071b3dbac1))
+* **web:** 为 Web 应用补充 findLast 所需的 ES2023.Array 类型声明 ([90aba72](https://github.com/arcadia-eternity/arcadia-eternity/commit/90aba7258c1b40c6d2b770aa4b2dfb4efeb34c08))
+* **web:** 为服务端类型检查声明 Ruffle 运行时哈希表 ([b047339](https://github.com/arcadia-eternity/arcadia-eternity/commit/b047339453908e32585aeec8f25084351eb0f5ca))
+
+
+### ⚡ Performance Improvements
+
+* **web:** back off repeated SWF resolution upgrades after frame drops ([7da5f45](https://github.com/arcadia-eternity/arcadia-eternity/commit/7da5f45a59be2a5f0be9e4d3452e98a6cb17e50e))
+* **web:** cap SWF rendering pixel ratio on mobile devices ([eeda51b](https://github.com/arcadia-eternity/arcadia-eternity/commit/eeda51b26dd283f330ef68f77d9e7716eb965ea2))
+
+
+### 📚 Documentation
+
+* 同步观星者终章接入状态与星海陨影远征配方 ([8255b2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8255b2bbfddb254414eb36dd0babaf10ecdef421))
+* 更新影灵的幻视社区包安装来源 ([1995f07](https://github.com/arcadia-eternity/arcadia-eternity/commit/1995f07d57471bea0b315a2060fa271115dcff4a))
+* 记录影灵的幻视社区包来源和远征兼容标识 ([8046f0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/8046f0c2e530b6840bd1261d5afbc30b8aa46b8e))
+* 记录观星者剧本、邀战规则与终章试战结果 ([fc4406e](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc4406eef8a93565101c2b5c47179f1a037e3821))
+
 ## [7.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.18.0...arcadia-eternity-v7.19.0) (2026-12-30)
 
 
