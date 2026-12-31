@@ -1,3 +1,5 @@
+import type { mediaSnapshot } from './mediaDiagnostics'
+import { playerSnapshot, clearPlayerDiagnostics } from './swf/playerDiagnostics'
 import { onScopeDispose, type App } from 'vue'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import type { MediaKind } from '@arcadia-eternity/schema'
@@ -11,6 +13,47 @@ const sections = new Map<Section, () => Fields>()
 const events: Fields[] = []
 const errors: Fields[] = []
 const mediaFailures = new Map<MediaKind, number>()
+
+const emptySwfStats = () => ({ assets: 0, starting: 0, ready: 0, cancelled: 0, failures: 0, playbackErrors: 0 })
+let swf = emptySwfStats()
+
+export function trackSwfLoad(signal: AbortSignal) {
+  const stats = swf
+  let stage: 'assets' | 'starting' = 'assets'
+  let settled = false
+  swf.assets++
+  function finish(outcome: 'ready' | 'cancelled' | 'failures') {
+    if (settled || stats !== swf) return
+    settled = true
+    signal.removeEventListener('abort', cancel)
+    swf[stage]--
+    swf[outcome]++
+  }
+  function cancel() {
+    finish('cancelled')
+  }
+  if (signal.aborted) cancel()
+  else signal.addEventListener('abort', cancel, { once: true })
+  return {
+    starting() {
+      if (settled || stats !== swf) return
+      swf.assets--
+      stage = 'starting'
+      swf.starting++
+    },
+    ready: () => finish('ready'),
+    fail(error: unknown) {
+      if (settled || stats !== swf) return
+      traceError('swf-' + stage, error)
+      finish('failures')
+    },
+  }
+}
+
+export function traceSwfPlaybackError(message: string) {
+  swf.playbackErrors++
+  traceError('swf-playback', message)
+}
 
 // A missing archive can cause many simultaneous misses. Keep the event history usable.
 export function traceMediaFailure(kind: MediaKind, cause: unknown) {
@@ -50,6 +93,20 @@ const knownErrors = new Map([
   ['当前自定义环境缺少标准远征所需的内容包', 'missing-pack'],
   ['远征需要已安装的对战环境', 'missing-environment'],
   ['请先恢复本机档案', 'profile-blocked'],
+  ['动画未就绪', 'timeout'],
+  ['动画缺少可用动作', 'no-states'],
+  ['Unsupported bundled Ruffle build', 'ruffle-build'],
+  ['Unexpected player runtime', 'ruffle-conflict'],
+  ['Bundled Ruffle failed to initialize', 'ruffle-init'],
+  ['SWF container does not match this client build', 'container-mismatch'],
+  ['Desktop playback frame unavailable', 'desktop-frame'],
+  ['Desktop playback unavailable', 'desktop-player'],
+  ['Desktop frame playback unavailable', 'desktop-frame-api'],
+  ['Desktop canvas playback unavailable', 'desktop-canvas'],
+  ['SWF player process exited', 'player-exited'],
+  ['SWF player unresponsive', 'player-unresponsive'],
+  ['SWF instance limit', 'instance-limit'],
+  ['资源内容与清单不一致', 'media-mismatch'],
   ['Failed to fetch', 'fetch-failed'],
   ['Load failed', 'fetch-failed'],
 ])
@@ -96,7 +153,9 @@ export function installDiagnostics(app: App) {
     window.removeEventListener('error', failed)
     window.removeEventListener('unhandledrejection', rejected)
     events.length = errors.length = 0
+    clearPlayerDiagnostics()
     mediaFailures.clear()
+    swf = emptySwfStats()
   })
 }
 
@@ -104,7 +163,7 @@ export function revision(value?: string) {
   return value && /^[a-f0-9]{64}$/i.test(value) ? value : undefined
 }
 
-export function diagnosticReport(settings: Fields) {
+export function diagnosticReport(settings: Fields, media?: ReturnType<typeof mediaSnapshot>) {
   const ua = navigator.userAgent
   const runtime: Fields = {
     version,
@@ -127,6 +186,9 @@ export function diagnosticReport(settings: Fields) {
     schemaVersion: 1,
     createdAt: new Date().toISOString(),
     runtime,
+    swf: { ...swf },
+    media,
+    players: playerSnapshot(),
     mediaFailures: Object.fromEntries(mediaFailures),
     client: sections.get('client')?.(),
     expedition: sections.get('expedition')?.(),
@@ -146,6 +208,82 @@ export function diagnosticSummary(report: ReturnType<typeof diagnosticReport>) {
   ]
   if (runtime.environment) lines.push('环境 ' + String(runtime.environment).slice(0, 12))
   for (const [kind, count] of Object.entries(report.mediaFailures)) lines.push(line('资源加载失败', kind, count))
+  const { swf } = report
+  if (Object.values(swf).some(Boolean))
+    lines.push(
+      line(
+        'SWF',
+        '读取中 ' + swf.assets,
+        '启动中 ' + swf.starting,
+        '已就绪 ' + swf.ready,
+        '已取消 ' + swf.cancelled,
+        '加载失败 ' + swf.failures,
+        '播放异常 ' + swf.playbackErrors,
+      ),
+    )
+  if (report.media) {
+    const { cache, playerCache, quality, preloads } = report.media
+    const mib = (bytes: number) => (bytes / 1048576).toFixed(1)
+    lines.push(
+      line(
+        '媒体缓存',
+        cache.backend,
+        '内存 ' + cache.memoryEntries + ' 项',
+        mib(cache.memoryBytes) + '/' + mib(cache.memoryLimit) + ' MiB',
+        '读写中 ' + cache.pendingReads + '/' + cache.pendingWrites,
+        '读写异常 ' + cache.totals.readErrors + '/' + cache.totals.writeErrors,
+        cache.totals.quotaErrors ? '空间不足 ' + cache.totals.quotaErrors : '',
+      ),
+      line(
+        'SWF 缓存',
+        '内存命中 ' + cache.swf.memoryHits,
+        '持久命中 ' + cache.swf.storedHits,
+        '未命中 ' + cache.swf.storedMisses,
+        '归档 ' + cache.swf.archiveHits,
+        '回源 ' + cache.swf.sourceReads,
+        '校验失败 ' + cache.swf.invalidEntries,
+      ),
+      line(
+        '播放器',
+        playerCache.desktopBridge ? '桌面桥接可用' : '无桌面桥接',
+        playerCache.wasm ? '' : 'WASM 不可用',
+        '页面运行库 ' + playerCache.cachedRuntimeFiles + ' 文件',
+        mib(playerCache.runtimeBytes) + ' MiB',
+        quality.mode,
+        quality.pixelRatio == null ? '' : quality.pixelRatio + '×',
+        quality.lastWindowFps == null ? '' : '最近窗口帧率 ' + quality.lastWindowFps,
+      ),
+    )
+    for (const batch of preloads.filter(b => b.state === 'active' || b.failed).slice(0, 3))
+      lines.push(
+        line(
+          '预加载',
+          batch.state,
+          batch.completed + '/' + batch.total,
+          '命中 ' + batch.cached,
+          '失败 ' + batch.failed,
+          '距上次进度 ' + batch.lastProgressAgoMs + 'ms',
+        ),
+      )
+  }
+  const { active, recent } = report.players
+  for (const player of [
+    ...active.slice(0, 4),
+    ...recent.filter(p => !active.length || p.outcome !== 'disposed').slice(0, 2),
+  ]) {
+    lines.push(
+      line(
+        player.outcome ? '近期播放' : '当前播放',
+        player.backend,
+        player.stage,
+        player.outcome,
+        player.readyMs == null ? '阶段耗时 ' + player.stageMs + 'ms' : '启动 ' + player.readyMs + 'ms',
+        player.states == null ? '' : '动作 ' + player.states,
+        player.frames ? '已绘制 ' + player.frames + ' 帧' : '',
+        player.lastFrameAgeMs == null ? '' : '末帧间隔 ' + player.lastFrameAgeMs + 'ms',
+      ),
+    )
+  }
   if (client) lines.push(line(client.page, client.connection, client.matchmaking, client.profile))
   if (expedition)
     lines.push(
@@ -167,13 +305,18 @@ export function diagnosticSummary(report: ReturnType<typeof diagnosticReport>) {
         battle.source,
         '回合 ' + battle.turn,
         battle.phase,
+        battle.leftMovie ? '左侧 ' + battle.leftMovie : '',
+        battle.rightMovie ? '右侧 ' + battle.rightMovie : '',
         '序号 ' + battle.sequence,
         battle.waiting ? '等待响应' : '',
         battle.reconnecting ? '重连中' : '',
         battle.error ? '异常' : '',
       ),
     )
-  for (const event of events.slice(-4)) {
+  const tail = events.slice(-4)
+  const fallback = events.findLast(event => event.event === 'skill-fallback')
+  if (fallback && !tail.includes(fallback)) tail.unshift(fallback)
+  for (const event of tail) {
     lines.push(
       line(
         String(event.at).slice(11, 23),

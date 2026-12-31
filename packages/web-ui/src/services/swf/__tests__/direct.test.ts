@@ -113,3 +113,69 @@ it('does not mount a disposed sprite when shared player initialization finishes 
   await expect(playback).rejects.toThrow()
   expect(layer.childElementCount).toBe(0)
 })
+
+function desktopFixture() {
+  const fixtureData = fixture()
+  vi.stubGlobal('arcadiaSwf', {})
+  const isolated = {
+    load: vi.fn(async () => ['待机']),
+    configure: vi.fn(),
+    dispose: vi.fn(),
+    setState: vi.fn(),
+    getState: vi.fn(),
+    stop: vi.fn(),
+  }
+  const create = vi.spyOn(adapter, 'createSwfPlayer').mockReturnValue(isolated)
+  return { ...fixtureData, isolated, create }
+}
+
+it('retries desktop startup in isolation with the original placement, bounds and actions', async () => {
+  const { system, player, layer, urls, isolated, create } = desktopFixture()
+  vi.mocked(player.ruffle().load).mockRejectedValueOnce(Error('renderer unavailable'))
+  const bounds = { reverse: true, width: 600, height: 480 }
+  system.configure(bounds)
+  expect(await system.load(bytes)).toEqual(['待机'])
+  expect(create).toHaveBeenCalledOnce()
+  expect(layer.childElementCount).toBe(0)
+  expect(urls.revokeObjectURL).toHaveBeenCalledWith('blob:movie')
+  expect(isolated.load).toHaveBeenCalledWith(bytes)
+  expect(isolated.configure).toHaveBeenCalledWith(bounds)
+  await system.setState('待机')
+  expect(isolated.setState).toHaveBeenCalledWith('待机', undefined, undefined)
+  system.dispose()
+  expect(isolated.dispose).toHaveBeenCalledOnce()
+  expect(urls.revokeObjectURL).toHaveBeenCalledOnce()
+})
+
+it('recovers a stalled desktop runtime without mounting its late result', async () => {
+  vi.useFakeTimers()
+  try {
+    const { system, install, player, layer, isolated } = desktopFixture()
+    const ready = Promise.withResolvers<Awaited<ReturnType<typeof runtime.loadBundledRuffle>>>()
+    install.mockReturnValue(ready.promise)
+    const playback = system.load(bytes)
+    await vi.waitFor(() => expect(install).toHaveBeenCalledOnce())
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(await playback).toEqual(['待机'])
+    ready.resolve({ createPlayer: () => player })
+    await Promise.resolve()
+    expect(layer.childElementCount).toBe(0)
+    expect(isolated.load).toHaveBeenCalledOnce()
+    system.dispose()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('never retries invalid containers or cancelled desktop loads', async () => {
+  const { system, install, create } = desktopFixture()
+  await expect(system.load({ ...bytes, container: movie })).rejects.toThrow('container')
+  system.dispose()
+  const next = createBundledSwfFactory([digest])(document.createElement('div'), vi.fn())
+  install.mockReturnValue(new Promise(() => {}))
+  const playback = next.load(bytes)
+  await vi.waitFor(() => expect(install).toHaveBeenCalledOnce())
+  next.dispose()
+  await expect(playback).rejects.toThrow()
+  expect(create).not.toHaveBeenCalled()
+})

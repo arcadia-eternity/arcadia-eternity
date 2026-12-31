@@ -78,6 +78,14 @@ it('shares player files between lobby warmup and independent players and isolate
   new Uint8Array(a)[0] = 0
   expect(new Uint8Array(b)[0]).toBe(5)
   expect(Object.keys(runtime1)).toHaveLength(5)
+  const { swfRuntimeSnapshot } = await import('../assets')
+  expect(swfRuntimeSnapshot()).toMatchObject({
+    playbackFilesReady: true,
+    cachedRuntimeFiles: 5,
+    pending: 0,
+    movieContainer: true,
+    runtimeBytes: Object.values(runtime1).reduce((sum, bytes) => sum + bytes.byteLength, 0),
+  })
   expect(runtime1['ruffle.js']).toBe(runtime2['ruffle.js'])
   await preloadSwfPlayer(remaining)
   expect(fetcher).toHaveBeenCalledTimes(6)

@@ -231,6 +231,8 @@ useDiagnosticSection('battle', () => ({
   animating: animating.value,
   reconnecting: reconnecting.value,
   renderer: battleRenderer.value,
+  leftMovie: stage.leftPetRef.value?.movieStatus,
+  rightMovie: stage.rightPetRef.value?.movieStatus,
   motion: effectiveMotion.value,
   loading: overallProgress.value,
   degraded: degradedResources.value.length,
