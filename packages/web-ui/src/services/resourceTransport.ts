@@ -1,6 +1,9 @@
 /** Per-consumer transport. Limits apply to actual streamed bytes, never just HTTP headers. */
 import { mediaLimits } from '@arcadia-eternity/schema'
 import { petContainerUrl } from 'seer2-pet-animator/core'
+
+declare const __RUFFLE_RUNTIME_SHA256__: Readonly<Record<string, string>>
+
 export const RESOURCE_MAX_BYTES = mediaLimits.image
 export class ResourceUnavailableError extends Error {}
 export class ResourceSizeError extends Error {
