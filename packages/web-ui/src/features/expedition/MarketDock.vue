@@ -159,7 +159,7 @@ const rewards = computed(() =>
           : owner
             ? owner.name + ' · ' + options.length + ' 招可选'
             : '',
-      natureDetail: d.nature ? d.detail : undefined,
+      natureDetail: d.nature ? d.detail + ' · 家族永久解锁' : undefined,
       detail: d.nature ? undefined : single && !resolved ? detail(key, single, 'card') : d.detail,
       price:
         from === 'free'

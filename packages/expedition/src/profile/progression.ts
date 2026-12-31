@@ -1,9 +1,31 @@
 import { defineAction } from '@arcadia-eternity/battle/systems'
 import { z } from 'zod'
+import type { Run } from '../run/state'
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
 import { id, voucher } from './eggs'
 import { discoverExpeditionItems } from './itemDiscoveries'
+
+export const friendshipPerCandy = 15
+
+// A cumulative counter also lets cloud saves detect lost progress after a payout.
+export function awardFriendship(
+  content: ExpeditionContent,
+  profile: Profile,
+  team: Run['team'],
+  deployed: ReadonlySet<string>,
+) {
+  const collection = { ...profile.collection }
+  for (const member of team) {
+    if (!deployed.has(member.id)) continue
+    const family = content.forSpecies(member.species)?.id
+    if (!family || !collection[family]) continue
+    const entry = collection[family]
+    const friendship = (entry.friendship ?? 0) + 1
+    collection[family] = { ...entry, friendship, candy: entry.candy + Number(friendship % friendshipPerCandy === 0) }
+  }
+  return { ...profile, collection }
+}
 
 export function departureCost(content: ExpeditionContent, p: Profile, key: string) {
   const family = content.family(key)

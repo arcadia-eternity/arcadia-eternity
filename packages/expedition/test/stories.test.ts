@@ -3219,7 +3219,9 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
         expect(team.filter(m => m.currentHp > 0)).toHaveLength(6)
       }
       const settled = reload((await observer.settle(entered)).campaign)
-      expect(settled.profile).toEqual(c.profile)
+      const expectedProfile = structuredClone(c.profile)
+      if (outcome === 'victory') expectedProfile.collection[game.forSpecies(original.species)!.id].friendship = 1
+      expect(settled.profile).toEqual(expectedProfile)
       expect(settled.run.modifiers).toMatchObject(pendingEffects)
       expect(settled.run).toEqual({
         ...entered.run,

@@ -152,7 +152,8 @@ function victoryReport(mode: SaveMode) {
     candyPerMember: count.positive().optional(),
     newRibbons: list(id, 6).optional(),
     eventCandy: z.record(id, count.positive()).optional(),
-    hatched: list(object({ family: id, hidden: id.optional() }), capacity),
+    friendshipCandy: list(id, 6).optional(),
+    hatched: list(object({ family: id, hidden: id.optional(), nature: id.optional() }), capacity),
     growth: list(
       object({
         species: id,

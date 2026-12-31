@@ -22,6 +22,9 @@ import {
   createDiscount,
   createHiddenUnlock,
   createHatchery,
+  eggFocus,
+  type EggFocus,
+  friendshipPerCandy,
   departureCost,
   type ExpeditionContent,
   type Profile,
@@ -89,6 +92,8 @@ const hint = computed(() =>
 const reduction = createDiscount(content)
 const unlock = createHiddenUnlock(content)
 const { exchange } = createHatchery(content)
+const focus = ref<EggFocus | ''>('')
+const exchangeArgs = computed(() => (focus.value ? [current.value, focus.value] : [current.value]))
 const discount = computed(() => family.value.discounts[entry.value.discounts])
 const joined = computed(() => team.value.includes(current.value))
 const names = new Map<string, string[]>()
@@ -136,6 +141,7 @@ watch([query, element, fee, capturedOnly, unearnedOnly], () => {
   }
 })
 watch(current, () => {
+  focus.value = ''
   pendingUnlock.value = pinned.value = preview.value = ''
   if (details.value) details.value.scrollTop = 0
 })
@@ -394,7 +400,11 @@ function launch() {
           <ExpeditionSkill :content="content" :move="pinned || preview" />
         </div>
         <div class="candy">
-          <span>糖果 × {{ entry.candy }}</span>
+          <span
+            >糖果 × {{ entry.candy }} · 亲密度 {{ (entry.friendship ?? 0) % friendshipPerCandy }}/{{
+              friendshipPerCandy
+            }}</span
+          >
           <button
             v-if="discount"
             :disabled="busy || !reduction.canExecute(profile, [current])"
@@ -402,13 +412,21 @@ function launch() {
           >
             降费 −{{ discount.price }}
           </button>
-          <button
-            v-if="family.egg"
-            :disabled="busy || !exchange.canExecute(profile, [current])"
-            @click="emit('profile', exchange.execute(profile, [current]))"
-          >
-            兑蛋 −{{ family.egg.candy }}
-          </button>
+          <div v-if="family.egg" class="egg-exchange">
+            <label
+              >培养倾向
+              <select v-model="focus" aria-label="培养倾向" :disabled="busy">
+                <option value="">随机</option>
+                <option v-for="stat in eggFocus.options" :key="stat" :value="stat">{{ stats[stat] }}↑</option>
+              </select>
+            </label>
+            <button
+              :disabled="busy || !exchange.canExecute(profile, exchangeArgs)"
+              @click="emit('profile', exchange.execute(profile, exchangeArgs))"
+            >
+              兑蛋 −{{ family.egg.candy }}
+            </button>
+          </div>
           <small>{{ candySources }}</small>
         </div>
         <HiddenLearning :key="current" :content="content" :profile="profile" :species="family.starter">

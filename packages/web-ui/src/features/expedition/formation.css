@@ -342,6 +342,14 @@ select {
 .candy button {
   padding-inline: 9px;
 }
+.egg-exchange {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .candy small {
   flex-basis: 100%;
   color: #bfdaed;

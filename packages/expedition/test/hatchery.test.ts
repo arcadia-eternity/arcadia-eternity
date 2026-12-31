@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { openActionWindow } from '@arcadia-eternity/battle/systems'
-import { individualValueSpread, StatType } from '@arcadia-eternity/const'
+import { individualValueSpread, readNatureCatalog } from '@arcadia-eternity/const'
 import {
   award,
   starterRibbons,
@@ -18,7 +18,7 @@ import {
   registerExpedition,
 } from '../src'
 import { slot, resolveRoll, zeroPity } from '../src/profile/eggs'
-import { config, content, groups, index } from './base'
+import { config, content, data, groups, index } from './base'
 
 const h = createHatchery(content)
 const dilan = { family: 'dilan', ivs: individualValueSpread(10), nature: 'Hardy' }
@@ -139,7 +139,7 @@ it('hatches in serial order across saves, respecting species pity and excluding 
   const retired = { ...ready, eggs: [{ ...ready.eggs[1], target: 'sadan' }] }
   expect(h.victory(retired)).toEqual({ profile: { ...retired, wins: retired.wins + 1 }, hatched: [] })
 })
-it('boosts one non-maxed IV on machine eggs while retaining the original candy roll', () => {
+it('gives candy and machine eggs the same tier IV guarantee', () => {
   for (const [tier, floor] of [
     ['common', 20],
     ['rare', 25],
@@ -155,10 +155,9 @@ it('boosts one non-maxed IV on machine eggs while retaining the original candy r
         const candy = h.victory({ ...p, eggs: [{ ...egg, source: 'candy', target: pet.family }] }).hatched[0]
         if (tier === 'legendary' && source === 'legendary') {
           const banner = h.victory({ ...p, eggs: [{ ...egg, source, target: pet.family }] }).hatched[0]
-          const changed = Object.values(StatType).filter(stat => banner.ivs[stat] !== candy.ivs[stat])
-          expect(changed).toHaveLength(1)
-          expect(banner.ivs[changed[0]]).toBe(31)
+          expect(banner.ivs).toEqual(candy.ivs)
         }
+        expect(Math.max(...Object.values(candy.ivs))).toBeGreaterThanOrEqual(floor)
         expect(Math.max(...Object.values(pet.ivs))).toBeGreaterThanOrEqual(floor)
       }
     }
@@ -275,4 +274,40 @@ it('opens random and featured legendary slots only after collecting each gated f
   expect(paused).toEqual({ profile: { ...pending, wins: 1 }, hatched: [] })
   const caught = collect(gated, paused.profile, { ...dilan, family: 'maoguai' }, 'capture')
   expect(machine.victory(caught, 2).hatched.map(pet => pet.family)).toEqual(['maoguai'])
+})
+
+it('keeps the exact same egg tier roll for each focus and prefers unknown natures inside that tier', () => {
+  const natures = readNatureCatalog(data.natures).map(n => n.id)
+  const game = registerExpedition(index, groups, { ...config, natures })
+  const hatchery = createHatchery(game)
+  const p = fresh()
+  p.collection.dilan.candy = 2
+  expect(hatchery.exchange.canExecute(p, ['dilan', 'hp'])).toBe(false)
+  const paid = hatchery.exchange.execute(p, ['dilan', 'atk'])
+  const owner = { platform: 'lamp', account: 'focus' } as const
+  const save = checkpointFor(game, owner, 1, { profile: paid, attempts: 0, run: null })
+  const restored = restore(game, owner, JSON.parse(JSON.stringify(save)), 'audit').campaign.profile
+  expect(restored.eggs[0].focus).toBe('atk')
+  const boosted = (n: string) => game.wildNaturePools.doubleBoost.includes(n)
+  for (const focus of ['atk', 'def', 'spa', 'spd', 'spe'] as const) {
+    const known = new Set<string>()
+    for (let serial = 0; serial < 64; serial++) {
+      const egg = { ...restored.eggs[0], remaining: 1, serial }
+      const original = hatchery.victory({ ...p, eggs: [{ ...egg, source: 'trainer', focus: undefined }] }).hatched[0]
+      const result = hatchery.victory({
+        ...p,
+        eggs: [{ ...egg, focus }],
+        collection: {
+          dilan: { ...p.collection.dilan, natures: ['Hardy', ...known] },
+        },
+      }).hatched[0]
+      expect(result).toEqual({ ...original, nature: result.nature })
+      expect(boosted(result.nature)).toBe(boosted(original.nature))
+      expect(index.getNature(result.nature).multipliers[focus]).toBeGreaterThan(1)
+      if ([...known].filter(n => boosted(n) === boosted(result.nature)).length < 4)
+        expect(known.has(result.nature)).toBe(false)
+      known.add(result.nature)
+    }
+    expect(known.size).toBe(8)
+  }
 })

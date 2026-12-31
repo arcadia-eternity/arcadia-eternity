@@ -151,7 +151,14 @@ function retainsRewards(before: Progress['economy'], after: Progress['economy'])
     if (egg.serial >= after.serial) return false
     if (egg.serial >= before.serial) continue
     const old = eggs.get(egg.serial)
-    if (!old || old.target !== egg.target || old.source !== egg.source || old.remaining < egg.remaining) return false
+    if (
+      !old ||
+      old.target !== egg.target ||
+      old.source !== egg.source ||
+      old.focus !== egg.focus ||
+      old.remaining < egg.remaining
+    )
+      return false
     eggs.delete(egg.serial)
   }
   const hatched = (profile: Progress['economy']) =>
@@ -162,6 +169,7 @@ function retainsRewards(before: Progress['economy'], after: Progress['economy'])
     const current = after.collection[key]
     return (
       current &&
+      (current.friendship ?? 0) >= (entry.friendship ?? 0) &&
       current.hatched >= entry.hatched &&
       current.captured >= entry.captured &&
       current.discounts >= entry.discounts &&

@@ -33,7 +33,7 @@ import type { ExpeditionContent } from '../content'
 import { createHatchery } from '../profile/hatchery'
 import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
-import { award } from '../profile/progression'
+import { award, awardFriendship } from '../profile/progression'
 import { identity } from './party'
 import { afterCapture, isWildDouble, openingMember, type Encounter, type Journey, type Member, type Run } from './state'
 
@@ -350,12 +350,24 @@ export function observeBattle(
           .filter(m => m.hp > 0)
           .slice(0, slots)
       : undefined)
+  // Only actual field appearances count. A reserve can still own damage from a passive effect.
+  const doubles = run.phase.kind === 'battle' && (run.phase.encounter.ally || run.phase.encounter.lineup)
+  const opening = friendly
+    ? friendly.slice(0, doubles ? 2 : 1)
+    : (starters ?? run.team.filter(m => m.hp > 0).slice(0, slots))
+  const deployed = new Set(opening.map(m => m.id))
+  function withFriendship(profile: Journey['profile']) {
+    const pair = !friendly && !challengeTeam(run) && activePair(run)
+    if (pair && deployed.has(pair[0].id)) deployed.add(pair[1].id)
+    return awardFriendship(content, profile, run.team, deployed)
+  }
   const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
   const rules = encounterRules(content, run)
   const session = rules.start?.(run)
   const arena = run.arena && createArenaRecord(arenaInput(content, run), run.arena.matches[run.arena.index].flipped)
   const off = host.BattleEvent(
     m => {
+      if (m.type === BattleMessageType.PetSwitch) deployed.add(m.data.toPet)
       arena?.observe(m)
       evidence.observe(m)
       session?.observe(m)
@@ -409,7 +421,7 @@ export function observeBattle(
           // or intercept the regular encounter on this same route slot.
           visit: doubles && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
-        const campaign = { ...c, run }
+        const campaign = { ...c, profile: won ? withFriendship(c.profile) : c.profile, run }
         const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
@@ -430,7 +442,10 @@ export function observeBattle(
       // A last-chance invitation is additional. Leave the leader and its route rewards intact.
       if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
         const run: Run = { ...settleBattle(result, 'additional'), contract: undefined, phase: { kind: 'road' } }
-        return { campaign: resolveContract(content, c.run, { ...c, run }), hatched: [] }
+        return {
+          campaign: resolveContract(content, c.run, { ...c, profile: withFriendship(c.profile), run }),
+          hatched: [],
+        }
       }
       const carried = settleBattle(result, winner === identity(key, 'player') ? 'victory' : 'defeat')
       const facts = evidence.snapshot()
@@ -478,7 +493,7 @@ export function observeBattle(
       )
         next.missed = { wins: next.wins, species: e.enemies[0].species }
       const rewards = hatchery.victory(
-        c.profile,
+        withFriendship(c.profile),
         1 + bonuses.incubation + content.companions.benefits(carried).incubation,
       )
       const player = state.players.find(p => p.id === winner)!

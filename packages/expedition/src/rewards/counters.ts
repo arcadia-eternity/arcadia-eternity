@@ -64,7 +64,19 @@ export function specialtyItems(
     rarity: Object.values(multipliers).filter(value => value > 1).length >= 2 ? 'legendary' : 'rare',
     counterOnly: Object.values(multipliers).every(value => value === 1),
     targets: r => r.team.filter(m => m.nature !== nature).map(m => m.id),
-    apply: (c, key) => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? { ...m, nature } : m)) } }),
+    apply: (c, key, _benefits, content) => {
+      const member = c.run.team.find(m => m.id === key)
+      const family = member && content?.forSpecies(member.species)?.id
+      if (!family || !c.profile.collection[family]) throw Error('Missing nature medicine family')
+      const entry = c.profile.collection[family]
+      const profile = entry.natures.includes(nature)
+        ? c.profile
+        : {
+            ...c.profile,
+            collection: { ...c.profile.collection, [family]: { ...entry, natures: [...entry.natures, nature] } },
+          }
+      return { ...c, profile, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? { ...m, nature } : m)) } }
+    },
   }))
   return [...duplicates, ...medicines]
 }

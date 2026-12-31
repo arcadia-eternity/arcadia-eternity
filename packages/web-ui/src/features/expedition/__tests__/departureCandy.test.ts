@@ -156,3 +156,16 @@ it.each([
   expect(view.get('.launch').attributes()).toHaveProperty('disabled')
   view.unmount()
 })
+
+it('shows family friendship and spends five candies on a focused egg', async () => {
+  const view = await mountHall(5)
+  await view.setProps({
+    profile: { ...profile(5), collection: { dilan: { ...profile(5).collection.dilan, friendship: 19 } } },
+  })
+  expect(view.get('.candy').text()).toContain('亲密度 4/15')
+  await view.get('select[aria-label="培养倾向"]').setValue('spe')
+  await view.get('.egg-exchange button').trigger('click')
+  const next = view.emitted<[Profile]>('profile')![0][0]
+  expect(next.eggs[0]).toMatchObject({ target: 'dilan', focus: 'spe', source: 'candy' })
+  expect(next.collection.dilan.candy).toBe(0)
+})

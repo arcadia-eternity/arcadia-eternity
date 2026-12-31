@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GameSettings from '@/components/battle/GameSettings.vue'
+import { stats } from './labels'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
@@ -27,7 +28,11 @@ const featured = computed(() => props.content.family(banner(day, props.profile))
 const names = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 function eggName(egg: Egg) {
   const family = egg.target && props.content.find(egg.target)
-  return (family ? props.content.world!.name(family.starter) : names[egg.tier]) + '精元蛋'
+  return (
+    (family ? props.content.world!.name(family.starter) : names[egg.tier]) +
+    '精元蛋' +
+    (egg.focus ? ' · ' + stats[egg.focus] + '↑' : '')
+  )
 }
 const free = computed(() => capacity - props.profile.eggs.length)
 const queue = computed(() => [...props.profile.eggs].sort((a, b) => a.remaining - b.remaining))

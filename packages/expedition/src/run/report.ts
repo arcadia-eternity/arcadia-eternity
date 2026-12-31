@@ -2,7 +2,7 @@ import type { ExpeditionContent } from '../content'
 import { meetsMoveLevel } from './member'
 import { experienceOf } from './experience'
 import { voucher } from '../profile/eggs'
-import { clearCandyPerMember } from '../profile/progression'
+import { clearCandyPerMember, friendshipPerCandy } from '../profile/progression'
 import type { Acquisition, Profile } from '../profile/profile'
 import { adjustMoves } from '../world/slots'
 import { levelMoves } from '../world/roster'
@@ -95,15 +95,22 @@ export function victoryReport(
       return gained > 0 ? [[key, gained] as const] : []
     }),
   )
+  const friendshipCandy = [...new Set(before.run.team.map(m => content.forSpecies(m.species)?.id))].filter(
+    (key): key is string =>
+      !!key &&
+      Math.floor((profile.collection[key]?.friendship ?? 0) / friendshipPerCandy) >
+        Math.floor((before.profile.collection[key]?.friendship ?? 0) / friendshipPerCandy),
+  )
   const egg = profile.eggs.at(-1)
   return {
     ...(egg?.source === 'trainer' && egg.serial >= before.profile.serial && { trainerEgg: egg.target }),
+    ...(friendshipCandy.length && { friendshipCandy }),
     ...(cleared && { candyPerMember: clearCandyPerMember }),
     ...(newRibbons.length && { newRibbons }),
     ...(Object.keys(items).length && { items }),
     income: after.coins - before.run.coins,
     tickets,
     growth,
-    hatched: hatched.map(({ family, hidden }) => ({ family, ...(hidden ? { hidden } : {}) })),
+    hatched: hatched.map(({ family, hidden, nature }) => ({ family, nature, ...(hidden ? { hidden } : {}) })),
   }
 }

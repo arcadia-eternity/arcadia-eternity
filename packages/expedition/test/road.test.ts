@@ -35,7 +35,7 @@ import { identity } from '../src/run/party'
 import { openSlots, reserve } from '../src/world/contracts'
 import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
-import { visitingMerchant } from '../src/rewards/counters'
+import { specialtyItems, visitingMerchant } from '../src/rewards/counters'
 import { advanceMember, encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, savedStops, forecast } from '../src/world/schedule'
 import { naturalGrowth } from '../src/standard/chips'
@@ -1796,4 +1796,33 @@ it('keeps the compatible encounter when another slot and an archived team are ob
   expect(loaded.save.parked).toBeUndefined()
   expect(loaded.save.campaign).toEqual(old.campaign)
   expect(journeyBattleInput(game, journey(loaded.save.campaign))).toEqual(journeyBattleInput(game, next))
+})
+
+it('unlocks a medicine nature on the evolved member’s family and keeps the previous starter options', async () => {
+  const { emblemReward } = await import('../src/standard/emblem')
+  const { registerRewards, standardEconomy } = await import('../src')
+  const emblem = emblemReward(index)
+  const rewards = registerRewards({
+    ...standardEconomy,
+    weights: { ...standardEconomy.weights, emblem: 8, nature: 10 },
+    items: [...standardEconomy.items, emblem, ...specialtyItems(readNatureCatalog(data.natures), emblem)],
+  })
+  const content = { ...game, rewards }
+  const c = start()
+  c.run.team[0].species = 'pet_dilante'
+  c.run.phase = {
+    kind: 'reward',
+    sequence: 0,
+    round: 0,
+    offers: { free: ['nature.Modest'], shelf: [], bound: {}, sold: [] },
+  }
+  const market = marketWindow(content, c)
+  market.actions.execute(market.take('nature.Modest', c.run.team[0].id))
+  const next = market.actions.checkpoint.state
+  expect(next.run.team[0].nature).toBe('Modest')
+  const saved = checkpointFor(content, owner, 1, next)
+  const profile = restore(content, owner, saved).campaign.profile
+  expect(starterOptions(content, profile, 'dilan').natures).toEqual(['Hardy', 'Modest'])
+  expect(c.profile.collection.dilan.natures).toEqual(['Hardy'])
+  expect(profile.collection.dilan.candy).toBe(0)
 })

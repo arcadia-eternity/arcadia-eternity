@@ -283,6 +283,7 @@ const bubbles = computed(() => {
     const itemCount = Object.values(report.items ?? {}).reduce((sum, count) => sum + count, 0)
     const loot = [
       ...(report.trainerEgg ? [world.name(props.content.family(report.trainerEgg).starter) + '精元蛋 × 1'] : []),
+      ...(report.friendshipCandy ?? []).map(id => world.name(props.content.family(id).starter) + '糖果 × 1'),
       ...(itemCount ? ['道具 × ' + itemCount] : []),
       ...(report.income > 0 ? ['赛尔豆 +' + report.income] : []),
       ...(report.hatched.length ? ['孵化 ' + report.hatched.length + ' 只精灵'] : []),

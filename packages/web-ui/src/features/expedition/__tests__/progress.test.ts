@@ -433,3 +433,21 @@ it('keeps resolved rewards consumed while allowing a separate merchant at the sa
   expect(advancesProgress(base, merchant)).toBe(true)
   expect(advancesProgress(merchant, road)).toBe(false)
 })
+
+it('keeps egg focus and cumulative friendship across cloud updates', () => {
+  const base = fixture()
+  const profile = base.campaign.profile
+  profile.serial = 1
+  profile.eggs = [{ serial: 0, source: 'candy', target: 'dilan', focus: 'spa', tier: 'rare', remaining: 2 }]
+  profile.collection.dilan.friendship = 14
+  const next = structuredClone(base)
+  next.campaign.profile = createHatchery(content).victory(next.campaign.profile).profile
+  next.campaign.profile.collection.dilan.friendship = 15
+  next.campaign.profile.collection.dilan.candy++
+  expect(advancesProgress(base, next)).toBe(true)
+  const edited = structuredClone(next)
+  edited.campaign.profile.eggs[0].focus = 'atk'
+  expect(advancesProgress(base, edited)).toBe(false)
+  next.campaign.profile.collection.dilan.friendship = 0
+  expect(advancesProgress(base, next)).toBe(false)
+})
