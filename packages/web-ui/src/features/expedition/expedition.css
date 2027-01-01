@@ -75,10 +75,15 @@
 }
 .voyage
   :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude)
-  button:is(:hover:not(:disabled), [aria-pressed='true']) {
+  button:is(:hover:not(:disabled, :where(.moves > button)), [aria-pressed='true']) {
   background: linear-gradient(#15637c, #0b3e55);
   border-color: var(--battle-cyan);
   color: var(--battle-cyan);
+}
+@media (hover: hover) {
+  .voyage .moves > button[aria-pressed='false']:enabled:hover {
+    border-color: #7bdeff;
+  }
 }
 :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button:disabled {
   opacity: 0.55;

@@ -897,6 +897,31 @@ test('preparation shows skill mark details inside the modal', async ({ page }) =
 test.describe('touch preparation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } })
 
+  test('only the selected move stays highlighted after a tap', async ({ page }) => {
+    test.setTimeout(150000)
+    await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 75000 })
+    await page.evaluate(async () => {
+      const path = '/e2e/helpers/expedition-roster.ts'
+      await (await import(path)).stageOrdinaryReward({ pendingMove: true })
+    })
+    await page.goto('/expedition')
+    await page.getByRole('button', { name: /继续远征/ }).tap({ timeout: 45000 })
+    await page.locator('.notice-bubble li button').first().tap()
+    const dialog = page.getByRole('dialog', { name: /装备技能/ })
+    const slot = dialog.locator('button.equipped-move:enabled').first()
+    const name = slot.locator('strong').first()
+    const background = await slot.evaluate(el => getComputedStyle(el).backgroundImage)
+    await name.tap()
+    await expect(slot).toHaveAttribute('aria-pressed', 'true')
+    await expect(slot).not.toHaveCSS('background-image', background)
+    await expect(dialog.locator('.confirm button')).toContainText('替换')
+    await name.tap()
+    await expect(slot).toHaveAttribute('aria-pressed', 'false')
+    await expect(slot).toHaveCSS('background-image', background)
+  })
+
   test('tap a skill mark to read its effect', async ({ page }) => {
     test.setTimeout(90000)
     const { dialog, burn } = await openBurnDetailsFixture(page)
