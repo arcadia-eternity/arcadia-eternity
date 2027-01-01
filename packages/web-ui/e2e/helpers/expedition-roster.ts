@@ -228,9 +228,12 @@ export async function stageRoadEvent(combat: boolean, target: string) {
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    for (let i = 0; i < 60; i++) {
+    const seeds = target === 'track-champions' ? [17] : Array.from({ length: 60 }, (_, i) => i)
+    for (const i of seeds) {
       const seed = 'dialogue-layout-' + i
       const campaign = standardCampaign(content, seed)
+      // The first arena invitation takes priority over ordinary sand events.
+      if (target === 'track-champions') campaign.profile.sandArenaInvited = true
       const c = launch(
         content,
         campaign,
@@ -376,7 +379,8 @@ export async function stageShadowTrial() {
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    const seed = 'guardian-later-0'
+    // With the shipped dual-element rules, two Waterfalls cross half HP and the fourth wins.
+    const seed = 'guardian-later-15'
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,

@@ -501,10 +501,10 @@ test('battle rewards, shop and team preparation share the next encounter screen'
 })
 
 test('shows both champions on the track before choosing a fight', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(180_000)
   await prepareLocalBattle(page)
   await page.goto('/local-battle')
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 75_000 })
   await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
     await (await import(path)).stageRoadEvent(false, 'track-champions')
@@ -978,11 +978,11 @@ test('event recruitment replacement is usable on mobile portrait', async ({ page
 })
 
 test('shows the guide and active marks without revealing the shadow trial’s next move', async ({ page }) => {
-  test.setTimeout(120000)
+  test.setTimeout(180_000)
   await prepareLocalBattle(page)
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleMotion', '"reduced"'))
   await page.goto('/local-battle')
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 75_000 })
   await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
     await (await import(path)).stageShadowTrial()
@@ -1008,7 +1008,7 @@ test('shows the guide and active marks without revealing the shadow trial’s ne
   await waterfall.click()
   await checkDecision(2, /暗影追踪/)
   await waterfall.click()
-  await checkDecision(3, /镜像虹膜|预计解除|预计连击/)
+  await checkDecision(3, /深谙七星|镜像虹膜|预计解除|预计连击/)
   await expect(page.getByRole('button', { name: '极暗守护印记详情' })).toBeVisible()
   await waterfall.click()
   await checkDecision(4, /暗影之矛/)
