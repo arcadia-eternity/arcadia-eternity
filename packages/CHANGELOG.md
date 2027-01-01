@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.10.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.10.0...content-sdk-v7.10.1) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 按受影响精灵等级缩放星移等五项能力固定减值 ([9ae4da0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ae4da0fc0c4fe8f57ad681d9a337bb987850177))
+
 ## [7.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.9.0...content-sdk-v7.10.0) (2026-12-31)
 
 
