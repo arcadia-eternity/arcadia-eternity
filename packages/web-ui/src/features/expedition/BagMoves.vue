@@ -147,9 +147,6 @@ h5 {
 .moves :deep(.skill-metrics) {
   font-size: 0.9em;
 }
-.moves button:not(:disabled):hover {
-  border-color: #7bdeff;
-}
 .moves button[aria-pressed='true'] {
   border-color: #67faff;
   background: #214e68;

@@ -83,9 +83,6 @@ const cells = computed(() => {
 .moves :deep(.skill-metrics) {
   font-size: 0.9em;
 }
-.moves button:not(:disabled):hover {
-  border-color: #7bdeff;
-}
 .loadout {
   flex-direction: column;
   container-type: inline-size;

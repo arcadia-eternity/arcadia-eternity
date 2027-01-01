@@ -128,6 +128,7 @@ export async function stageOrdinaryReward({
   bagItems = false,
   rageReward = false,
   withMoves = false,
+  pendingMove = false,
 } = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
     await import('@arcadia-eternity/expedition')
@@ -162,7 +163,7 @@ export async function stageOrdinaryReward({
         }
       }
       if (burn) c.run.team[0].skills = ['skill_tahuochongzhuang']
-      if (withMoves) {
+      if (withMoves || pendingMove) {
         c.run.report = {
           income: 0,
           tickets: {},
@@ -174,6 +175,11 @@ export async function stageOrdinaryReward({
             moves: skills,
             equipped: skills,
           })),
+        }
+        if (pendingMove) {
+          const member = c.run.team[0]
+          member.skills = member.skills.slice(1)
+          c.run.report.growth[0].equipped = member.skills
         }
       }
       if (bagItems) {
