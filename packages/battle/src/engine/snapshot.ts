@@ -347,7 +347,7 @@ const ledger = {
   Battle: {
     ctor: Battle,
     fields:
-      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion dualElements combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
+      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion scaleStatPenaltiesByLevel dualElements combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
       'lookupMark lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
   },
@@ -985,6 +985,10 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     })
     if (battle.dualElements === undefined) set(battle, { dualElements: false })
     if (typeof battle.dualElements !== 'boolean') throw new Error('Invalid snapshot mechanic')
+    if (battle.scaleStatPenaltiesByLevel === undefined) set(battle, { scaleStatPenaltiesByLevel: false })
+    if (typeof battle.scaleStatPenaltiesByLevel !== 'boolean') throw new Error('Invalid snapshot mechanic')
+    if (battle.scaleStatPenaltiesByLevel)
+      for (const pet of battle.petMap.values()) pet.attributeSystem.statPenaltyLevel = pet.level
     validateFusions(battle)
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
@@ -1380,6 +1384,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       }
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
+        optional.add('scaleStatPenaltiesByLevel')
         optional.add('dualElements')
         const sequence = node.fields.eventSequence
         if (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0)

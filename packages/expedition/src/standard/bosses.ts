@@ -54,7 +54,7 @@ const registry = new Map<string, Boss>([
       species: stargazer,
       policy: stargazerPolicy,
       forecast: () => [
-        '星移使双攻、双防和速度降低 50 点，可用其他天气覆盖',
+        '星移使双攻、双防和速度每 2 级降低 1 点（最多 50 点），可用其他天气覆盖',
         '幻盾记录最近一击，单次至多 400 点。星尘裁决追加记录的伤害。',
       ],
       fighter: () => ({
