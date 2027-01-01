@@ -1,26 +1,28 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import { computed } from 'vue'
-import fighterChrome from '@/assets/battle/fighter-panel.svg'
-import bossChrome from '@/assets/battle/spt-panel.svg'
-import allyChrome from '@/assets/battle/ally-status.svg'
-import statusChrome from '@/assets/battle/status-chrome.svg'
+import fighterChrome from '@/assets/battle/status/fighter-panel.svg'
+import bossChrome from '@/assets/battle/status/spt-panel.svg'
+import allyChrome from '@/assets/battle/status/ally-status.svg'
+import statusChrome from '@/assets/battle/status/status-chrome.svg'
 import { shieldLayers } from './shieldLayers'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
 import BattleStatusMarks from './BattleStatusMarks.vue'
-import BattlePetStats from './BattlePetStats.vue'
+import BattlePetPortrait from './BattlePetPortrait.vue'
 import ModifiedValue from './ModifiedValue.vue'
 import type { PlayerMessage } from '@arcadia-eternity/const'
 import ElementIcon from './ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
-import i18next from 'i18next'
+import { petIconProps, petName } from './commandDock'
+import type { PetMessage } from '@arcadia-eternity/const'
 import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 
 const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
 
+const emit = defineEmits<{ stats: [id: PetMessage['id']] }>()
 const props = defineProps<{
   portrait?: boolean
   bossSegments?: number
@@ -28,70 +30,17 @@ const props = defineProps<{
   side: 'left' | 'right'
 }>()
 
-const activePet = computed(() => {
-  return battleStore.getPetById(props.player.activePet)
-})
-
+const activePet = computed(() => props.player.team?.find(pet => pet.id === props.player.activePet))
+const allyPanel = computed(() => props.portrait && props.side === 'left')
 const shields = computed(() =>
   shieldLayers(activePet.value?.marks ?? [], id => gameDataStore.getMark(id)?.presentation?.shieldColor),
 )
-
-// 获取等级的 modifier 信息
-const levelModifierInfo = computed(() => {
-  const pet = activePet.value
-  if (!pet?.modifierState) return undefined
-
-  return getNumericAttributeModifier(pet.modifierState, 'level')
-})
-
-// 获取 HP 相关的 modifier 信息
-const hpModifierInfo = computed(() => {
-  const pet = activePet.value
-  if (!pet?.modifierState) return undefined
-
-  return {
-    currentHp: getNumericAttributeModifier(pet.modifierState, 'currentHp'),
-    maxHp: getNumericAttributeModifier(pet.modifierState, 'maxHp'),
-  }
-})
-
-// 获取玩家怒气的 modifier 信息
-const rageModifierInfo = computed(() => {
-  if (!props.player.modifierState) return undefined
-
-  return {
-    rage: getNumericAttributeModifier(props.player.modifierState, 'rage'),
-    maxRage: getNumericAttributeModifier(props.player.modifierState, 'maxRage'),
-  }
-})
-
-// 计算属性相性效果（用于精灵图标背景色）
-const typeEffectivenessConfig = computed(() => {
-  const pet = activePet.value
-  if (!pet) {
-    return { bgColor: '' }
-  }
-
-  // 根据当前显示的精灵类型计算属性相性
-  if (props.side === 'left') {
-    // 己方精灵：显示己方精灵属性对敌方精灵的效果
-    const opponent = battleStore.opponent
-    if (!opponent) return { bgColor: '' }
-
-    const opponentActivePet = battleStore.getPetById(opponent.activePet)
-    if (!opponentActivePet) return { bgColor: '' }
-
-    return getPetEffectiveness(pet, opponentActivePet, gameDataStore.elementMultipliers)
-  } else {
-    // 敌方精灵：显示敌方精灵属性对己方精灵的效果
-    const currentPlayer = battleStore.currentPlayer
-    if (!currentPlayer) return { bgColor: '' }
-
-    const currentActivePet = battleStore.getPetById(currentPlayer.activePet)
-    if (!currentActivePet) return { bgColor: '' }
-
-    return getPetEffectiveness(pet, currentActivePet, gameDataStore.elementMultipliers)
-  }
+const portraitTint = computed(() => {
+  const other = props.side === 'left' ? battleStore.opponent : battleStore.currentPlayer
+  const foe = other && battleStore.getPetById(other.activePet)
+  return activePet.value && foe
+    ? getPetEffectiveness(activePet.value, foe, gameDataStore.elementMultipliers).bgColor
+    : undefined
 })
 </script>
 
@@ -105,52 +54,45 @@ const typeEffectivenessConfig = computed(() => {
       }"
     >
       <img
-        :src="
-          portrait && side === 'left'
-            ? allyChrome
-            : bossSegments
-              ? side === 'right'
-                ? bossChrome
-                : fighterChrome
-              : statusChrome
-        "
+        :src="allyPanel ? allyChrome : bossSegments ? (side === 'right' ? bossChrome : fighterChrome) : statusChrome"
         class="battle-status__chrome"
         alt=""
       />
-      <BattlePetStats
-        :key="activePet.id + '-stats'"
+      <BattlePetPortrait
+        :key="activePet.id"
         :pet="activePet"
         :side="side"
+        :portrait="portrait"
         class="battle-status__portrait-anchor"
+        @stats="emit('stats', $event)"
       >
-        <span class="battle-status__tint" :class="typeEffectivenessConfig.bgColor"></span>
+        <span class="battle-status__tint" :class="portraitTint"></span>
         <PetIcon
-          :skin-id="activePet.skinId"
-          :original-species-id="activePet.originalSpeciesID"
-          :id="gameDataStore.getSpecies(activePet.speciesID)?.num"
-          :species="gameDataStore.getSpecies(activePet.speciesID)"
+          v-bind="petIconProps(activePet, gameDataStore)"
           class="battle-status__pet"
           :reverse="side === 'right'"
         />
         <slot name="portrait-badge" :pet="activePet" />
-      </BattlePetStats>
+      </BattlePetPortrait>
 
       <div class="battle-status__name">
-        {{
-          activePet.fusion
-            ? i18next.t(activePet.speciesID + '.name', { ns: 'species', defaultValue: activePet.name })
-            : activePet.name
-        }}
+        {{ petName(activePet) }}
       </div>
       <div class="battle-status__level">
         <span>LV:</span>
-        <ModifiedValue :value="activePet.level" :attribute-info="levelModifierInfo" size="sm" inline />
+        <ModifiedValue
+          :value="activePet.level"
+          :attribute-info="getNumericAttributeModifier(activePet.modifierState, 'level')"
+          size="sm"
+          inline
+        />
       </div>
       <span class="battle-status__element flex" :class="{ dual: (activePet.elements?.length ?? 0) > 1 }">
         <ElementIcon v-for="kind in activePet.elements ?? [activePet.element]" :key="kind" :element="kind" :size="17" />
       </span>
 
       <HealthRageBar
+        :ally-panel="allyPanel"
         :boss-segments="bossSegments"
         :boundaries="activePet.boundaries"
         :shields="shields"
@@ -160,10 +102,10 @@ const typeEffectivenessConfig = computed(() => {
         :rage="player.rage"
         :maxRage="player.maxRage"
         :reverse="props.side === 'right'"
-        :current-hp-modifier-info="hpModifierInfo?.currentHp"
-        :max-hp-modifier-info="hpModifierInfo?.maxHp"
-        :rage-modifier-info="rageModifierInfo?.rage"
-        :max-rage-modifier-info="rageModifierInfo?.maxRage"
+        :current-hp-modifier-info="getNumericAttributeModifier(activePet.modifierState, 'currentHp')"
+        :max-hp-modifier-info="getNumericAttributeModifier(activePet.modifierState, 'maxHp')"
+        :rage-modifier-info="getNumericAttributeModifier(player.modifierState, 'rage')"
+        :max-rage-modifier-info="getNumericAttributeModifier(player.modifierState, 'maxRage')"
       />
 
       <BattleStatusMarks
@@ -179,19 +121,14 @@ const typeEffectivenessConfig = computed(() => {
 
 <style scoped>
 .battle-status {
-  position: relative;
-  grid-column: 1;
-  width: 572px;
+  width: 100%;
   height: 151px;
-}
-.battle-status--right {
-  grid-column: 3;
 }
 .battle-status__panel {
   position: relative;
-  width: 429px;
-  height: 110px;
-  scale: calc(4 / 3);
+  width: var(--status-panel-width);
+  height: var(--status-panel-height);
+  scale: var(--status-scale);
   transform-origin: top left;
 }
 .battle-status__chrome {
@@ -202,7 +139,7 @@ const typeEffectivenessConfig = computed(() => {
 .battle-status--right .battle-status__chrome {
   scale: -1 1;
 }
-.battle-status :deep(.battle-status__portrait-anchor) {
+.battle-status .battle-status__portrait-anchor {
   position: absolute;
   top: 7px;
   left: 6px;
@@ -210,7 +147,7 @@ const typeEffectivenessConfig = computed(() => {
   height: 72px;
   pointer-events: auto;
 }
-.battle-status--right :deep(.battle-status__portrait-anchor) {
+.battle-status--right .battle-status__portrait-anchor {
   left: auto;
   right: 6px;
 }
@@ -233,9 +170,7 @@ const typeEffectivenessConfig = computed(() => {
   white-space: nowrap;
   color: #52e5f9;
   text-align: center;
-  font:
-    12px/19.6px system-ui,
-    sans-serif;
+  font: 12px/19.6px var(--battle-title);
 }
 .battle-status--right .battle-status__name {
   left: auto;
@@ -250,9 +185,7 @@ const typeEffectivenessConfig = computed(() => {
   align-items: center;
   height: 15px;
   color: #9de8f9;
-  font:
-    italic 800 11px/1 system-ui,
-    sans-serif;
+  font: 11px/1 var(--battle-number);
   text-shadow:
     0 1px 2px #10182c,
     0 0 4px #10182c;
@@ -342,5 +275,35 @@ const typeEffectivenessConfig = computed(() => {
 }
 .battle-status__panel--fighter .battle-status__marks {
   top: 74px;
+}
+.battle-portrait .battle-status {
+  width: var(--status-width);
+}
+.battle-portrait .battle-status__marks {
+  --mark-size: 39px;
+  --mark-gap: 3px;
+  --more-font: 15px;
+  top: 73px;
+}
+.battle-portrait .battle-status--left .battle-status__marks {
+  top: 0;
+}
+.battle-portrait .battle-status--left .battle-status__portrait-anchor {
+  top: 31px;
+}
+.battle-portrait .battle-status--left .battle-status__name {
+  top: 4px;
+}
+.battle-portrait .battle-status--left .battle-status__level {
+  top: 42px;
+}
+.battle-portrait .battle-status--left .battle-status__element {
+  top: 41px;
+}
+.battle-portrait .battle-status__name {
+  font-size: 14px;
+}
+.battle-portrait .battle-status__level {
+  font-size: 12px;
 }
 </style>

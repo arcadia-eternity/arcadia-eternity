@@ -6,7 +6,10 @@ import { ElMessage } from 'element-plus'
 import AccountPage from '../accountPage.vue'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({}), useRoute: () => ({ query: {} }) }))
-vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn() }, ElMessageBox: {} }))
+vi.mock('element-plus', async importOriginal => ({
+  ...(await importOriginal<typeof import('element-plus')>()),
+  ElMessage: { error: vi.fn() },
+}))
 vi.mock('@/stores/player', () => ({
   usePlayerStore: () => ({ id: 'profile', name: 'Player', initializePlayer: async () => {} }),
 }))

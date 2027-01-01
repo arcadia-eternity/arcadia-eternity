@@ -56,7 +56,7 @@ it('shows the same recipient after reordering and counts a skip only when leavin
     props: { content, campaign, busy: false },
     global: {
       plugins: [createPinia()],
-      stubs: { MarketDock: false, ElTooltip: { template: '<div><slot /></div>' } },
+      stubs: { MarketDock: false, RewardCard: false, ElTooltip: { template: '<div><slot /></div>' } },
     },
   })
   const target = () => view.get('[data-source="free"] small').text()

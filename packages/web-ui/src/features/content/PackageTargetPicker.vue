@@ -84,6 +84,7 @@ watch(
 .package-target,
 label {
   display: grid;
+  min-width: 0;
   gap: 5px;
 }
 .package-target {
@@ -92,6 +93,8 @@ label {
 select,
 input {
   width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 32px;
   padding-inline: 8px;
   color: var(--el-text-color-primary);

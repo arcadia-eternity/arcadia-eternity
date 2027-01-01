@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
+import DrawTicket from './DrawTicket.vue'
+import EggCradle from './EggCradle.vue'
 import { stats } from './labels'
-import ItemIcon from './ItemIcon.vue'
-import { rewardIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -55,115 +56,135 @@ watch(
 )
 </script>
 <template>
-  <section class="exp-screen hatchery">
+  <section class="exp-screen hatchery seer-scroll">
     <EggReveal v-if="prizes.length" :results="prizes" @done="prizes = []" />
     <header :inert="!!prizes.length">
-      <button @click="emit('back')">返回</button>
-      <h2>精元扭蛋机</h2>
+      <SeerButton variant="glass" @click="emit('back')">返回</SeerButton>
+      <h2 class="seer-title">精元扭蛋机</h2>
       <GameSettings />
     </header>
     <div class="egg-hall" :inert="!!prizes.length">
       <div class="egg-machine" :class="{ gold: machine === 'legendary' }">
         <div class="modes">
-          <button :aria-pressed="machine === 'moves'" @click="machine = 'moves'">隐技提升</button>
-          <button :aria-pressed="machine === 'legendary'" @click="machine = 'legendary'">传说提升</button>
+          <button class="seer-tab" :aria-pressed="machine === 'moves'" @click="machine = 'moves'">隐技提升</button>
+          <button
+            class="seer-tab seer-tab--gold"
+            :aria-pressed="machine === 'legendary'"
+            @click="machine = 'legendary'"
+          >
+            传说提升
+          </button>
         </div>
         <div class="stage">
-          <div class="orbit" />
+          <EggCradle :gold="machine === 'legendary'" />
           <PartnerArt v-if="machine === 'legendary'" :species="featured" />
           <ExpeditionImage v-else class="egg-art" asset="egg" alt="" />
         </div>
-        <div class="caption" aria-live="polite">
+        <div class="caption seer-beam" aria-live="polite">
           {{ machine === 'legendary' ? '今日精选 · ' + content.world!.name(featured) : '孵出隐藏技能的概率提升' }}
         </div>
         <div class="tickets">
-          <button
-            v-for="(count, ticket) in pulls"
+          <DrawTicket
+            v-for="(_, ticket) in pulls"
             :key="ticket"
+            :ticket="ticket"
+            :remaining="profile.tickets[ticket]"
+            :free="free"
             :disabled="busy || !!prizes.length || !draw.canExecute(profile, [machine, ticket, day])"
             @click="emit('profile', draw.execute(profile, [machine, ticket, day]))"
-          >
-            {{ count === 1 ? '单抽' : count + ' 连抽' }}
-            <span
-              ><ItemIcon :icon="rewardIcon('voucher.' + ticket)" />{{
-                profile.tickets[ticket] && free < count ? '舱位不足' : '余 ' + profile.tickets[ticket] + ' 张'
-              }}</span
-            >
-          </button>
+          />
         </div>
         <div class="hint" role="status">{{ drawHint }}</div>
       </div>
-      <section class="incubator">
+      <section class="incubator seer-window seer-window--metal">
+        <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
         <div class="summary">
-          <h2>孵化舱</h2>
+          <h2><span class="seer-ticks" aria-hidden="true"></span>孵化舱</h2>
           <strong>{{ profile.eggs.length }} / {{ capacity }}</strong>
         </div>
-        <div v-if="!queue.length" class="empty">
-          <ExpeditionImage asset="egg" alt="" />
+        <div v-if="!queue.length" class="empty seer-scan">
+          <div class="seer-radar seer-radar--segments"><ExpeditionImage asset="egg" alt="" /></div>
           <b>暂无精元蛋</b>
         </div>
-        <ol v-else aria-label="孵化进度">
+        <ol v-else class="seer-scan seer-scroll" aria-label="孵化进度">
           <li v-for="egg in queue" :key="egg.serial" :class="egg.tier">
             <ExpeditionImage asset="egg" alt="" />
             <b>{{ eggName(egg) }}</b>
             <span v-if="canHatchEgg(content, profile, egg)">还需 {{ egg.remaining }} 胜</span>
             <span v-else>#{{ egg.serial + 1 }} 暂停孵化</span>
-            <progress aria-label="孵化进度" :value="hatchWins[egg.tier] - egg.remaining" :max="hatchWins[egg.tier]" />
+            <progress
+              class="seer-progress"
+              aria-label="孵化进度"
+              :value="hatchWins[egg.tier] - egg.remaining"
+              :max="hatchWins[egg.tier]"
+            />
           </li>
         </ol>
-        <div class="hint">每场胜利推进孵化进度</div>
+        <div class="seer-notice">每场胜利推进孵化进度</div>
       </section>
     </div>
   </section>
 </template>
 <style scoped>
-.hatchery {
-  background: linear-gradient(115deg, #06182be8, #123753ad 50%, #061629e6);
+.exp-screen.hatchery {
+  display: grid;
+  height: 100%;
+  font-size: clamp(15px, 1.4cqw, 21px);
+  background: linear-gradient(110deg, #051022e6, #062244a8 47%, #020d1ce6);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: auto;
+  padding: clamp(10px, 2.6cqh, 26px) clamp(12px, 3.2cqw, 48px);
+  gap: clamp(8px, 2cqh, 20px);
 }
-.hatchery header {
+.hatchery > header {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  grid-template-columns: 1fr minmax(0, 3fr) 1fr;
 }
 header > button:first-child {
   justify-self: start;
+  min-height: 38px;
 }
 header > :deep(.gear) {
   justify-self: end;
 }
-.hatchery header h2 {
-  background: none;
+.hatchery > header > h2.seer-title {
+  text-shadow: 0 2px 6px #02091e;
+  font: clamp(19px, 2.1cqw, 30px)/1.3 var(--seer-title);
 }
 .egg-hall {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
-  gap: 4cqw;
-  width: min(100%, 1300px);
+  gap: clamp(14px, 2.5cqw, 40px);
+  width: min(100%, 1320px);
   margin-inline: auto;
   min-height: 340px;
 }
 .egg-machine {
-  --light: #66f4ff;
+  --light: var(--seer-light);
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: clamp(5px, 1.4cqh, 14px);
   text-align: center;
-  gap: clamp(6px, 1.7cqh, 18px);
+  min-width: 0;
 }
 .gold {
-  --light: #ffda73;
+  --light: var(--seer-gold);
 }
 .modes {
   display: flex;
+  gap: 6px;
   justify-self: center;
   padding: 4px;
-  border-radius: 14px;
-  background: #05162bd9;
+  border-radius: 8px;
+  background: #030c1be0;
 }
-.modes button {
-  border-color: transparent;
-  background: none;
-  padding-inline: 3cqw;
+.modes .seer-tab {
+  min-height: 36px;
+  min-width: clamp(105px, 12cqw, 165px);
+  font-size: clamp(15px, 1.35cqw, 19px);
 }
 .stage {
   position: relative;
@@ -171,148 +192,101 @@ header > :deep(.gear) {
   display: grid;
   place-items: center;
   isolation: isolate;
+  overflow: hidden;
 }
 .orbit {
-  position: absolute;
-  z-index: -1;
-  height: min(94cqh, 78cqw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--light) 35%, transparent);
-  background: radial-gradient(circle, color-mix(in srgb, var(--light) 52%, transparent), transparent 70%);
-  outline: 2px dashed color-mix(in srgb, var(--light) 20%, transparent);
-  outline-offset: -7px;
-}
-.orbit::before,
-.orbit::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  background: var(--light);
-}
-.orbit::before {
-  inset: 23% auto auto 5%;
-  width: 5%;
-  aspect-ratio: 1;
-  box-shadow: 0 0 14px var(--light);
-}
-.orbit::after {
-  inset: 85% 6% -1%;
-  border: 2px solid var(--light);
-  background: #133d55;
-  box-shadow:
-    inset 0 0 12px var(--light),
-    0 5px #092136,
-    0 7px var(--light),
-    0 12px 24px #061629;
+  width: min(92cqh, 78cqw, 450px);
 }
 .stage :is(.partner-art, .egg-art) {
   position: absolute;
-  width: 85%;
-  height: 78%;
-  bottom: 13%;
+  width: min(65cqh, 63cqw, 325px);
+  height: min(64cqh, 58cqw, 310px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%);
   object-fit: contain;
-  filter: drop-shadow(0 6px 10px #06162999);
+  filter: drop-shadow(0 4px 8px #041424bb);
 }
-.caption {
+.stage .egg-art {
+  height: min(57cqh, 50cqw, 252px);
+}
+.caption.seer-beam {
   color: var(--light);
-  font-weight: 800;
-  text-shadow: 0 2px 5px #031426;
+  font: clamp(15px, 1.4cqw, 20px)/1.3 var(--seer-title);
+  text-shadow: 0 2px #00132c;
 }
 .tickets {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1cqw;
-}
-.tickets button {
-  display: grid;
-  justify-items: center;
-  padding: 8px 0;
-  gap: 3px;
-  font-size: 1.12em;
-}
-.tickets button:enabled {
-  color: #432409;
-  background: linear-gradient(#ffed94, #ffb444);
-  border-color: #fff6bf;
-  box-shadow: 0 3px #a45a18;
-}
-.tickets button:enabled:hover {
-  filter: brightness(1.1);
-}
-.tickets button:enabled:active {
-  transform: translateY(2px);
-}
-.tickets button:disabled {
-  opacity: 1;
-  color: #bdd0dd;
-  background: #10263aed;
-  border-color: #49637a;
-}
-.tickets span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.78em;
-}
-.tickets .item-art {
-  width: 1.45em;
-  height: 1.45em;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(5px, 1cqw, 14px);
 }
 .hint {
   text-align: center;
   color: #c6ddec;
-  font-size: max(13px, 0.84em);
+  font: clamp(13px, 1.06cqw, 16px)/1.45 var(--seer-body);
 }
 .incubator {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: #081a30ed;
-  border: 1px solid #60839f;
-  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 10px 30px #03122755;
+  min-width: 0;
 }
 .summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #173954;
-  padding: 1em;
+  padding: 0.85em;
+  border-bottom: 1px solid var(--seer-rule);
 }
 .summary h2 {
-  font-size: 1.16em;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--seer-light);
+  font: 1.15em/1.25 var(--seer-title);
 }
-.incubator .hint {
-  padding: 1em;
-  border-top: 1px solid #294159;
+.summary strong {
+  font: 1.05em var(--seer-number);
 }
 .empty {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 1em;
-  color: #b7cede;
+  gap: 0.7em;
+  color: #a1c7da;
+  --seer-scan-ink: #33e1ff0a;
+}
+.empty .seer-radar {
+  width: clamp(52px, 16cqh, 135px);
+  display: grid;
+  place-items: center;
+  color: #339cb773;
 }
 .empty img {
-  height: clamp(54px, 12cqh, 108px);
-  filter: grayscale(1);
-  opacity: 0.4;
+  width: 48%;
+  height: 62%;
+  object-fit: contain;
+  filter: grayscale(1) sepia(0.8) hue-rotate(145deg) saturate(2);
+  opacity: 0.63;
+}
+.empty b {
+  font: 1em var(--seer-title);
 }
 ol {
   overflow: auto;
-  scrollbar-color: #568097 #0c1a30;
   margin: 0;
-  padding: 0 1em;
+  padding: 0 0.85em;
+  --seer-scan-ink: #33e1ff08;
 }
 li {
   --tier: #a9d6ed;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.42em 0.6em;
-  padding: 1em 0;
-  border-bottom: 1px solid #294159;
+  padding: 0.8em 0;
+  border-bottom: 1px solid var(--seer-rule);
   color: var(--tier);
 }
 .rare {
@@ -335,39 +309,37 @@ li span {
   font-size: 0.83em;
   color: #e4f2ff;
 }
-progress {
+.incubator progress {
   grid-column: 2/-1;
-  width: 100%;
-  height: 7px;
-  border: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #294159;
-  appearance: none;
+  color: var(--tier);
 }
-progress::-webkit-progress-bar {
-  background: #294159;
-}
-progress::-webkit-progress-value {
-  background: var(--tier);
-}
-progress::-moz-progress-bar {
-  background: var(--tier);
+@container (width < 750px) {
+  .hatchery > header {
+    gap: 6px;
+  }
 }
 @container (height < 450px) and (width >= 650px) {
-  .hatchery {
-    padding: 6px 2%;
+  .exp-screen.hatchery {
+    padding: 5px 2%;
     gap: 5px;
   }
   .egg-hall {
-    min-height: 280px;
+    min-height: 257px;
     gap: 2cqw;
   }
   .egg-machine {
     gap: 4px;
   }
-  .tickets button {
+  .tickets .seer-ticket {
     padding: 4px 0;
+    font-size: 15px;
+    gap: 1px;
+  }
+  .modes .seer-tab {
+    min-height: 30px;
+  }
+  .caption.seer-beam {
+    padding-block: 3px;
   }
   .summary {
     padding: 0.6em;
@@ -376,14 +348,33 @@ progress::-moz-progress-bar {
 @container (width < 650px) or ((width < 750px) and (height >= 450px)) {
   .egg-hall {
     grid-template-columns: 100%;
-    grid-template-rows: clamp(345px, 54cqh, 490px) minmax(210px, 1fr);
-    gap: 16px;
+    grid-template-rows: clamp(342px, 51cqh, 485px) minmax(200px, 1fr);
+    gap: 12px;
   }
-  .hatchery {
-    grid-template-rows: auto auto;
+  .exp-screen.hatchery {
+    grid-template-rows: auto minmax(554px, 1fr);
   }
-  .tickets button {
+  .tickets .seer-ticket {
     font-size: 15px;
+  }
+  .tickets .seer-ticket > :deep(span) {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .hatchery > header > h2.seer-title {
+    gap: 3px;
+  }
+  .hatchery > header {
+    grid-template-columns: 62px minmax(0, 1fr) 62px;
+  }
+  header > button:first-child {
+    padding: 5px 12px;
+  }
+  .empty .seer-radar {
+    width: clamp(48px, 10cqh, 88px);
+  }
+  .summary {
+    padding: 8px;
   }
 }
 </style>

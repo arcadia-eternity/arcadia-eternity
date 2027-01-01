@@ -77,7 +77,7 @@ it('keeps the bench open through doubles startup and switches panels for the nex
     },
   )
   const switchTab = dock.get('[aria-label="switch"]')
-  const fightTab = dock.get('.battle-dock__tabs button')
+  const fightTab = dock.get('[aria-label="fight"]')
   const reserveButton = dock.findAll('.battle-dock__pets button')[2]
   await switchTab.trigger('click')
   expect(switchTab.attributes('aria-pressed')).toBe('true')

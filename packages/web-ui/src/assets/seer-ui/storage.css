@@ -1,0 +1,209 @@
+.seer-storage-head {
+  background: linear-gradient(#173548, #071321 70%);
+  border-bottom: 1px solid #31627b;
+}
+.seer-storage-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 12px;
+  padding-block: 9px;
+}
+.seer-storage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--seer-light);
+  font: clamp(20px, 5vw, 28px)/1.2 var(--seer-title);
+}
+.seer-storage-title .seer-pet-icon {
+  width: 25px;
+}
+.seer-storage-actions,
+.seer-storage-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.seer-storage-tabs {
+  grid-column: 1/-1;
+}
+.seer-storage-danger {
+  color: var(--seer-red);
+}
+.seer-storage-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 12px;
+  border: 1px solid #266076;
+  border-radius: 5px;
+  background: linear-gradient(#0d2536, #06121f);
+}
+.seer-storage-counts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px clamp(6px, 1.5vw, 14px);
+  font-size: 12px;
+  color: var(--seer-sub);
+}
+.seer-storage-counts > div + div {
+  border-left: 1px solid #214b60;
+}
+.seer-storage-counts b {
+  color: var(--seer-gold);
+  font: 18px/1.2 var(--seer-number);
+}
+.seer-storage-panel {
+  min-width: 0;
+  background: #061423;
+  border: 1px solid #2b5d72;
+  border-radius: 7px;
+}
+.seer-storage-panel-head {
+  background: linear-gradient(#173549, #071726);
+  border-bottom: 1px solid var(--seer-rule);
+  border-radius: 6px 6px 0 0;
+  min-width: 0;
+}
+.seer-storage-panel-head > .flex {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.seer-storage-list-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.seer-storage-list-count {
+  flex: none;
+  font: 13px/1.25 var(--seer-number);
+  white-space: nowrap;
+}
+.seer-storage-list-tools .seer-btn {
+  padding-inline: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.seer-storage-list-tools .seer-btn svg {
+  margin-inline: 0;
+  flex: none;
+}
+
+.seer-storage-rack {
+  min-height: 100px;
+  padding: 6px;
+  border-radius: 5px;
+  border: 1px solid #28596e;
+  background: #030e1a;
+}
+.seer-squad-record {
+  border: 1px solid var(--seer-rule);
+  border-radius: 6px;
+  background: #091b29;
+}
+.seer-squad-record.is-current {
+  border-color: var(--seer-cyan);
+  box-shadow: inset 2px 0 var(--seer-cyan);
+}
+.seer-storage-card {
+  position: relative;
+  min-width: 0;
+  padding: 5px;
+  background: var(--seer-sheen), #071523;
+  border: 1px solid #2b6074;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.seer-storage-card:focus-within,
+.seer-storage-card:hover {
+  border-color: var(--seer-rim);
+}
+.seer-storage-portrait {
+  width: min(100%, 66px);
+  display: grid;
+  place-items: center;
+}
+.seer-storage-art {
+  width: 85%;
+  height: 85%;
+}
+.seer-storage-gender {
+  position: absolute;
+  inset: 2px auto auto 2px;
+  padding: 1px;
+  background: #071421;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.seer-storage-level {
+  font: 13px/1.25 var(--seer-number);
+  color: var(--seer-gold);
+}
+.seer-storage-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  min-height: 0 !important;
+  color: var(--seer-light);
+  border: 1px solid #32637c;
+  border-radius: 3px;
+  background: #091b2d;
+}
+.seer-storage-more:is(:hover, :focus-visible) {
+  border-color: var(--seer-rim);
+}
+.seer-storage-empty {
+  display: grid;
+  place-items: center;
+  min-height: 85px;
+  color: #53879b;
+  background: linear-gradient(155deg, #17314a50, transparent 49%), #06111e;
+  border: 1px solid #224558;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #02090e;
+}
+.seer-storage-detail h5 {
+  color: var(--seer-gold);
+  font-family: var(--seer-title);
+}
+@media (max-width: 639px) {
+  .seer-storage-toolbar {
+    column-gap: 6px;
+  }
+  .seer-storage-toolbar > .seer-btn,
+  .seer-storage-actions .seer-tab {
+    padding-inline: 8px;
+  }
+  .seer-storage-title .seer-pet-icon {
+    display: none;
+  }
+  .seer-storage-tabs {
+    grid-row: 2;
+  }
+  .seer-storage-tabs .seer-tab {
+    flex: 1;
+  }
+  .seer-storage-counts > div {
+    flex-direction: column-reverse;
+    text-align: center;
+    gap: 2px;
+  }
+  .seer-storage-more {
+    width: 30px;
+    height: 30px;
+  }
+  .seer-storage-portrait {
+    width: min(100%, 58px);
+  }
+  .seer-storage-panel-head .seer-tab {
+    min-height: 36px;
+  }
+}

@@ -1,21 +1,14 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import gsap from 'gsap'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Category } from '@arcadia-eternity/const'
 import { useBattleAnimations } from '../useBattleAnimations'
-import type { useBattleStore } from '@/stores/battle'
 
 const cleanups: (() => void)[] = []
 function scene() {
   const root = document.createElement('div')
   document.body.append(root)
-  const effects = useBattleAnimations(
-    ref(root),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-  )
+  const effects = useBattleAnimations(ref(root))
   cleanups.push(effects.cleanup)
   return { root, effects }
 }

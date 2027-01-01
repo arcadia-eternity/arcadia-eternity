@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { diagnosticReport, diagnosticSummary } from '@/services/diagnostics'
 import PetSprite from '../PetSprite.vue'
 import { setServerContentText } from '@/i18n/serverContent'
-import unknownPet from '@/assets/images/unknown-pet.svg'
+import unknownPet from '@/assets/icons/unknown-pet.svg'
 import { createSwfPlayer } from '@/services/swf/adapter'
 import { registerMediaEnvironment } from '@/services/mediaLoader'
 import { readResourceBytes } from '@/services/resourceTransport'
@@ -429,7 +429,7 @@ describe('isolated PetSprite readiness', () => {
   })
   it('releases the poster during playback and restores it from cached bytes on failure', async () => {
     const poster = 'https://assets.test/live-poster.png'
-    const png = new Uint8Array(readFileSync(resolve(import.meta.dirname, '../../../assets/logo.png')))
+    const png = new Uint8Array(readFileSync(resolve(import.meta.dirname, '../../../../tests/fixtures/logo.png')))
     vi.mocked(readResourceBytes).mockResolvedValueOnce(png)
     const revoke = vi.spyOn(URL, 'revokeObjectURL')
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/live.swf', poster) } })

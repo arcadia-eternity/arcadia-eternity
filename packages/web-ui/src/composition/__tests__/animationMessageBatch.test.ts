@@ -70,7 +70,7 @@ it('keeps separate target reactions and lets direct damage take priority over in
   expect([...reactions]).toEqual([hit, reflected])
 })
 
-it('paces only direct strikes, holds critical hits and finishes before a trailing miss', () => {
+it('paces direct strikes at 100 ms, preserves critical recoil and finishes before a trailing miss', () => {
   const skill = 'skill' as SkillUseMessage['data']['skill']
   const damage = { source: skill, target: 'foe', damage: 10, damageType: DamageType.Physical }
   const hit = { type: BattleMessageType.Damage, data: damage } as BattleMessage
@@ -83,15 +83,16 @@ it('paces only direct strikes, holds critical hits and finishes before a trailin
   expect([...cues]).toEqual([
     [miss, { offsetMs: 0, holdMs: 0, finisher: false }],
     [crit, { offsetMs: 100, holdMs: 50, finisher: false }],
-    [hit, { offsetMs: 250, holdMs: 0, finisher: true }],
-    [last, { offsetMs: 350, holdMs: 0, finisher: false }],
+    [hit, { offsetMs: 200, holdMs: 0, finisher: true }],
+    [last, { offsetMs: 300, holdMs: 0, finisher: false }],
   ])
   expect(planSkillStrikes([hit, fixed, reflected], skill).size).toBe(0)
   const long = Array.from({ length: 20 }, () => ({ ...crit }))
-  const compressed = [...planSkillStrikes(long, skill).values()]
-  expect(compressed).toHaveLength(20)
-  const final = compressed.at(-1)!
-  expect(final.offsetMs + final.holdMs).toBeCloseTo(800)
+  const longCues = [...planSkillStrikes(long, skill).values()]
+  expect(longCues).toHaveLength(20)
+  const final = longCues.at(-1)!
+  expect(final.offsetMs).toBe(1900)
+  expect(final.holdMs).toBe(50)
   expect(final.finisher).toBe(true)
 })
 

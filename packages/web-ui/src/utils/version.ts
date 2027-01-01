@@ -207,7 +207,7 @@ export async function checkForUpdates(
       console.log('当前已是最新版本')
       onSuccess?.(false)
 
-      if (!isAutoCheck) {
+      if (!isAutoCheck && !onSuccess) {
         ElMessage.info('当前已是最新版本')
       }
     }
@@ -215,7 +215,7 @@ export async function checkForUpdates(
     console.error('检查更新失败:', String(error))
     onError?.(error)
 
-    if (!isAutoCheck) {
+    if (!isAutoCheck && !onError) {
       ElMessage.error('检查更新失败，请稍后重试')
     }
   }

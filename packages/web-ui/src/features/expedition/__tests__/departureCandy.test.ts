@@ -102,7 +102,10 @@ it('shows locked bosses and their requirements even before the first unlock', as
 it('only commits confirmed choices and keeps the party and seed when switching back to random', async () => {
   mockDialog()
   const view = await mountHall(0, 10, true)
-  await view.get('.actions .join').trigger('click')
+  await view
+    .findAll('button')
+    .find(button => button.text() === '加入队伍')!
+    .trigger('click')
   const trigger = view.get('button.story')
   expect(trigger.text()).toBe('随机剧本')
   await view.get('.launch').trigger('click')
@@ -133,7 +136,10 @@ it('keeps the joined marker and the lineup when filtering the compact roster by 
   const p = profile(0)
   p.collection.dilan.starterClears = { standard: { count: 4 } }
   await view.setProps({ profile: { ...p, clears: 4, ribbons: ['dilan'] } })
-  await view.get('.actions .join').trigger('click')
+  await view
+    .findAll('button')
+    .find(button => button.text() === '加入队伍')!
+    .trigger('click')
   expect(view.get('.roster button').attributes('aria-label')).toContain('已入队，出发通关 4 次')
   expect(view.find('.roster .clear-ribbon').exists()).toBe(true)
   expect(view.find('.roster .joined').exists()).toBe(true)
@@ -163,7 +169,7 @@ it.each([
   ['rare', 3],
 ] as const)('previews %s, charges %i candy on confirmation and keeps the starter loadout', async (skill, price) => {
   const view = await mountHall(price - 1)
-  await view.get('.actions .join').trigger('click')
+  await view.get('.actions button').trigger('click')
   expect(view.get('.launch').attributes()).not.toHaveProperty('disabled')
   expect(view.get('.candy').text()).toContain('捕捉或招募 +1，孵化 +2，通关时队内每只 +1')
   await view.get('.learning summary').trigger('click')

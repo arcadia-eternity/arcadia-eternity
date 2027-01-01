@@ -13,7 +13,10 @@ const selected = computed(() => options.value.find(({ skin }) => skin.key === pr
   <section class="appearance">
     <header>
       <h3>外观</h3>
-      <el-switch v-model="showSkins" active-text="对战显示自定义皮肤" />
+      <label class="seer-field">
+        <input v-model="showSkins" type="checkbox" class="seer-switch" />
+        对战显示自定义皮肤
+      </label>
     </header>
     <slot />
     <el-alert v-if="skinError" :title="skinError" type="warning" />

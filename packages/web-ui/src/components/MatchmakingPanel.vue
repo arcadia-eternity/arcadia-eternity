@@ -1,8 +1,8 @@
 <template>
-  <section class="mt-4 border-t border-slate-200 pt-4 text-left" aria-label="普通匹配">
+  <section class="seer-match-panel mt-4 border-t pt-4 text-left" aria-label="普通匹配">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h2 class="text-lg font-semibold text-gray-800">普通匹配</h2>
-      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+      <h2 class="seer-section-label">普通匹配</h2>
+      <ul class="seer-match-rules">
         <li>每回合 30 秒</li>
         <li>总计 25 分钟</li>
         <li>不计排名</li>
@@ -11,8 +11,9 @@
     <div class="mt-3 space-y-3">
       <div v-if="matchmaking.waiting || selectedEnvironment" class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <template v-if="!matchmaking.waiting && queueEnvironments.length > 1">
-          <label for="matchmaking-environment" class="font-semibold text-slate-800">对战环境</label>
+          <label for="matchmaking-environment" class="font-semibold text-(--seer-sub)">对战环境</label>
           <el-select
+            v-bind="seerSelect"
             id="matchmaking-environment"
             v-model="environmentId"
             size="large"
@@ -30,8 +31,8 @@
           </el-select>
         </template>
         <template v-else>
-          <span class="font-semibold text-slate-800">对战环境</span>
-          <span class="min-w-0 break-words text-slate-700" data-testid="matchmaking-target-environment">{{
+          <span class="font-semibold text-(--seer-sub)">对战环境</span>
+          <span class="min-w-0 break-words text-(--seer-sub)" data-testid="matchmaking-target-environment">{{
             displayedEnvironmentLabel
           }}</span>
         </template>
@@ -47,71 +48,70 @@
           @update:is-valid="valid = $event"
         />
       </template>
-      <div v-else>
-        <p class="font-semibold text-blue-800" role="status" data-testid="matchmaking-waiting">
+      <div v-else class="seer-match-wait">
+        <span class="seer-match-pulse" aria-hidden="true"></span>
+        <p role="status" data-testid="matchmaking-waiting">
           {{ matchmaking.statusLabel }}
         </p>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <dl v-if="trackedEnvironmentId" class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
+      <div class="seer-match-action flex flex-wrap items-center justify-between gap-3">
+        <dl v-if="trackedEnvironmentId" class="seer-match-readout">
           <div class="flex items-baseline gap-2">
             <dt>当前环境排队</dt>
-            <dd class="text-base font-semibold tabular-nums text-slate-900" data-testid="matchmaking-queue-count">
+            <dd class="seer-readout" data-testid="matchmaking-queue-count">
               {{ environmentQueueCount }}
             </dd>
           </div>
           <div class="flex items-baseline gap-2">
             <dt>已等待</dt>
-            <dd class="text-base font-semibold tabular-nums text-slate-900" data-testid="matchmaking-elapsed">
+            <dd class="seer-readout" data-testid="matchmaking-elapsed">
               {{ elapsedLabel }}
             </dd>
           </div>
         </dl>
-        <el-button
+        <SeerButton
           v-if="matchmaking.waiting"
-          size="large"
-          class="w-full sm:w-auto"
+          variant="reflect" class="w-full sm:w-auto"
           data-testid="cancel-matchmaking-button"
           :disabled="matchmaking.canceling"
           @click="matchmaking.cancel"
-          >取消匹配</el-button
         >
+          取消匹配
+        </SeerButton>
         <div v-else class="ml-auto flex w-full sm:w-auto">
-          <el-button
+          <SeerButton
             v-if="configurationError || (!loading && !queueEnvironments.length)"
             size="large"
             @click="loadEnvironments()"
-            >重新加载</el-button
+            >重新加载</SeerButton
           >
-          <el-button
+          <SeerButton
             v-else
-            class="start-matching w-full sm:w-auto"
-            type="primary"
-            size="large"
-            :icon="Search"
+            variant="reflect" tone="gold" class="start-matching w-full sm:w-auto"
             data-testid="start-matchmaking-button"
             :disabled="loading || !selectedEnvironment || !environmentReady || !teamReady"
             @click="start"
           >
             开始匹配
-          </el-button>
+          </SeerButton>
         </div>
       </div>
     </div>
-    <p v-if="configurationError || matchmaking.error" role="alert" class="text-sm text-red-700 mt-3">
+    <p v-if="configurationError || matchmaking.error" role="alert" class="text-sm text-(--seer-red) mt-3">
       {{ configurationError || matchmaking.error }}
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import { seerSelect } from '@/components/seerSelect'
 import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { beginMediaPriority } from '@/services/mediaPriority'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
-import { Search } from '@element-plus/icons-vue'
 import type { PetSchemaType } from '@arcadia-eternity/schema'
 import TeamSelector from '@/components/TeamSelector.vue'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -328,12 +328,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .start-matching {
-  --el-button-bg-color: #1d4ed8;
-  --el-button-border-color: #1d4ed8;
-  --el-button-hover-bg-color: #1e40af;
-  --el-button-hover-border-color: #1e40af;
   min-height: 44px;
   min-width: 10rem;
-  font-weight: 600;
 }
 </style>

@@ -1,6 +1,6 @@
 import { computed, getCurrentInstance, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { acquireImageUrl, mediaEnvironment, mediaSourceKey, type DraftMediaSource } from '@/services/mediaLoader'
-import unknownPet from '@/assets/images/unknown-pet.svg'
+import unknownPet from '@/assets/icons/unknown-pet.svg'
 
 export function useMediaImage(
   source: () => string | DraftMediaSource | undefined,

@@ -61,14 +61,19 @@ const label = computed(() => {
   color: var(--battle-text);
   font-weight: 500;
 }
-.battle-portrait .stage-objective.stacked {
-  top: calc(var(--header-height) + var(--status-height));
-  max-width: 96%;
+.battle-portrait .stage-objective {
+  top: var(--status-bottom);
   font-size: 13px;
+  max-width: 95%;
+  padding: 3px 12px;
+  width: max-content;
+}
+.battle-portrait .stage-objective.stacked {
+  max-width: 96%;
   padding: 4px 12px;
 }
 .battle-portrait:has(.battle-hud__marks) .stage-objective.stacked {
-  top: calc(var(--header-height) + var(--status-height) + 36px);
+  top: calc(var(--status-bottom) + 36px);
 }
 .stage-objective svg {
   width: 1.2em;

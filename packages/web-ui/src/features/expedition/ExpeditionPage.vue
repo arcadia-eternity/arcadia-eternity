@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import DebugExport from '@/components/DebugExport.vue'
 import { revision, traceEvent, traceError, useDiagnosticSection } from '@/services/diagnostics'
 import { distribution } from '@/services/mediaDistribution'
@@ -188,40 +189,27 @@ async function confirmAbandon(serial: number) {
     <NowPlaying v-if="notice" :key="notice.id" :track="notice" :analyser="analyser" />
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
-      <button :disabled="busy" @click="reload">重新读取</button>
+      <SeerButton variant="glass" class="exp-action" :disabled="busy" @click="reload">重新读取</SeerButton>
       <DebugExport />
       <router-link v-if="hasLobby" to="/">返回大厅</router-link>
     </div>
-    <div v-else-if="incompatible" class="voyage-home">
+    <div v-else-if="incompatible" class="voyage-home seer-scroll">
       <div class="camp-tools"><GameSettings /></div>
-      <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
+      <router-link v-if="hasLobby" to="/" class="camp-exit seer-glass-surface"><ArrowLeft />返回大厅</router-link>
       <h1>
-        <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+        <img src="@/assets/expedition/expedition.webp" alt="阿卡迪亚远征" />
         <small class="camp-version">v{{ version }}</small>
       </h1>
       <ul class="expedition-slots" aria-label="探索存档">
         <li>
           <span>旧存档 · 部分进度需要迁移</span>
-          <button :disabled="busy" @click="confirmMigration">迁移存档</button>
+          <SeerButton variant="glass" class="exp-action" :disabled="busy" @click="confirmMigration">迁移存档</SeerButton>
         </li>
       </ul>
     </div>
-    <div
-      v-else-if="!environment || !content || !saves || !campaign || !saved"
-      class="voyage-center launch"
-      role="status"
-    >
+    <div v-else-if="!environment || !content || !saves || !campaign || !saved" class="launch seer-sky" role="status">
       <div class="camp-tools"><GameSettings /></div>
-      <svg class="ridge" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          fill="#175276"
-          d="M0 0 160 104 246 61 430 186 518 153 600 210 737 124 800 148 970 38 1040 84 1200 0V320H0Z"
-        />
-        <path fill="#103756" d="M0 30 90 88 148 76 370 215 488 182 615 240 830 158 873 170 1090 54 1200 106V320H0Z" />
-        <path fill="#08233d" d="M0 81 185 175 280 154 558 271 770 220 834 232 1040 142 1110 148 1200 93V320H0Z" />
-        <path fill="#06182c" d="M0 166 140 202 180 193 410 260 690 290 970 228 1010 232 1200 158V320H0Z" />
-      </svg>
-      <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+      <img src="@/assets/expedition/expedition.webp" alt="阿卡迪亚远征" />
       <div class="launch-meter">
         <div class="launch-track" role="progressbar" aria-label="远征加载进度" :aria-valuenow="loading.percent">
           <i :style="{ width: loading.percent + '%' }" />
@@ -230,13 +218,13 @@ async function confirmAbandon(serial: number) {
         <strong>{{ loading.percent }}%</strong>
       </div>
     </div>
-    <div v-else-if="view === 'home'" class="voyage-home">
+    <div v-else-if="view === 'home'" class="voyage-home seer-scroll">
       <MediaPreloadIndicator v-if="!hasLobby" persistent class="camp-preload" />
       <div :class="hasLobby ? 'camp-links' : 'toy-links'">
-        <router-link v-if="hasLobby" to="/" class="camp-exit" aria-label="返回大厅"
+        <router-link v-if="hasLobby" to="/" class="camp-exit seer-glass-surface" aria-label="返回大厅"
           ><ArrowLeft /><span>返回大厅</span></router-link
         >
-        <router-link v-if="hasLobby && !isStaticMode && !debug" to="/account?returnTo=expedition" class="camp-exit">
+        <router-link v-if="hasLobby && !isStaticMode && !debug" to="/account?returnTo=expedition" class="camp-exit seer-glass-surface">
           {{ isAccount ? '我的账号' : '登录' }}
         </router-link>
         <CloudArchive
@@ -264,13 +252,13 @@ async function confirmAbandon(serial: number) {
         <span>斗鸡场<small>限时公演</small></span>
       </button>
       <h1>
-        <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+        <img src="@/assets/expedition/expedition.webp" alt="阿卡迪亚远征" />
         <small class="camp-version">v{{ version }}</small>
       </h1>
       <div class="camp-menu">
         <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
           <li v-for="{ run } in slots" :key="run.serial">
-            <button class="resume" :disabled="busy" @click="resume(run.serial)">
+            <SeerButton variant="glass" class="resume exp-action" :disabled="busy" @click="resume(run.serial)">
               <span
                 >远征 {{ run.serial + 1
                 }}<small class="slot-time"
@@ -284,26 +272,27 @@ async function confirmAbandon(serial: number) {
               <span class="track" aria-hidden="true"
                 ><i :style="{ width: Math.min(100, (run.wins / standardLength) * 100) + '%' }"
               /></span>
-            </button>
-            <button :aria-label="`放弃远征 ${run.serial + 1}`" :disabled="busy" @click="confirmAbandon(run.serial)">
+            </SeerButton>
+            <SeerButton variant="glass" class="exp-action" :aria-label="`放弃远征 ${run.serial + 1}`" :disabled="busy" @click="confirmAbandon(run.serial)">
               放弃
-            </button>
+            </SeerButton>
           </li>
         </ul>
         <div class="depart-actions">
-          <button
+          <SeerButton
             v-if="slots.length < expeditionSaveLimit"
             class="start"
-            :class="{ go: !slots.length }"
+            :variant="slots.length ? 'outline' : 'reflect'"
+            :tone="slots.length ? 'cyan' : 'gold'"
             :disabled="busy"
             @click="view = 'party'"
           >
             组建队伍 <ArrowRightBold aria-hidden="true" />
-          </button>
-          <button :disabled="busy" @click="view = 'hatchery'">
+          </SeerButton>
+          <SeerButton variant="reflect" :disabled="busy" @click="view = 'hatchery'">
             精元扭蛋机
             <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
-          </button>
+          </SeerButton>
         </div>
         <SupportButton expedition />
       </div>
@@ -360,18 +349,14 @@ async function confirmAbandon(serial: number) {
   display: none;
 }
 .launch {
-  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  isolation: isolate;
   gap: 9cqh;
-  background: radial-gradient(ellipse at 50% 85%, #389dc0, #10446b 43%, #06162f 90%);
-}
-.ridge {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 42%;
-  z-index: -1;
+  text-align: center;
 }
 .launch img {
   width: min(82cqw, 86cqh, 560px);
@@ -444,6 +429,11 @@ async function confirmAbandon(serial: number) {
   z-index: 5;
 }
 .camp-exit,
+button.exp-action {
+  font-family: var(--battle-title);
+  font-synthesis: none;
+}
+.camp-exit,
 .voyage-home button.start {
   display: inline-flex;
   align-items: center;
@@ -456,11 +446,6 @@ async function confirmAbandon(serial: number) {
   left: var(--camp-side);
   padding: 8px 12px;
   min-height: 44px;
-  font-weight: 700;
-  background: #091c36cf;
-  border: 1px solid #81a8c8;
-  border-radius: 9px;
-  color: #fff;
   text-decoration: none;
 }
 .camp-tools {
@@ -519,7 +504,6 @@ async function confirmAbandon(serial: number) {
 }
 .voyage-home :deep(.camp-guide) {
   padding-inline: 10px;
-  background: #091c36cf;
 }
 .toy-links {
   display: contents;
@@ -552,9 +536,7 @@ async function confirmAbandon(serial: number) {
     font-size: 14px;
   }
 }
-.camp-exit:hover {
-  background: #133555;
-}
+
 .camp-exit:focus-visible {
   outline: 3px solid var(--battle-gold);
 }
@@ -650,7 +632,6 @@ async function confirmAbandon(serial: number) {
   background: var(--battle-cyan);
 }
 .camp-menu .resume + button {
-  background: #091c36e6;
   font-size: 14px;
 }
 .depart-actions {

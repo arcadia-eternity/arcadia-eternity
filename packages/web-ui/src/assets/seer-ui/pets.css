@@ -1,0 +1,264 @@
+/* Pet bag: companion icon and socket rings. */
+.seer-pet-icon {
+  width: 32px;
+  aspect-ratio: 1;
+  background: url('../icons/seer-pet.svg') center / contain no-repeat;
+}
+
+.seer-socket {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  color: #15ebf0;
+  flex: none;
+  border-radius: 50%;
+  width: 3em;
+  aspect-ratio: 1;
+  background: #020c1b;
+  box-shadow:
+    inset 0 0 0 1px #145c71,
+    inset 0 0 9px #000;
+}
+.seer-socket::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: repeating-conic-gradient(transparent 0 6deg, currentColor 7deg 54deg, transparent 55deg 60deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+}
+.seer-socket.charged {
+  color: #43fff9;
+  background: radial-gradient(#6c398e, #371458 53%, #0b1936 73%);
+  box-shadow:
+    inset 0 0 12px #d84bff,
+    0 0 9px #18deed99;
+}
+.seer-bag-skill {
+  --edge: #34dce8;
+  --notch: 12px;
+  display: block;
+  position: relative;
+  min-width: 0;
+  padding: 0.75em;
+  text-align: left;
+  color: var(--seer-text);
+  border: 1px solid color-mix(in srgb, var(--edge) 43%, #051923);
+  border-radius: 2px;
+  background:
+    linear-gradient(135deg, var(--edge) 0 4px, transparent 4.5px 8px, var(--edge) 8.5px 10px, transparent 10.5px) left
+      top / var(--notch) var(--notch),
+    linear-gradient(-45deg, var(--edge) 0 4px, transparent 4.5px 8px, var(--edge) 8.5px 10px, transparent 10.5px) right
+      bottom / var(--notch) var(--notch),
+    linear-gradient(
+        90deg,
+        var(--edge) 58%,
+        transparent 58% 67%,
+        var(--edge) 67% 80%,
+        transparent 80% 88%,
+        var(--edge) 88%
+      )
+      var(--notch) top / 40px 1px,
+    linear-gradient(var(--edge) 0 0) right var(--notch) bottom / 35px 1px,
+    #03121f;
+  background-repeat: no-repeat;
+  overflow-wrap: anywhere;
+}
+.seer-bag-skill.critical {
+  --edge: #ffd743;
+  background-color: #0b111e;
+}
+@media (hover: hover) {
+  button.seer-bag-skill:enabled:hover {
+    border-color: var(--edge);
+    box-shadow: inset 0 0 12px #25e7ff35;
+  }
+}
+button.seer-bag-skill:focus-visible:enabled {
+  border-color: var(--edge);
+  box-shadow: inset 0 0 12px #25e7ff35;
+}
+button.seer-bag-skill[aria-pressed='true']:enabled {
+  --edge: #ffe36d;
+  border-color: var(--edge);
+  box-shadow: inset 0 0 14px #e7a52055;
+}
+.seer-bag-skill .skill-facts {
+  gap: 0.36em;
+}
+.selection .seer-bag-skill .skill-facts > strong {
+  font: 1.18em/1.2 var(--seer-title);
+  color: var(--edge);
+}
+.seer-bag-skill .skill-facts .badge {
+  width: 2.6em;
+  height: 2.6em;
+  margin: 0;
+  background: #031524;
+  border: 1px solid #2d7889;
+}
+.seer-bag-skill .badge .element-icon {
+  max-width: 2em;
+  max-height: 2em;
+  min-height: 0 !important;
+}
+.seer-bag-skill .skill-tags {
+  font-size: 0.88em;
+  color: var(--seer-sub);
+}
+.seer-bag-skill .skill-metrics {
+  border-block: 1px solid #104056;
+  padding-block: 0.32em;
+  font-size: 0.9em;
+  gap: 0.2em 0.55em;
+}
+.seer-bag-skill .skill-facts .skill-metrics > span {
+  background: none;
+  border: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+.seer-bag-skill .content-description {
+  font-size: 0.93em;
+}
+
+/* PetDictionary: missing portraits and sealed items use different artwork. */
+span.seer-unknown-pet,
+.seer-locked-item {
+  display: inline-block;
+  width: 2em;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
+}
+.seer-unknown-pet {
+  background: url('../icons/seer-unknown-pet.svg') center / contain no-repeat;
+}
+.seer-locked-item {
+  background-image: url('../icons/seer-locked-item.png');
+}
+.seer-digits {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.06em;
+  gap: 0.04em;
+}
+.seer-digits > img {
+  height: 0.9em;
+  width: auto;
+  flex: none;
+}
+
+.seer-gender-icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  object-fit: contain;
+  vertical-align: -0.19em;
+}
+
+.seer-catalog {
+  color: var(--seer-text);
+  background-color: var(--seer-ink);
+  font-family: var(--seer-body);
+}
+.seer-catalog .dex-profile {
+  padding: 18px;
+}
+.seer-catalog :is(h1, h2) {
+  font-family: var(--seer-title);
+  font-weight: normal;
+  color: var(--seer-light);
+}
+.seer-catalog h2:not(.seer-title) {
+  color: var(--seer-gold);
+}
+
+/* Training instruments and editable skill dossier. */
+.seer-training-budget {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+  min-width: 108px;
+  color: var(--seer-sub);
+  font: 12px/1.2 var(--seer-body);
+  text-align: right;
+}
+.seer-training-budget b {
+  font: 17px/1 var(--seer-number);
+  color: var(--seer-gold);
+}
+.seer-training-budget .seer-progress {
+  color: var(--seer-green);
+  height: 7px;
+}
+.seer-training-budget.exceeded b,
+.seer-training-budget.exceeded .seer-progress {
+  color: var(--seer-red);
+}
+.seer-stat-grid {
+  min-width: 0;
+  overflow: hidden;
+}
+.seer-stat-grid .stat-title {
+  background: linear-gradient(#173746, #071829);
+  color: var(--seer-cyan);
+}
+.seer-move-summary {
+  display: block;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.seer-loadout-card {
+  padding: 9px 10px 10px;
+}
+.seer-loadout-card .seer-loadout-caption {
+  color: var(--seer-sub);
+  line-height: 1.4;
+}
+.seer-loadout-card .seer-field-clear {
+  position: absolute;
+  inset: -1px -1px auto auto;
+  width: 24px;
+  transform: translate(50%, -50%);
+  z-index: 1;
+}
+.seer-loadout-card.critical .seer-loadout-caption {
+  color: var(--seer-gold);
+}
+.seer-loadout-card .seer-combobox .el-select__selected-item:not(.is-transparent) {
+  font-family: var(--seer-title);
+}
+.seer-loadout-card.critical .seer-combobox .el-select__selected-item:not(.is-transparent) {
+  color: var(--seer-gold);
+}
+.seer-move-metrics {
+  display: grid;
+  grid-template-columns: 18px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 6px;
+  margin-bottom: 4px;
+  padding-block: 4px;
+  border-block: 1px solid #16394c;
+  font: 12px/1.35 var(--seer-body);
+  color: var(--seer-sub);
+}
+.seer-move-metrics--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.seer-move-metrics span {
+  white-space: normal;
+  text-align: center;
+}
+.seer-move-metrics b {
+  display: inline;
+  color: var(--seer-text);
+  font: 600 14px/1.2 var(--seer-body);
+  font-variant-numeric: tabular-nums;
+}

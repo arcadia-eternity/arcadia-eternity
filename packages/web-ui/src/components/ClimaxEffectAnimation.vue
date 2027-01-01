@@ -23,13 +23,13 @@
 import { ref, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 // 导入所有 climax_effect 图片
-import climaxEffect90 from '@/assets/images/climax_effect/90.png'
-import climaxEffect91 from '@/assets/images/climax_effect/91.png'
-import climaxEffect92 from '@/assets/images/climax_effect/92.png'
-import climaxEffect93 from '@/assets/images/climax_effect/93.png'
-import climaxEffect94 from '@/assets/images/climax_effect/94.png'
-import climaxEffect95 from '@/assets/images/climax_effect/95.png'
-import climaxEffect96 from '@/assets/images/climax_effect/96.png'
+import climaxEffect90 from '@/assets/battle/effects/climax/90.png'
+import climaxEffect91 from '@/assets/battle/effects/climax/91.png'
+import climaxEffect92 from '@/assets/battle/effects/climax/92.png'
+import climaxEffect93 from '@/assets/battle/effects/climax/93.png'
+import climaxEffect94 from '@/assets/battle/effects/climax/94.png'
+import climaxEffect95 from '@/assets/battle/effects/climax/95.png'
+import climaxEffect96 from '@/assets/battle/effects/climax/96.png'
 
 // 创建图片映射
 const climaxEffectImages: Record<number, string> = {

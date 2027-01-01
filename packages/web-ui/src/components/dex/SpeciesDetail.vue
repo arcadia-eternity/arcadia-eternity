@@ -1,11 +1,11 @@
 <template>
-  <div class="min-h-full bg-slate-50 px-3 py-5 sm:px-6 sm:py-8">
+  <div class="seer-catalog seer-scan min-h-full px-3 py-5 sm:px-6 sm:py-8">
     <div class="max-w-6xl mx-auto">
       <DexBackLink tab="species" />
 
       <!-- 加载状态 -->
       <div v-if="loading" class="text-center py-16">
-        <div class="text-gray-800 text-lg">加载中...</div>
+        <div class="text-(--seer-text) text-lg">加载中...</div>
       </div>
 
       <!-- 错误状态 -->
@@ -16,11 +16,11 @@
       <!-- 精灵详情 -->
       <div v-else-if="species" class="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <!-- 精灵头部信息 -->
-        <div class="min-w-0 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-4 lg:sticky lg:top-4">
+        <div class="min-w-0 space-y-3 seer-window seer-window--metal dex-profile p-4 lg:sticky lg:top-4">
           <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-2xl font-bold text-gray-800">{{ getSpeciesName() }}</h1>
-            <span class="text-sm text-gray-500">#{{ String(species.num).padStart(3, '0') }}</span>
-            <span class="ml-auto inline-flex items-center gap-1 text-gray-600">
+            <h1 class="text-2xl font-bold text-(--seer-text)">{{ getSpeciesName() }}</h1>
+            <span class="text-sm text-(--seer-sub)">#{{ String(species.num).padStart(3, '0') }}</span>
+            <span class="ml-auto inline-flex items-center gap-1 text-(--seer-sub)">
               <ElementIcon
                 v-for="kind in effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements)"
                 :key="kind"
@@ -30,19 +30,9 @@
               {{ getElementName() }}
             </span>
           </div>
-          <label v-if="skinOptions.length" class="flex items-center gap-3 text-sm text-slate-700">
-            皮肤
-            <select
-              v-model="skinKey"
-              class="min-w-0 flex-1 rounded-md border border-teal-200 bg-white px-2 py-2 focus:outline-teal-600"
-            >
-              <option value="">默认皮肤</option>
-              <option v-for="{ skin } in skinOptions" :key="skin.key" :value="skin.key">{{ skin.name }}</option>
-            </select>
-          </label>
-          <SkinPreview :species="species" :skin="previewSkin" />
+          <SpeciesPreview :species="species" />
           <ContentDescription
-            class="text-sm leading-relaxed text-slate-700 empty:hidden"
+            class="text-sm leading-relaxed text-(--seer-text) empty:hidden"
             namespace="species"
             :content-id="species.id"
             :context="{ species }"
@@ -52,22 +42,18 @@
 
         <div class="min-w-0 space-y-4">
           <!-- 种族值 -->
-          <div class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">
+          <div class="seer-inset p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-(--seer-text) mb-4">
               {{ i18next.t('dex.speciesDetail.stats', { ns: 'webui' }) }}
-              <span class="ml-2 text-sm font-medium text-teal-800">合计 {{ statTotal }}</span>
+              <span class="ml-2 text-sm font-medium text-(--seer-cyan)">合计 {{ statTotal }}</span>
             </h2>
             <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <div
-                v-for="(value, stat) in species.baseStats"
-                :key="stat"
-                class="bg-white border border-gray-200 rounded-lg p-3"
-              >
-                <div class="text-gray-600 text-sm">{{ getStatName(stat) }}</div>
-                <div class="text-gray-800 font-bold text-lg">{{ value }}</div>
-                <div aria-hidden="true" class="mt-1 h-1 rounded bg-slate-100">
+              <div v-for="(value, stat) in species.baseStats" :key="stat" class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm">{{ getStatName(stat) }}</div>
+                <div class="text-(--seer-text) font-bold text-lg">{{ value }}</div>
+                <div aria-hidden="true" class="mt-1 h-1 rounded bg-(--seer-rule)">
                   <div
-                    class="h-full rounded bg-teal-600"
+                    class="h-full rounded bg-(--seer-green)"
                     :style="{ width: `${(Math.max(0, value) / statPeak) * 100}%` }"
                   />
                 </div>
@@ -76,29 +62,30 @@
           </div>
 
           <!-- 物理特征 -->
-          <div class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">物理特征</h2>
+          <div class="seer-inset p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-(--seer-text) mb-4">物理特征</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <!-- 性别比例 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm mb-2">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm mb-2">
                   {{ i18next.t('dex.speciesDetail.genderRatio', { ns: 'webui' }) }}
                 </div>
                 <div v-if="genderPercent" class="space-y-1">
                   <div class="flex items-center space-x-2">
-                    <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
-                    <span class="text-gray-800"
+                    <GenderIcon :gender="Gender.Male" aria-hidden="true" />
+                    <span class="text-(--seer-text)"
                       >{{ i18next.t('dex.speciesDetail.male', { ns: 'webui' }) }}: {{ genderPercent[1] }}%</span
                     >
                   </div>
                   <div class="flex items-center space-x-2">
-                    <div class="w-3 h-3 bg-pink-500 rounded-full"></div>
-                    <span class="text-gray-800"
+                    <GenderIcon :gender="Gender.Female" aria-hidden="true" />
+                    <span class="text-(--seer-text)"
                       >{{ i18next.t('dex.speciesDetail.female', { ns: 'webui' }) }}: {{ genderPercent[0] }}%</span
                     >
                   </div>
                 </div>
-                <div v-else class="text-gray-600">
+                <div v-else class="text-(--seer-sub)">
+                  <GenderIcon v-if="species.genderRatio !== 'Fusion'" :gender="Gender.NoGender" aria-hidden="true" />
                   {{
                     i18next.t(
                       species?.genderRatio === 'Fusion' ? 'dex.speciesDetail.fusion' : 'dex.speciesDetail.genderless',
@@ -109,22 +96,22 @@
               </div>
 
               <!-- 身高范围 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm mb-2">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm mb-2">
                   {{ i18next.t('dex.speciesDetail.heightRange', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800">
+                <div class="text-(--seer-text)">
                   {{ species.heightRange[0] }} - {{ species.heightRange[1] }}
                   {{ i18next.t('dex.speciesDetail.cm', { ns: 'webui' }) }}
                 </div>
               </div>
 
               <!-- 体重范围 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm mb-2">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm mb-2">
                   {{ i18next.t('dex.speciesDetail.weightRange', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800">
+                <div class="text-(--seer-text)">
                   {{ species.weightRange[0] }} - {{ species.weightRange[1] }}
                   {{ i18next.t('dex.speciesDetail.kg', { ns: 'webui' }) }}
                 </div>
@@ -132,30 +119,29 @@
             </div>
           </div>
 
-          <section
-            v-for="group in skillGroups"
-            :key="group.title"
-            class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6"
-          >
+          <section v-for="group in skillGroups" :key="group.title" class="seer-inset p-4 sm:p-6">
             <h2 class="mb-3 text-xl font-bold">{{ group.title }}</h2>
             <article
               v-for="entry in group.entries"
               :key="`${entry.id}-${entry.level}-${entry.hidden}`"
-              class="border-b border-slate-200 py-3 last:border-b-0"
+              class="border-b border-(--seer-rule) py-3 last:border-b-0"
             >
               <RouterLink
                 :to="{ name: 'SkillDetail', params: { id: entry.id }, query: route.query }"
-                class="inline-flex items-center gap-2 font-semibold text-teal-800 hover:underline"
+                class="inline-flex items-center gap-2 font-semibold text-(--seer-cyan) hover:underline"
               >
-                <span v-if="entry.level !== undefined" class="text-sm font-normal tabular-nums text-slate-600"
+                <span v-if="entry.level !== undefined" class="text-sm font-normal tabular-nums text-(--seer-sub)"
                   >Lv.{{ entry.level }}</span
                 >
                 {{ getSkillName(entry.id) }}
-                <span v-if="entry.hidden" class="rounded bg-purple-100 px-2 text-xs text-purple-800">隐藏</span>
+                <span v-if="entry.hidden" class="rounded seer-inset px-2 text-xs text-purple-300">隐藏</span>
                 <ChevronRightIcon class="size-4" />
               </RouterLink>
-              <div v-if="entry.skill" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                <span class="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1">
+              <div
+                v-if="entry.skill"
+                class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--seer-sub)"
+              >
+                <span class="inline-flex items-center gap-1 rounded bg-(--seer-rule) px-2 py-1">
                   <ElementIcon :element="entry.skill.element" :size="16" aria-hidden="true" />
                   {{
                     gameplayName('element', entry.skill.element, gameDataStore.getElement(entry.skill.element)?.name)
@@ -173,28 +159,24 @@
                 :content-id="entry.id"
                 :context="{ skill: entry.skill }"
                 :fallback="i18next.t(`${entry.id}.description`, { ns: 'skill', nsSeparator: false, defaultValue: '' })"
-                class="mt-2 text-sm leading-relaxed text-slate-700 empty:hidden"
+                class="mt-2 text-sm leading-relaxed text-(--seer-text) empty:hidden"
               />
             </article>
-            <p v-if="!group.entries.length" class="text-sm text-slate-600">无可学习技能</p>
+            <p v-if="!group.entries.length" class="text-sm text-(--seer-sub)">无可学习技能</p>
           </section>
 
           <!-- 特性和纹章 -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section
-              v-for="group in markGroups"
-              :key="group.key"
-              class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6"
-            >
+            <section v-for="group in markGroups" :key="group.key" class="seer-inset p-4 sm:p-6">
               <h2 class="mb-4 text-xl font-bold">{{ i18next.t(`dex.speciesDetail.${group.key}`, { ns: 'webui' }) }}</h2>
               <div v-for="id in group.ids" :key="id" class="mb-3 last:mb-0">
                 <RouterLink
                   :to="{ name: 'MarkDetail', params: { id }, query: route.query }"
-                  class="font-semibold text-teal-800 hover:underline"
+                  class="font-semibold text-(--seer-cyan) hover:underline"
                   >{{ getMarkName(id) }}</RouterLink
                 >
                 <ContentDescription
-                  class="mt-1 text-sm leading-relaxed text-slate-600 empty:hidden"
+                  class="mt-1 text-sm leading-relaxed text-(--seer-sub) empty:hidden"
                   namespace="mark"
                   :content-id="id"
                   :context="{ mark: gameDataStore.marks.byId[id] }"
@@ -207,7 +189,7 @@
                   "
                 />
               </div>
-              <p v-if="!group.ids.length" class="text-sm text-slate-600">无</p>
+              <p v-if="!group.ids.length" class="text-sm text-(--seer-sub)">无</p>
             </section>
           </div>
         </div>
@@ -217,16 +199,17 @@
 </template>
 
 <script setup lang="ts">
+import GenderIcon from '@/components/GenderIcon.vue'
+import { Gender } from '@arcadia-eternity/const'
+import SpeciesPreview from './SpeciesPreview.vue'
 import { effectiveElements } from '@arcadia-eternity/const'
 import DexBackLink from './DexBackLink.vue'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
-import SkinPreview from '@/components/team/SkinPreview.vue'
-import { skinsForSpecies } from '@/services/skins'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { ChevronRightIcon } from '@heroicons/vue/24/outline'
 
@@ -241,13 +224,6 @@ const species = computed(() => {
   const id = route.params.id as string
   return gameDataStore.species.byId[id] || null
 })
-const skinKey = ref('')
-const skinOptions = computed(() => (species.value ? skinsForSpecies(species.value.id, { includeForms: true }) : []))
-const previewSkin = computed(() => skinOptions.value.find(({ skin }) => skin.key === skinKey.value)?.skin)
-watch(species, () => {
-  skinKey.value = ''
-})
-
 function getSpeciesName(): string {
   if (!species.value) return ''
   try {

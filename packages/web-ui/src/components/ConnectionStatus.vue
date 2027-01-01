@@ -1,6 +1,6 @@
 <template>
   <div class="connection-status">
-    <el-button
+    <SeerButton
       class="connection-trigger"
       :title="statusDetail"
       :aria-label="statusDetail + '，连接设置'"
@@ -9,42 +9,57 @@
       @click="showDialog = true"
     >
       <span class="connection-label">{{ statusText }}</span>
-    </el-button>
-    <!-- The navigation's backdrop filter contains fixed-position descendants. -->
-    <el-dialog v-model="showDialog" title="服务器连接" width="min(440px, 94vw)" append-to-body>
+    </SeerButton>
+    <SeerDialog
+      v-if="showDialog"
+      title="服务器连接"
+      close-label="关闭连接设置"
+      style="--seer-dialog-width: 440px"
+      @close="showDialog = false"
+    >
       <div class="space-y-4">
         <p role="status">{{ statusDetail }}</p>
         <p v-if="!battleClientStore.isConnected" class="text-sm break-all">
           准备连接：{{ battleClientStore.serverUrl }}
         </p>
-        <el-switch v-if="!settings.isLocalMode" v-model="settings.autoConnect" active-text="进入联机页面时自动连接" />
-        <p v-if="error || battleClientStore.connectionError" role="alert" class="text-sm text-red-600">
+        <label v-if="!settings.isLocalMode" class="seer-field">
+          进入联机页面时自动连接
+          <input v-model="settings.autoConnect" type="checkbox" class="seer-switch" />
+        </label>
+        <p v-if="error || battleClientStore.connectionError" role="alert" class="text-sm text-red-300">
           {{ error || battleClientStore.connectionError }}
         </p>
-        <ClientUpdateButton v-if="battleClientStore.clientUpdateRequired && $route.name !== 'Battle'" />
+        <ClientUpdateButton
+          v-if="battleClientStore.clientUpdateRequired && $route.name !== 'Battle'"
+          @update-available="showDialog = false"
+        />
         <p v-if="battleClientStore.isConnected" class="text-sm">
           在线玩家：{{ serverStateStore.serverState.onlinePlayers }} · 房间：{{ serverStateStore.serverState.rooms }}
         </p>
       </div>
       <template #footer>
-        <RouterLink to="/servers" class="mr-4 text-blue-600" @click="showDialog = false">
+        <RouterLink to="/servers" class="seer-btn seer-btn--clear" @click="showDialog = false">
           {{ canSelectBackend() ? '切换服务器' : '服务器详情' }}
         </RouterLink>
-        <el-button @click="showDialog = false">关闭</el-button>
-        <el-button
+        <SeerButton variant="reflect" @click="showDialog = false">关闭</SeerButton>
+        <SeerButton
           v-if="!battleClientStore.isConnected"
-          type="primary"
-          :loading="busy"
+          variant="reflect"
+          tone="gold"
+          :aria-busy="busy"
           :disabled="busy || !battleClientStore.initComplete"
           @click="connect"
-          >{{ error || battleClientStore.connectionError ? '重试连接' : '连接服务器' }}</el-button
         >
+          {{ busy ? statusText : error || battleClientStore.connectionError ? '重试连接' : '连接服务器' }}
+        </SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import SeerDialog from './SeerDialog.vue'
 import ClientUpdateButton from '@/features/servers/ClientUpdateButton.vue'
 import { computed, ref } from 'vue'
 import { canSelectBackend } from '@/bootstrap/deployment'

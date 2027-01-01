@@ -42,7 +42,8 @@ vi.mock('@/stores/matchmaking', () => ({ useMatchmakingStore: () => ({ waiting: 
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => battleClient }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ invalidationReason: null }) }))
 vi.mock('@/utils/env', () => ({ isDesktop: false }))
-vi.mock('element-plus', () => ({
+vi.mock('element-plus', async importOriginal => ({
+  ...(await importOriginal<typeof import('element-plus')>()),
   ElMessage: { error: vi.fn(), success: vi.fn() },
   ElMessageBox: { confirm: (...args: unknown[]) => confirmSwitch(...args) },
 }))
@@ -94,7 +95,7 @@ const stubs = {
     emits: ['click'],
     template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  ElDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' },
+  SeerDialog: { template: '<div><slot /><slot name="footer" /></div>' },
   ElForm: { template: '<div><slot /></div>' },
   ElFormItem: { template: '<label><slot /></label>' },
   ElRadioGroup: defineComponent({
@@ -279,15 +280,15 @@ it('allows a local environment for P2P when the server only publishes server-hos
     .setValue(true)
   const select = page.get('[data-testid="room-environment-select"]')
   const create = page.get('[data-testid="confirm-create-private-room-button"]')
-  expect(select.findAll('option').map(option => option.text())).toEqual(['导入环境…'])
+  expect(select.findAll('option:not([hidden])').map(option => option.text())).toEqual(['导入环境…'])
   expect(create.attributes('disabled')).toBeDefined()
   const picker = page.getComponent({ name: 'PersonalEnvironmentPicker' })
   picker.vm.$emit('choices', [
     { id: 'cup', key: 'browser/cup', source: '此浏览器', name: '本地杯赛', environmentVersion: 'cup-v1' },
   ])
   await flushPromises()
-  expect(select.attributes('placeholder')).toBe('选择对战环境')
-  expect(select.findAll('option').map(option => option.text())).toEqual(['本地杯赛', '导入环境…'])
+  expect(select.get('option[hidden]').text()).toBe('选择对战环境')
+  expect(select.findAll('option:not([hidden])').map(option => option.text())).toEqual(['本地杯赛', '导入环境…'])
   await select.setValue('version/cup-v1')
   expect(picker.props('selection')).toBe('browser/cup')
   expect(create.attributes('disabled')).toBeDefined()
@@ -356,7 +357,7 @@ it('groups equal versions and keeps distinct versions selectable under the same 
   ])
   await flushPromises()
   const select = page.get('[data-testid="room-environment-select"]')
-  expect(select.findAll('option').map(item => item.text())).toEqual([
+  expect(select.findAll('option:not([hidden])').map(item => item.text())).toEqual([
     '杯赛 · version-one（服务器默认）',
     '杯赛 · version-two',
     '导入环境…',

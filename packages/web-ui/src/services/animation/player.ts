@@ -1,6 +1,6 @@
 import { traceSwfPlaybackError, trackSwfLoad } from '../diagnostics'
 import { createSwfPlayer } from '../swf/adapter'
-import { flashBattleTransform, layoutSwfBattleLayer } from './seerLayout'
+import { flashBattleTransform, framePlayerTransform, layoutSwfBattleLayer } from './seerLayout'
 import { loadMedia, readAnimationBytes, type MediaSource } from '../mediaLoader'
 import { readSwfContainer } from '../swf/assets'
 import { SWF_STATES, type SwfBounds } from '../swf/protocol'
@@ -70,7 +70,8 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
           : await loadMedia('swf', source, signal, 'deferred')
         signal.throwIfAborted()
         progress.starting()
-        supported = await player.load(bytes)
+        const battleMovie = renderer === 'seer2-swf' && !input.preview
+        supported = await player.load(battleMovie ? { ...bytes, moviePlacement: framePlayerTransform } : bytes)
         if (!supported.length) throw Error('动画缺少可用动作')
         if (timeline && actions?.待机) await player.setState('待机', undefined, actions.待机)
         const extra = SWF_STATES.filter(state => {

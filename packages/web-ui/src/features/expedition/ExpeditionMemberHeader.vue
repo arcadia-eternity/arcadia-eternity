@@ -5,8 +5,8 @@ import { experienceProgress, type Member } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { gameplayName } from '@/i18n/environment'
-import { genderLabels } from './labels'
+import { elementName } from './labels'
+import GenderIcon from '@/components/GenderIcon.vue'
 import { memberHpLabel } from './memberHp'
 
 const props = defineProps<{ member: Member; status?: string; fusion?: boolean }>()
@@ -21,20 +21,20 @@ const species = computed(() => data.getSpecies(props.member.species))
     <div>
       <div class="name">
         <span v-if="status" class="status">{{ status }}</span><strong>{{ member.name }}</strong>
-        <span>{{ genderLabels[member.gender].name }}</span>
+        <GenderIcon :gender="member.gender" />
       </div>
       <div class="facts">
         <template v-if="species">
           <template v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)" :key="kind"
             ><ElementIcon :element="kind" :size="17" aria-hidden="true" />
-            <span>{{ gameplayName('element', kind, data.getElement(kind)?.name) }}</span></template
+            <span>{{ elementName(kind, data) }}</span></template
           >
         </template>
         <span>Lv.{{ member.level }}</span>
         <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
       </div>
       <div v-if="xp?.required" class="exp">
-        <progress aria-label="升级经验" :value="xp.current" :max="xp.required" />
+        <progress class="seer-progress" aria-label="升级经验" :value="xp.current" :max="xp.required" />
         <span>经验 {{ xp.current }} / {{ xp.required }}</span>
       </div>
     </div>
@@ -59,7 +59,6 @@ const species = computed(() => data.getSpecies(props.member.species))
 .exp progress {
   width: 6rem;
   height: 0.55rem;
-  accent-color: #73daca;
 }
 .portrait {
   width: 3.75rem;
@@ -77,13 +76,19 @@ const species = computed(() => data.getSpecies(props.member.species))
   gap: 0.25rem 0.5rem;
 }
 .name strong {
-  font-size: 1.15rem;
+  color: var(--seer-light);
+  font: 1.38rem/1.2 var(--seer-title);
+  text-shadow: 0 2px #001628;
 }
 .facts {
-  color: #c4d9e7;
+  color: var(--seer-text);
+}
+.facts > span:last-child {
+  color: #bdf65d;
 }
 .status {
   font-size: 0.85rem;
-  color: #9cd4ff;
+  font-family: var(--seer-title);
+  color: var(--seer-gold);
 }
 </style>

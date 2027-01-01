@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { selectedSkin } from '@/services/skins'
-import unknownPet from '@/assets/images/unknown-pet.svg'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
@@ -31,7 +30,7 @@ const petIconUrl = computed(() =>
     ? override.value
     : typeof props.species?.presentation?.icon === 'string'
       ? officialAssetUrl(props.species.presentation.icon)
-      : unknownPet,
+      : undefined,
 )
 
 const { url: sourceUrl, error: sourceError } = useMediaImage(
@@ -39,6 +38,7 @@ const { url: sourceUrl, error: sourceError } = useMediaImage(
   () => !props.isUnknown,
 )
 const effectiveUrl = ref(sourceUrl.value)
+const placeholder = computed(() => props.isUnknown || imageFailed.value || !petIconUrl.value)
 
 function checkImage() {
   // 如果明确标记为未知，直接使用未知图标
@@ -77,27 +77,12 @@ watch(() => props.isUnknown, checkImage)
 
 <template>
   <div
-    :style="{ backgroundImage: isUnknown || imageFailed ? undefined : `url(${effectiveUrl})` }"
+    :style="{ backgroundImage: placeholder ? undefined : `url(${effectiveUrl})` }"
     :aria-label="`Pet icon ${id}`"
     role="img"
     class="pet-icon"
-    :class="{ reverse: reverse }"
-  >
-    <svg v-if="isUnknown || imageFailed" viewBox="0 0 80 80" aria-hidden="true" class="pet-icon__unknown">
-      <path
-        d="M40 3 73 21v38L40 77 7 59V21Z"
-        fill="var(--battle-panel, #0c1b2a)"
-        stroke="var(--battle-line, #365368)"
-      />
-      <path
-        d="M28 27q12-15 24 0t-12 18v8m0 5v4"
-        fill="none"
-        stroke="var(--battle-muted, #a3bac9)"
-        stroke-width="4"
-        stroke-linecap="round"
-      />
-    </svg>
-  </div>
+    :class="{ reverse, 'seer-unknown-pet': placeholder }"
+  />
 </template>
 
 <style scoped>
@@ -105,11 +90,6 @@ watch(() => props.isUnknown, checkImage)
   background-size: contain;
   background-position: center;
   background-repeat: no-repeat;
-}
-
-.pet-icon__unknown {
-  width: 100%;
-  height: 100%;
 }
 
 .pet-icon.reverse {

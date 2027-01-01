@@ -1,4 +1,4 @@
-import { battleUiUrl, loadMedia } from './mediaLoader'
+import { battleUiOverride, loadMedia } from './mediaLoader'
 
 const roles = [
   ...Array.from({ length: 10 }, (_, digit) => 'digit:' + digit),
@@ -24,7 +24,7 @@ export function createBattleFeedbackArtwork() {
     release()
     const controller = new AbortController()
     attempt = controller
-    const sources = roles.map(role => [role, battleUiUrl(role)] as const)
+    const sources = roles.map(role => [role, battleUiOverride(role)] as const).filter(([, url]) => url)
     const images = new Map<string, HTMLImageElement>()
     controller.signal.addEventListener(
       'abort',

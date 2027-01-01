@@ -8,7 +8,7 @@ it('projects SWF hit spacing and artwork at the same scale and keeps the native 
   expect(swf.position.x + 600 * flashBattleTransform.scale).toBeCloseTo(1600 - swf.position.x)
   expect(swf.position.y).toBe(450)
   expect(spine.pixelsPerUnitX).toBeCloseTo(104.167)
-  expect(swf.pixelsPerUnitX).toBeCloseTo(1.17 * spine.pixelsPerUnitX)
+  expect(swf.pixelsPerUnitX).toBeCloseTo((1600 / 1200) * 100)
   expect(swf.pixelsPerUnitY).toBe(swf.pixelsPerUnitX)
   expect(flashBattleTransform).toEqual({ ...swf.position, scale: swf.pixelsPerUnitX / 100 })
 })

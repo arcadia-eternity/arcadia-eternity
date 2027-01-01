@@ -11,10 +11,7 @@ const index = computed(() => ({ name: 'Dex', query: { tab: props.tab, ...route.q
 </script>
 
 <template>
-  <RouterLink
-    :to="index"
-    class="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-teal-800 hover:underline"
-  >
+  <RouterLink :to="index" class="seer-tab mb-5 gap-2">
     <ArrowLeftIcon class="size-4" />{{ i18next.t('dex.backToDex', { ns: 'webui' }) }}
   </RouterLink>
 </template>

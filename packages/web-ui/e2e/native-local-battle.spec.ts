@@ -174,38 +174,50 @@ test('local training controls update the battle and override the AI action', asy
   await expect(opponent.getByText(chosenPet, { exact: true })).toBeVisible()
 })
 
-test('a heavy hit visibly pans even a square battle background', async ({ page }) => {
+test('a heavy hit visibly shakes the battle background and respects reduced motion', async ({ page }) => {
   test.setTimeout(60_000)
   await prepareLocalBattle(page)
   await page.goto('/local-battle')
   await page.getByPlaceholder('留空使用随机种子').fill('208')
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
-  const attack = page.getByTestId('skill-button').filter({ hasText: '奋力突破' })
   const backdrop = page.locator('.battle-stage__backdrop')
-  // Opposing heavy hits can cancel each other's final offset. Measure the visible pan during playback.
-  const pan = await backdrop.evaluateHandle(el => {
-    let peak = 0
-    const sample = () => {
-      const position = getComputedStyle(el).backgroundPositionX
-      peak = Math.max(peak, Number(position.match(/([\d.]+)px/)?.[1] ?? 0))
-      frame = requestAnimationFrame(sample)
-    }
-    let frame = requestAnimationFrame(sample)
-    return () => {
-      cancelAnimationFrame(frame)
-      return peak
-    }
-  })
-  for (let turn = 0; turn < 2; turn++) {
-    await attack.click()
-    await expect(attack).toBeDisabled()
-    await expect(attack).toBeEnabled()
-  }
-  expect(await pan.evaluate(stop => stop())).toBeGreaterThan(16)
+  const startSampling = () =>
+    backdrop.evaluateHandle(el => {
+      let peak = 0
+      const sample = () => {
+        const style = getComputedStyle(el)
+        const matrix = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform)
+        const pan = Number(style.backgroundPositionX.match(/([\d.]+)px/)?.[1] ?? 0)
+        peak = Math.max(peak, Math.hypot(matrix.m41, matrix.m42), pan)
+        frame = requestAnimationFrame(sample)
+      }
+      let frame = requestAnimationFrame(sample)
+      return () => {
+        cancelAnimationFrame(frame)
+        return peak
+      }
+    })
+  const ready = page.getByTestId('battle-actions-ready')
+  await expect(ready).toHaveAttribute('data-ready', 'true')
+  // Switch to the Water starter so a super-effective hit exceeds the 33% heavy-impact threshold.
+  await page.locator('.battle-roster--left').getByRole('button', { name: '迪兰特' }).click()
+  await expect(ready).toHaveAttribute('data-ready', 'false')
+  await expect(ready).toHaveAttribute('data-ready', 'true')
+  const attack = page.getByTestId('skill-button').filter({ hasNotText: '威力 0' }).first()
+  const standardMotion = await startSampling()
+  await attack.click()
+  await expect(ready).toHaveAttribute('data-ready', 'false')
+  await expect(ready).toHaveAttribute('data-ready', 'true')
+  expect(await standardMotion.evaluate(stop => stop())).toBeGreaterThan(4)
   await page.getByTestId('battle-command-dock').getByRole('button', { name: '游戏设置' }).click()
   await page.getByRole('combobox', { name: '动效模式' }).selectOption('reduced')
   await page.getByRole('button', { name: '关闭设置' }).click()
   await expect(backdrop).toHaveCSS('background-position-x', '50%')
+  const reducedMotion = await startSampling()
+  await attack.click()
+  await expect(ready).toHaveAttribute('data-ready', 'false')
+  await expect(ready).toHaveAttribute('data-ready', 'true')
+  expect(await reducedMotion.evaluate(stop => stop())).toBe(0)
 })
 
 async function expect120Battle(page: Page) {
@@ -307,7 +319,7 @@ for (const phase of ['team selection', 'skill playback'] as const) {
       await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'false')
     await page.getByRole('button', { name: '投降', exact: true }).click()
     await expect(page.getByTestId('battle-command-dock').getByTestId('surrender-button')).toBeDisabled()
-    await expect(page.getByRole('heading', { name: '失败...' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '战斗失败' })).toBeVisible()
   })
 }
 
@@ -320,7 +332,7 @@ test('the local team-selection preset confirms teams and enters the native battl
   await page
     .getByRole('heading', { name: '完整队伍', exact: true })
     .locator('..')
-    .getByText('休罗斯', { exact: true })
+    .getByRole('button', { name: /休罗斯/ })
     .click()
   await page.getByRole('button', { name: '确认', exact: true }).click()
   await expect(page.getByText('对战开始！', { exact: true })).toBeVisible()
@@ -328,7 +340,7 @@ test('the local team-selection preset confirms teams and enters the native battl
   expect(await runtimeFormat(page)).toBe('arcadia.battle.native.v4')
 })
 
-for (const [name, routePattern] of [['last damage digit', '**/damageNumber/9.png']] as const) {
+for (const [name, routePattern] of [['KO banner artwork', '**/battle-ko*.svg']] as const) {
   test(`waits for the ${name} before starting a cold battle`, async ({ page }) => {
     await prepareLocalBattle(page)
     const media = Promise.withResolvers<void>()

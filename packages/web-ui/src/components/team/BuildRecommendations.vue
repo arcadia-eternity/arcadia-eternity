@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref, watch } from 'vue'
 import { teamConstraintIssues } from '@arcadia-eternity/const'
 import { applyPetPreset, type PetSchemaType, type PublishedPetPreset } from '@arcadia-eternity/schema'
@@ -118,9 +119,9 @@ function apply() {
   <section v-if="choices.length" class="recommendations" aria-label="推荐配置" @keydown.esc="close">
     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
       <h3 class="font-semibold">推荐配置</h3>
-      <el-button v-if="choices.length > 2" link type="primary" :aria-expanded="expanded" @click="toggleChoices">{{
+      <SeerButton v-if="choices.length > 2" link type="primary" :aria-expanded="expanded" @click="toggleChoices">{{
         expanded ? '收起' : `全部 ${choices.length} 套`
-      }}</el-button>
+      }}</SeerButton>
     </div>
     <div class="choices">
       <button
@@ -167,10 +168,10 @@ function apply() {
       </div>
       <span v-if="preview.issue" role="alert" class="text-(--el-color-danger)">{{ preview.issue }}</span>
       <div class="flex justify-end">
-        <el-button @click="close">取消</el-button>
-        <el-button type="primary" :disabled="!!preview.issue || !preview.changes.length" @click="apply">{{
+        <SeerButton @click="close">取消</SeerButton>
+        <SeerButton type="primary" :disabled="!!preview.issue || !preview.changes.length" @click="apply">{{
           action
-        }}</el-button>
+        }}</SeerButton>
       </div>
     </div>
   </section>

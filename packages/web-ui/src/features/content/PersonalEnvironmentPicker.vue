@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ElInput, ElButton, ElDropdown, ElDropdownMenu, ElDropdownItem, ElForm, ElFormItem } from 'element-plus'
+import SeerButton from '@/components/SeerButton.vue'
+import { ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElForm, ElFormItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ROOM_ENVIRONMENT_RELAY_MAX_BYTES } from '@arcadia-eternity/protocol'
 import type { EnvironmentLocation } from './environmentGroups'
@@ -440,7 +441,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="expected || selection" class="personal-environment" aria-label="私人挑战环境">
+  <section v-if="expected || selection" class="personal-environment seer-inset seer-controls" aria-label="私人挑战环境">
     <header v-if="expected || accepted">
       <h3 v-if="expected">私人挑战环境</h3>
       <span v-if="accepted" class="accepted">已接受此版本</span>
@@ -468,7 +469,7 @@ onBeforeUnmount(() => {
       {{ progress === undefined ? '正在读取并准备环境…' : '正在接收环境 ' + progress + '%' }}
     </p>
     <div class="actions">
-      <ElButton
+      <SeerButton
         v-if="
           expected &&
           !accepted &&
@@ -477,9 +478,9 @@ onBeforeUnmount(() => {
         type="primary"
         :disabled="disabled || busy"
         @click="acquireRoom"
-        >获取本房环境</ElButton
+        >获取本房环境</SeerButton
       >
-      <ElButton
+      <SeerButton
         v-if="
           expected &&
           !accepted &&
@@ -488,29 +489,29 @@ onBeforeUnmount(() => {
         "
         :disabled="disabled || busy"
         @click="prepare(receiveFromHost)"
-        >从房主直传</ElButton
+        >从房主直传</SeerButton
       >
-      <ElButton
+      <SeerButton
         v-if="expected && !accepted && fromRelay"
         :disabled="disabled || busy"
         @click="prepare(receiveFromRelay)"
-        >中转获取（最多 {{ ROOM_ENVIRONMENT_RELAY_MAX_BYTES / 1024 ** 2 }} MiB）</ElButton
+        >中转获取（最多 {{ ROOM_ENVIRONMENT_RELAY_MAX_BYTES / 1024 ** 2 }} MiB）</SeerButton
       >
-      <ElButton v-if="expected && accepted" :disabled="disabled || busy || saving || savedHere" @click="saveCurrent">{{
+      <SeerButton v-if="expected && accepted" :disabled="disabled || busy || saving || savedHere" @click="saveCurrent">{{
         savedHere ? '已保存本房环境' : '保存本房环境'
-      }}</ElButton>
-      <ElButton
+      }}</SeerButton>
+      <SeerButton
         v-if="error && selection && selection !== 'import'"
         :disabled="disabled || busy"
         @click="prepareSelection"
-        >重试</ElButton
+        >重试</SeerButton
       >
-      <ElButton
+      <SeerButton
         v-if="expected || selection === 'import'"
         native-type="button"
         :disabled="disabled || busy"
         @click="fileInput?.click()"
-        >选择并接受环境文件</ElButton
+        >选择并接受环境文件</SeerButton
       >
       <input
         ref="fileInput"
@@ -522,12 +523,13 @@ onBeforeUnmount(() => {
         @change="importFile"
       />
       <ElDropdown
+        popper-class="seer-menu"
         v-if="expected && localChoices.length"
         trigger="click"
         :disabled="disabled || busy"
         @command="acceptLocal"
       >
-        <ElButton native-type="button" :disabled="disabled || busy">选择并接受本机环境</ElButton>
+        <SeerButton native-type="button" :disabled="disabled || busy">选择并接受本机环境</SeerButton>
         <template #dropdown>
           <ElDropdownMenu>
             <ElDropdownItem v-for="choice in localChoices" :key="choice.id" :command="choice.id">{{
@@ -536,30 +538,30 @@ onBeforeUnmount(() => {
           </ElDropdownMenu>
         </template>
       </ElDropdown>
-      <ElButton
+      <SeerButton
         v-else-if="expected && captureLocal"
         native-type="button"
         :disabled="disabled || busy"
         @click="acceptLocal()"
       >
         使用并接受本机环境
-      </ElButton>
-      <ElButton
+      </SeerButton>
+      <SeerButton
         v-if="expected?.source.kind === 'https'"
         native-type="button"
         :disabled="disabled || busy"
         @click="acceptExpected"
       >
         下载并接受房间环境
-      </ElButton>
-      <ElButton v-if="accepted" native-type="button" :disabled="disabled || busy" @click="exportCurrent">
+      </SeerButton>
+      <SeerButton v-if="accepted" native-type="button" :disabled="disabled || busy" @click="exportCurrent">
         导出已接受的环境
-      </ElButton>
-      <ElButton v-if="busy" native-type="button" @click="cancel">取消准备</ElButton>
+      </SeerButton>
+      <SeerButton v-if="busy" native-type="button" @click="cancel">取消准备</SeerButton>
     </div>
     <ElForm label-position="top" v-if="selection === 'import' || fromHost" class="url-form" @submit.prevent="acceptUrl">
       <ElFormItem label="环境分享链接"
-        ><ElInput
+        ><ElInput class="seer-textbox"
           v-model="url"
           type="url"
           placeholder="https://…"
@@ -568,8 +570,8 @@ onBeforeUnmount(() => {
           maxlength="8192"
           autocomplete="off"
       /></ElFormItem>
-      <ElButton native-type="submit" type="primary" :disabled="disabled || busy || !url.trim()"
-        >下载并接受链接环境</ElButton
+      <SeerButton native-type="submit" type="primary" :disabled="disabled || busy || !url.trim()"
+        >下载并接受链接环境</SeerButton
       >
     </ElForm>
     <p v-if="expected || selection === 'import'" class="hint">环境文件上限 128 MiB，链接下载上限 64 MiB。</p>
@@ -578,12 +580,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .personal-environment {
-  border: 1px solid #dbe2ea;
-  border-radius: 10px;
   padding: 1rem;
-  margin: 1rem 0;
-  color: #334155;
-  background: #fff;
+  color: var(--seer-text);
 }
 .personal-environment header {
   display: flex;
@@ -593,22 +591,22 @@ onBeforeUnmount(() => {
 }
 .personal-environment h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--seer-cyan);
 }
 .personal-environment p {
   font-size: 0.9rem;
   line-height: 1.6;
 }
 .accepted {
-  color: #047857;
-  background: #ecfdf5;
+  color: var(--seer-green);
+  background: #102d28;
   padding: 0.2rem 0.5rem;
   border-radius: 5px;
   font-size: 0.8rem;
 }
 .selection {
   border-radius: 7px;
-  background: #f8fafc;
+  background: #071e31;
   padding: 0.4rem 0.8rem;
   margin: 0.8rem 0;
 }
@@ -621,7 +619,7 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .selection span {
-  color: #64748b;
+  color: var(--seer-sub);
 }
 .actions {
   display: flex;
@@ -643,10 +641,10 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 .hint {
-  color: #64748b;
+  color: var(--seer-sub);
 }
 .error {
-  color: #b91c1c;
+  color: var(--seer-red);
 }
 code {
   overflow-wrap: anywhere;

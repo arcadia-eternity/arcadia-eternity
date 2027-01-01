@@ -19,7 +19,7 @@ function open() {
 </script>
 
 <template>
-  <button type="button" class="support-open" :class="{ expedition }" aria-haspopup="dialog" @click="open">
+  <button type="button" class="support-open" :class="{ expedition, 'seer-glass exp-action': expedition }" aria-haspopup="dialog" @click="open">
     <HeartIcon aria-hidden="true" />赞助与感谢
   </button>
   <Teleport to="body">
@@ -35,7 +35,7 @@ function open() {
         <h2>赞助与感谢</h2>
         <button type="button" aria-label="关闭赞助与感谢" @click="dialog?.close()"><Close /></button>
       </header>
-      <div v-if="visible" class="content">
+      <div v-if="visible" class="content seer-scroll">
         <p v-if="!toy && !isDesktop && selected" class="payment-note">付款时请备注可公开的昵称或「匿名」。</p>
         <p v-else>谢谢你支持灯泡和阿卡迪亚远征！</p>
         <div v-if="toy || !isDesktop" class="channels">

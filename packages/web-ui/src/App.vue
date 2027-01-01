@@ -1,122 +1,62 @@
 <template>
-  <div class="h-screen flex flex-col" :style="{ '--site-navigation-height': compactNavigation ? '56px' : '60px' }">
+  <div class="app-shell flex flex-col" :style="{ '--site-navigation-height': compactNavigation ? '56px' : '60px' }">
     <!-- 移动端优先的导航栏 - 固定置顶 -->
-    <header
-      class="site-navigation sticky top-0 z-40 bg-black/90 border-b border-gray-600 backdrop-blur-md"
-      :class="compactNavigation ? 'h-14' : 'h-15'"
-    >
-      <!-- 移动端导航 -->
-      <div v-if="compactNavigation" class="flex justify-between items-center px-4 h-full">
-        <div class="flex items-center gap-3">
-          <button
-            aria-label="打开导航"
-            @click="showMobileMenu = !showMobileMenu"
-            class="bg-transparent border-none text-white p-2 rounded-md cursor-pointer transition-colors hover:bg-white/10"
-          >
-            <el-icon :size="20">
-              <Menu />
-            </el-icon>
-          </button>
-          <div class="relative flex items-center gap-2">
-            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-[min(24vw,108px)] h-auto" />
-            <MediaPreloadIndicator />
-          </div>
-        </div>
-        <div class="compact-navigation-actions flex items-center gap-2">
-          <ConnectionStatus v-if="!isStaticMode" />
-          <span v-if="!isStaticMode && battleClientStore.isConnected" class="hidden min-[400px]:inline-flex">
-            <el-tag type="info" effect="dark" class="text-xs" size="small">
-              <span class="inline-flex items-center gap-1">
-                <el-icon :size="12"><User /></el-icon>
-                {{ serverState.serverState.onlinePlayers }}
-              </span>
-            </el-tag>
-          </span>
-          <el-button type="default" size="small" @click="showEditDialog = true" class="min-w-0 p-2">
-            <el-icon><Setting /></el-icon>
-          </el-button>
-        </div>
-      </div>
-
-      <!-- 桌面端导航 -->
-      <div v-else class="flex justify-between items-center px-3 2xl:px-6 h-full">
+    <header class="site-navigation seer-navigation seer-controls" :class="compactNavigation ? 'h-14' : 'h-15'">
+      <div class="seer-nav-brand">
+        <button
+          class="seer-btn seer-btn--clear seer-nav-icon"
+          aria-label="打开导航"
+          :aria-expanded="showMobileMenu"
+          @click="showMobileMenu = !showMobileMenu"
+        >
+          <Menu aria-hidden="true" />
+        </button>
         <div class="relative">
-          <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-36 h-auto" />
+          <img src="@/assets/app/eternity.webp" alt="阿卡迪亚永恒" class="seer-nav-logo" />
           <MediaPreloadIndicator />
         </div>
-        <div class="desktop-navigation flex gap-1 2xl:gap-2 items-center">
-          <el-button
-            v-if="!isStaticMode"
-            type="primary"
-            :icon="House"
-            @click="router.push('/')"
-            :disabled="$route.path === '/'"
-          >
-            对战大厅
-          </el-button>
-          <el-button
-            type="warning"
-            :icon="Edit"
-            @click="router.push('/team-builder')"
-            :disabled="$route.path === '/team-builder'"
-          >
-            队伍编辑
-          </el-button>
-
-          <el-button
-            type="success"
-            :icon="MagicStick"
-            @click="router.push('/local-battle')"
-            :disabled="$route.path === '/local-battle'"
-            >人机对战</el-button
-          >
-          <el-button :icon="Compass" :disabled="$route.name === 'Expedition'" @click="router.push('/expedition')"
-            >远征</el-button
-          >
-          <el-button type="info" :icon="Document" @click="router.push('/local-battle-reports')">本地战报</el-button>
-          <el-button
-            @click="router.push('/servers')"
-            :type="$route.path.startsWith('/servers') || $route.path === '/management' ? 'primary' : 'default'"
-            >服务器</el-button
-          >
-
-          <el-button v-if="managementAccess.allowed" @click="router.push('/management?target=server')"
-            >管理后台</el-button
-          >
-          <el-button @click="router.push('/environments')">环境</el-button>
-          <el-button
-            :type="$route.name === 'Workshop' ? 'primary' : undefined"
-            :aria-current="$route.name === 'Workshop' ? 'page' : undefined"
-            @click="router.push({ name: 'Workshop' })"
-            >创意工坊</el-button
-          >
-          <el-button :disabled="$route.name === 'Creation'" @click="router.push({ name: 'Creation' })">创作</el-button>
-          <!-- 房间状态显示 -->
-          <el-button
-            v-if="!isStaticMode && privateRoomStore?.currentRoom"
-            type="warning"
-            size="small"
-            @click="handleRoomButtonClick"
-          >
-            <el-icon><House /></el-icon>
-            房间: {{ privateRoomStore.currentRoom.config.roomCode }}
-          </el-button>
-
-          <ConnectionStatus v-if="!isStaticMode" />
-
-          <el-tag v-if="spaciousNavigation && !isStaticMode && battleClientStore.isConnected" type="info" effect="dark">
-            <span class="inline-flex items-center gap-1">
-              <el-icon><User /></el-icon>
-              在线人数：{{ serverState.serverState.onlinePlayers }}
-            </span>
-          </el-tag>
-
-          <el-button v-if="installPrompt" size="small" @click="installApp">安装应用</el-button>
-          <el-button type="default" @click="showEditDialog = true" size="small">
-            <el-icon><Setting /></el-icon>
-            设置
-          </el-button>
-        </div>
+      </div>
+      <nav v-if="!compactNavigation" class="seer-nav-main" aria-label="主要导航">
+        <button
+          v-for="item in navigationItems.filter(item => item.primary)"
+          :key="item.to"
+          type="button"
+          class="seer-nav-link"
+          :aria-current="navigationCurrent(item.to) ? 'page' : undefined"
+          @click="router.push(item.to)"
+        >
+          <component :is="item.icon" aria-hidden="true" />
+          {{ item.label }}
+        </button>
+      </nav>
+      <div class="compact-navigation-actions seer-nav-actions">
+        <SeerButton
+          v-if="!compactNavigation && !isStaticMode && privateRoomStore?.currentRoom"
+          variant="reflect"
+          @click="handleRoomButtonClick"
+        >
+          房间 {{ privateRoomStore.currentRoom.config.roomCode }}
+        </SeerButton>
+        <ConnectionStatus v-if="!isStaticMode" />
+        <span
+          v-if="!isStaticMode && battleClientStore.isConnected"
+          class="seer-online-count"
+          :title="'在线人数：' + serverState.serverState.onlinePlayers"
+        >
+          <User aria-hidden="true" />
+          {{ serverState.serverState.onlinePlayers }}
+        </span>
+        <SeerButton v-if="installPrompt && spaciousNavigation" variant="reflect" @click="installApp">
+          安装应用
+        </SeerButton>
+        <button
+          class="seer-btn seer-btn--clear seer-nav-icon"
+          :aria-label="compactNavigation ? '游戏设置' : '设置'"
+          title="游戏设置"
+          @click="showEditDialog = true"
+        >
+          <Setting aria-hidden="true" />
+        </button>
       </div>
     </header>
     <aside v-if="automaticProgress" class="automatic-install">
@@ -126,166 +66,73 @@
     <LocalServerStatus v-if="$route.name !== 'Management'" />
     <aside
       v-if="matchmaking?.waiting && $route.name !== 'Lobby'"
-      class="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-blue-50 px-4 py-2 text-sm text-blue-900"
+      class="seer-match-banner flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-sm"
       aria-label="普通匹配"
       data-testid="background-matchmaking"
     >
       <span role="status">{{ matchmaking.statusLabel }}</span>
-      <router-link :to="{ name: 'Lobby' }" class="text-blue-700 underline">查看匹配</router-link>
-      <el-button size="small" :disabled="matchmaking.canceling" @click="matchmaking.cancel">取消匹配</el-button>
+      <router-link :to="{ name: 'Lobby' }" class="text-(--seer-light) underline">查看匹配</router-link>
+      <SeerButton size="small" :disabled="matchmaking.canceling" @click="matchmaking.cancel">取消匹配</SeerButton>
     </aside>
 
     <!-- 移动端侧边菜单 -->
-    <el-drawer v-model="showMobileMenu" direction="ltr" :size="280" :with-header="false">
-      <div class="h-full flex flex-col bg-white">
-        <div class="flex justify-between items-center p-4 border-b border-gray-200 bg-gray-50">
-          <div class="flex items-center gap-3">
-            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-40 h-auto" />
-          </div>
-          <button
-            aria-label="关闭导航"
+    <el-drawer
+      v-model="showMobileMenu"
+      class="seer-navigation-sheet seer-controls"
+      direction="ltr"
+      :size="280"
+      :with-header="false"
+    >
+      <div class="seer-nav-drawer seer-scan">
+        <header>
+          <img src="@/assets/app/eternity.webp" alt="阿卡迪亚永恒" />
+          <button class="seer-btn seer-btn--close" aria-label="关闭导航" @click="showMobileMenu = false"></button>
+        </header>
+        <nav aria-label="全部导航">
+          <RouterLink
+            v-for="item in navigationItems"
+            :key="item.to"
+            :to="item.to"
+            class="seer-nav-link"
+            :class="{ 'seer-nav-utility': !item.primary }"
             @click="showMobileMenu = false"
-            class="bg-transparent border-none text-gray-500 p-2 rounded-md cursor-pointer transition-colors hover:bg-black/5"
           >
-            <el-icon :size="20">
-              <Close />
-            </el-icon>
-          </button>
-        </div>
-
-        <nav class="flex-1 py-5">
-          <router-link
-            v-if="!isStaticMode"
-            to="/"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
-            :class="{ 'bg-blue-50 text-blue-600 border-l-blue-600': $route.path === '/' }"
-          >
-            <el-icon><House /></el-icon>
-            <span>对战大厅</span>
-          </router-link>
-          <router-link
-            to="/team-builder"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
-            :class="{ 'bg-blue-50 text-blue-600 border-l-blue-600': $route.path === '/team-builder' }"
-          >
-            <el-icon><Edit /></el-icon>
-            <span>队伍编辑</span>
-          </router-link>
-          <router-link
-            to="/local-battle"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
-            :class="{ 'bg-blue-50 text-blue-600 border-l-blue-600': $route.path === '/local-battle' }"
-          >
-            <el-icon><MagicStick /></el-icon>
-            <span>人机对战</span>
-          </router-link>
-          <router-link
-            to="/expedition"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium border-l-4 border-transparent hover:bg-gray-100"
-            active-class="bg-blue-50 text-blue-600 border-l-blue-600"
-          >
-            <el-icon><Compass /></el-icon><span>阿卡迪亚远征</span>
-          </router-link>
-          <router-link
-            to="/storage"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
-            :class="{ 'bg-blue-50 text-blue-600 border-l-blue-600': $route.path === '/storage' }"
-          >
-            <el-icon><Box /></el-icon>
-            <span>精灵仓库</span>
-          </router-link>
-          <router-link
-            to="/environments"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600"
-            >环境</router-link
-          >
-          <router-link
-            :to="{ name: 'Workshop' }"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600"
-            >创意工坊</router-link
-          >
-          <router-link
-            :to="{ name: 'Creation' }"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600"
-            >创作</router-link
-          >
-          <router-link
-            to="/local-battle-reports"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
-            :class="{ 'bg-blue-50 text-blue-600 border-l-blue-600': $route.path === '/local-battle-reports' }"
-          >
-            <el-icon><FolderOpened /></el-icon>
-            <span>本地战报</span>
-          </router-link>
-          <router-link
-            to="/servers"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600"
-            >服务器</router-link
-          >
-          <router-link
-            v-if="managementAccess.allowed"
-            to="/management?target=server"
-            @click="showMobileMenu = false"
-            class="flex items-center gap-4 px-6 py-4 text-gray-600"
-            >管理后台</router-link
-          >
+            <component :is="item.icon" aria-hidden="true" />
+            {{ item.label }}
+          </RouterLink>
         </nav>
-
-        <div class="p-5 border-t border-gray-200 bg-gray-50">
-          <div class="space-y-3">
-            <el-button
-              type="default"
-              @click="
-                () => {
-                  showEditDialog = true
-                  showMobileMenu = false
-                }
-              "
-              class="w-full"
-              size="small"
-            >
-              <el-icon><Setting /></el-icon>
-              <span class="ml-2">游戏设置</span>
-            </el-button>
-
-            <el-button v-if="installPrompt" class="w-full" size="small" @click="installApp">安装应用</el-button>
-            <!-- 移动端版本信息 -->
-            <div class="flex justify-center">
-              <VersionInfo />
-            </div>
-          </div>
-        </div>
+        <footer>
+          <SeerButton
+            v-if="!isStaticMode && privateRoomStore?.currentRoom"
+            variant="reflect"
+            @click="handleRoomButtonClick"
+          >
+            房间 {{ privateRoomStore.currentRoom.config.roomCode }}
+          </SeerButton>
+          <SeerButton variant="reflect" @click="openMobileSettings">
+            <Setting aria-hidden="true" /> 游戏设置
+          </SeerButton>
+          <SeerButton v-if="installPrompt" variant="reflect" @click="installApp">安装应用</SeerButton>
+          <VersionInfo />
+        </footer>
       </div>
     </el-drawer>
 
     <!-- 移动端优化的设置对话框 -->
-    <el-dialog
-      v-model="showEditDialog"
+    <SeerDialog
+      v-if="showEditDialog"
       title="游戏设置"
-      :width="isMobile ? '95%' : '600px'"
-      :fullscreen="isMobile"
-      destroy-on-close
-      :class="isMobile ? 'mobile-dialog' : ''"
-      class="settings-dialog"
+      style="--seer-dialog-width: 600px"
+      @close="showEditDialog = false"
     >
       <!-- 使用标签页组织设置内容 -->
       <div class="settings-content">
         <el-tabs v-model="activeSettingTab" :stretch="true">
           <!-- 账户管理标签页 -->
           <el-tab-pane v-if="!isStaticMode" label="账户" name="account">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item label="账户管理">
-                <el-button
+                <SeerButton
                   type="primary"
                   :size="isMobile ? 'large' : 'default'"
                   @click="navigateToAccount"
@@ -293,41 +140,31 @@
                 >
                   <el-icon class="mr-2"><User /></el-icon>
                   管理账户信息
-                </el-button>
+                </SeerButton>
               </el-form-item>
             </el-form>
           </el-tab-pane>
 
           <!-- 游戏设置标签页 -->
           <el-tab-pane label="游戏" name="game">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item v-if="!distribution.staticRenderer" label="渲染分辨率">
-                <el-select v-model="gameDraft.swfQuality" :size="isMobile ? 'large' : 'default'">
-                  <el-option v-for="(label, mode) in swfQualityOptions" :key="mode" :label="label" :value="mode" />
-                </el-select>
+                <SeerSelect v-model="gameDraft.swfQuality" class="w-full">
+                  <option v-for="(label, mode) in swfQualityOptions" :key="mode" :value="mode">{{ label }}</option>
+                </SeerSelect>
               </el-form-item>
               <el-form-item label="背景图片">
-                <el-select
-                  v-model="gameDraft.background"
-                  placeholder="请选择背景图片"
-                  style="width: 100%"
-                  :size="isMobile ? 'large' : 'default'"
-                >
-                  <el-option label="随机" value="random" />
-                  <el-option v-for="item in backgroundOptions" :key="item" :label="item" :value="item" />
-                </el-select>
+                <SeerSelect v-model="gameDraft.background" class="w-full">
+                  <option value="random">随机</option>
+                  <option v-for="item in backgroundOptions" :key="item" :value="item">{{ item }}</option>
+                </SeerSelect>
               </el-form-item>
 
               <el-form-item label="战斗音乐">
-                <el-select
-                  v-model="gameDraft.battleMusic"
-                  placeholder="请选择战斗音乐"
-                  style="width: 100%"
-                  :size="isMobile ? 'large' : 'default'"
-                >
-                  <el-option label="随机" value="random" />
-                  <el-option v-for="item in musicOptions" :key="item" :label="item" :value="item" />
-                </el-select>
+                <SeerSelect v-model="gameDraft.battleMusic" class="w-full">
+                  <option value="random">随机</option>
+                  <option v-for="item in musicOptions" :key="item" :value="item">{{ item }}</option>
+                </SeerSelect>
               </el-form-item>
 
               <el-form-item label="音乐音量">
@@ -336,16 +173,17 @@
                   :class="isMobile ? 'flex-col items-stretch gap-3' : ''"
                 >
                   <el-slider
+                    :show-tooltip="false"
                     v-if="audio.adjustable"
                     v-model="gameDraft.musicVolume"
                     :min="0"
                     :max="100"
                     show-input
-                    class="flex-1"
+                    class="seer-slider flex-1"
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch v-model="audio.musicMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
+                  <label class="seer-field"><input v-model="audio.musicMute" type="checkbox" class="seer-switch" aria-label="音乐静音" />静音</label>
                 </div>
               </el-form-item>
 
@@ -355,56 +193,57 @@
                   :class="isMobile ? 'flex-col items-stretch gap-3' : ''"
                 >
                   <el-slider
+                    :show-tooltip="false"
                     v-if="audio.adjustable"
                     v-model="gameDraft.soundVolume"
                     :min="0"
                     :max="100"
                     show-input
-                    class="flex-1"
+                    class="seer-slider flex-1"
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch v-model="audio.soundMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
+                  <label class="seer-field"><input v-model="audio.soundMute" type="checkbox" class="seer-switch" aria-label="音效静音" />静音</label>
                 </div>
               </el-form-item>
 
               <el-form-item label="全局静音">
-                <el-switch v-model="gameDraft.mute" :size="isMobile ? 'large' : 'default'" />
+                <input v-model="gameDraft.mute" type="checkbox" class="seer-switch" aria-label="全局静音" />
               </el-form-item>
               <el-form-item><DebugExport /></el-form-item>
             </el-form>
           </el-tab-pane>
 
           <el-tab-pane label="下载源" name="sources">
-            <el-form :label-width="isMobile ? '100px' : '150px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '100px' : '150px'">
               <el-form-item label="使用镜像源">
-                <el-switch v-model="packageSourcesDraft.useMirrors" aria-label="使用镜像源" />
+                <input v-model="packageSourcesDraft.useMirrors" type="checkbox" class="seer-switch" aria-label="使用镜像源" />
               </el-form-item>
               <el-form-item v-if="packageSourcesDraft.useMirrors" label="npm 源" :error="packageSourcesError">
-                <el-input v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
+                <el-input class="seer-textbox" v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
               </el-form-item>
               <el-form-item v-if="isDesktop && packageSourcesDraft.useMirrors" label="npm Git 镜像">
-                <el-input v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
+                <el-input class="seer-textbox" v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
               </el-form-item>
             </el-form>
           </el-tab-pane>
 
           <!-- 战斗日志设置标签页 -->
           <el-tab-pane label="日志" name="battlelog">
-            <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
+            <el-form :label-width="isMobile ? '70px' : '80px'">
               <el-form-item label="日志过滤">
                 <div class="w-full">
                   <!-- 快捷操作按钮 -->
                   <div class="flex gap-2 mb-3">
-                    <el-button @click="gameDraft.resetLogTypesToDefault()" size="small" type="primary" plain>
+                    <SeerButton @click="gameDraft.resetLogTypesToDefault()" size="small" type="primary" plain>
                       默认设置
-                    </el-button>
-                    <el-button @click="gameDraft.showAllLogTypes()" size="small" type="success" plain>
+                    </SeerButton>
+                    <SeerButton @click="gameDraft.showAllLogTypes()" size="small" type="success" plain>
                       显示全部
-                    </el-button>
-                    <el-button @click="gameDraft.hideAllLogTypes()" size="small" type="danger" plain>
+                    </SeerButton>
+                    <SeerButton @click="gameDraft.hideAllLogTypes()" size="small" type="danger" plain>
                       隐藏全部
-                    </el-button>
+                    </SeerButton>
                   </div>
 
                   <!-- 日志类型选择 - 使用折叠面板 -->
@@ -439,25 +278,10 @@
       </div>
 
       <template #footer>
-        <div class="flex gap-3 justify-end md:flex-row md:gap-4" :class="isMobile ? 'flex-col-reverse gap-2' : ''">
-          <el-button
-            @click="showEditDialog = false"
-            :size="isMobile ? 'large' : 'default'"
-            :class="isMobile ? 'w-full m-0' : ''"
-          >
-            取消
-          </el-button>
-          <el-button
-            type="primary"
-            @click="handleSave"
-            :size="isMobile ? 'large' : 'default'"
-            :class="isMobile ? 'w-full m-0' : ''"
-          >
-            保存更改
-          </el-button>
-        </div>
+        <SeerButton variant="reflect" @click="showEditDialog = false">取消</SeerButton>
+        <SeerButton variant="reflect" tone="gold" @click="handleSave">保存更改</SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
 
     <div v-if="localStorageUnavailable" role="alert" class="bg-amber-50 text-amber-900 px-4 py-3 text-sm">
       资料尚未保存。关闭前请<router-link to="/profile">导出备份</router-link>。
@@ -473,11 +297,11 @@
       "
       class="app-update fixed bottom-4 right-4 z-50"
     >
-      <el-button type="primary" @click="applyUpdate">新版本可用，刷新更新</el-button>
+      <SeerButton type="primary" @click="applyUpdate">新版本可用，刷新更新</SeerButton>
     </div>
     <OfflineResources v-if="isStaticMode && $route.name !== 'Management'" />
 
-    <main class="flex-1 min-h-0 overflow-auto relative">
+    <main class="flex-1 min-h-0 overflow-auto relative" :class="{ 'seer-scroll': $route.name !== 'Management' }">
       <router-view v-slot="{ Component }">
         <component :is="Component" class="w-full" :key="String($route.meta.viewKey ?? $route.path)" />
       </router-view>
@@ -500,7 +324,10 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import DebugExport from '@/components/DebugExport.vue'
+import SeerDialog from '@/components/SeerDialog.vue'
+import SeerSelect from '@/components/SeerSelect.vue'
 import { traceEvent, traceError, useDiagnosticSection } from '@/services/diagnostics'
 
 import { useWebApp } from './app/webApp'
@@ -525,16 +352,20 @@ import { useMatchmakingStore } from './stores/matchmaking'
 import { BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import {
   Menu,
-  Close,
   House,
   Edit,
   MagicStick,
   Compass,
-  Document,
   Box,
   User,
   Setting,
   FolderOpened,
+  Reading,
+  Connection,
+  Grid,
+  Collection,
+  Brush,
+  Tools,
 } from '@element-plus/icons-vue'
 import VersionInfo from '@/components/VersionInfo.vue'
 import ConnectionStatus from '@/components/ConnectionStatus.vue'
@@ -631,6 +462,33 @@ const spaciousNavigation = breakpoints.greaterOrEqual('2xl')
 
 // 移动端菜单状态
 const showMobileMenu = ref(false)
+function navigationCurrent(to: string) {
+  const target = to.split('?')[0]
+  const path = router.currentRoute.value.path
+  return path === target || (target !== '/' && path.startsWith(target + '/'))
+}
+const navigationItems = computed(() =>
+  [
+    { to: '/', label: '对战大厅', icon: House, primary: true, visible: !isStaticMode },
+    { to: '/team-builder', label: '队伍编辑', icon: Edit, primary: true, visible: true },
+    { to: '/local-battle', label: '人机对战', icon: MagicStick, primary: true, visible: true },
+    { to: '/expedition', label: '远征', icon: Compass, primary: true, visible: true },
+    { to: '/dex', label: '图鉴', icon: Reading, primary: true, visible: true },
+    { to: '/storage', label: '精灵仓库', icon: Box, primary: false, visible: true },
+    { to: '/local-battle-reports', label: '本地战报', icon: FolderOpened, primary: true, visible: true },
+    { to: '/servers', label: '服务器', icon: Connection, primary: true, visible: true },
+    { to: '/environments', label: '环境', icon: Grid, primary: true, visible: true },
+    { to: '/workshop', label: '创意工坊', icon: Collection, primary: true, visible: true },
+    { to: '/creation', label: '创作', icon: Brush, primary: true, visible: true },
+    {
+      to: '/management?target=server',
+      label: '管理后台',
+      icon: Tools,
+      primary: true,
+      visible: managementAccess.allowed,
+    },
+  ].filter(item => item.visible),
+)
 
 // 战斗重连事件数据类型
 interface BattleReconnectData {
@@ -720,10 +578,16 @@ watch(isMobile, newIsMobile => {
 
 // 房间按钮点击处理
 const handleRoomButtonClick = () => {
+  showMobileMenu.value = false
   if (privateRoomStore?.currentRoom) {
     const roomCode = privateRoomStore.currentRoom.config.roomCode
     router.push(`/room/${roomCode}`)
   }
+}
+
+function openMobileSettings() {
+  showMobileMenu.value = false
+  showEditDialog.value = true
 }
 
 const handleServerSessionInvalidated = (event: Event) => {
@@ -1029,7 +893,6 @@ const logTypeCategories = computed(() => [
 </script>
 
 <style>
-@import 'tailwindcss';
 html,
 body,
 #app {
@@ -1107,214 +970,21 @@ body {
 .overflow-auto {
   -webkit-overflow-scrolling: touch;
 }
+</style>
 
-/* 确保主容器不会阻止滚动 */
-main {
-  overflow: auto !important;
-  position: relative !important;
+<style scoped>
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Only the application navigation owns the sticky header layer. */
 .site-navigation {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 40 !important;
+  position: sticky;
+  top: 0;
+  z-index: 40;
 }
 
-/* 确保页面布局正确 */
-.h-screen {
-  height: 100vh !important;
-  height: 100dvh !important; /* 动态视口高度，更适合移动端 */
-}
-
-/* Element Plus 深度选择器样式 - 移动端优化 */
-@media (max-width: 767px) {
-  /* 确保移动端菜单在小屏幕上正常显示 */
-  .el-drawer {
-    max-width: 85vw !important;
-  }
-
-  /* 移动端对话框优化 */
-  .mobile-dialog .el-dialog {
-    margin: 0 !important;
-    max-height: 100vh !important;
-    border-radius: 0 !important;
-  }
-
-  .mobile-dialog .el-dialog__body {
-    padding: 16px !important;
-    max-height: calc(100vh - 120px) !important;
-    overflow-y: auto !important;
-  }
-
-  /* 移动端表单优化 */
-  .mobile-form .el-form-item {
-    margin-bottom: 20px !important;
-  }
-
-  .mobile-form .el-form-item__label {
-    line-height: 1.4 !important;
-    padding-bottom: 8px !important;
-  }
-}
-
-/* 触摸设备优化 */
-@media (hover: none) and (pointer: coarse) {
-  .mobile-menu-btn,
-  .mobile-menu-close,
-  .mobile-menu-item {
-    min-height: 44px; /* iOS 推荐的最小触摸目标 */
-  }
-
-  .mobile-user-btn {
-    min-height: 36px;
-    min-width: 36px;
-  }
-}
-
-/* 设置对话框样式 - PC端内部滚动优化 */
-.settings-dialog .el-dialog {
-  max-height: 85vh !important;
-  margin: 7.5vh auto !important;
-  display: flex !important;
-  flex-direction: column !important;
-  overflow: hidden !important;
-}
-
-.settings-dialog .el-dialog__header {
-  flex-shrink: 0 !important;
-  border-bottom: 1px solid var(--el-border-color-light) !important;
-}
-
-.settings-dialog .el-dialog__body {
-  flex: 1 !important;
-  overflow: hidden !important;
-  padding: 20px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0 !important; /* 关键：允许flex子元素收缩 */
-}
-
-.settings-dialog .el-dialog__footer {
-  flex-shrink: 0 !important;
-  padding: 20px !important;
-  border-top: 1px solid var(--el-border-color-light) !important;
-}
-
-.settings-content {
-  flex: 1 !important;
-  overflow: hidden !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0 !important; /* 关键：允许flex子元素收缩 */
-}
-
-.settings-content .el-tabs {
-  flex: 1 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  overflow: hidden !important;
-  height: 100% !important;
-}
-
-.settings-content .el-tabs__header {
-  flex-shrink: 0 !important;
-  margin: 0 0 20px 0 !important;
-  order: 0 !important; /* 确保标签栏在上方 */
-}
-
-.settings-content .el-tabs__content {
-  flex: 1 !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  min-height: 0 !important;
-  order: 1 !important; /* 确保内容在下方 */
-}
-
-/* 确保标签页面板内容可以正常滚动 */
-.settings-content .el-tab-pane {
-  /* 移除固定高度，让内容自然撑开但在容器内滚动 */
-  padding: 0 !important;
-  box-sizing: border-box !important;
-}
-
-/* 为表单内容添加内边距 */
-.settings-content .el-tab-pane .el-form {
-  padding: 0 !important;
-}
-
-/* 移动端设置对话框优化 */
-@media (max-width: 767px) {
-  .mobile-dialog .el-dialog {
-    max-height: 100vh !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-  }
-
-  .mobile-dialog .el-dialog__body {
-    padding: 16px !important;
-    max-height: calc(100vh - 120px) !important;
-    overflow: hidden !important;
-  }
-
-  .settings-content .el-tabs__header {
-    margin: 0 0 16px 0 !important;
-  }
-}
-
-/* 自定义滚动条样式 - 仅在PC端显示 */
-@media (min-width: 768px) {
-  .settings-content .el-tabs__content::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .settings-content .el-tabs__content::-webkit-scrollbar-track {
-    background: var(--el-fill-color-lighter);
-    border-radius: 3px;
-  }
-
-  .settings-content .el-tabs__content::-webkit-scrollbar-thumb {
-    background: var(--el-border-color-darker);
-    border-radius: 3px;
-  }
-
-  .settings-content .el-tabs__content::-webkit-scrollbar-thumb:hover {
-    background: var(--el-border-color-dark);
-  }
-}
-
-/* 日志分类折叠面板样式 */
-.log-categories-collapse {
-  border: none !important;
-}
-
-.log-categories-collapse .el-collapse-item {
-  margin-bottom: 8px !important;
-  border: 1px solid var(--el-border-color-light) !important;
-  border-radius: 8px !important;
-  overflow: hidden !important;
-}
-
-.log-categories-collapse .el-collapse-item__header {
-  background-color: var(--el-fill-color-extra-light) !important;
-  border: none !important;
-  padding: 12px 16px !important;
-  font-weight: 500 !important;
-  font-size: 14px !important;
-}
-
-.log-categories-collapse .el-collapse-item__content {
-  padding: 8px 16px 16px 16px !important;
-  border: none !important;
-  background-color: var(--el-bg-color) !important;
-}
-
-.log-categories-collapse .el-collapse-item__arrow {
-  margin-right: 8px !important;
-}
-</style>
-
-<style scoped>
 .automatic-install {
   position: fixed;
   z-index: 41;
@@ -1334,8 +1004,46 @@ main {
     opacity: 0;
   }
 }
-.desktop-navigation .el-button + .el-button {
-  margin-left: 0;
+
+@media (max-width: 767px) {
+  .settings-content :deep(.el-form-item) {
+    margin-bottom: 20px;
+  }
+
+  .settings-content :deep(.el-form-item__label) {
+    line-height: 1.4;
+    padding-bottom: 8px;
+  }
+}
+
+/* 日志分类折叠面板样式 */
+.log-categories-collapse {
+  border: none;
+}
+
+.log-categories-collapse :deep(.el-collapse-item) {
+  margin-bottom: 8px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.log-categories-collapse :deep(.el-collapse-item__header) {
+  background-color: var(--el-fill-color-extra-light);
+  border: none;
+  padding: 12px 16px;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.log-categories-collapse :deep(.el-collapse-item__content) {
+  padding: 8px 16px 16px 16px;
+  border: none;
+  background-color: var(--el-bg-color);
+}
+
+.log-categories-collapse :deep(.el-collapse-item__arrow) {
+  margin-right: 8px;
 }
 
 @media (max-width: 399px) {

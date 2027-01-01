@@ -170,7 +170,7 @@ test('battle log stays visible and opens a turn-grouped detail window', async ({
   await page.getByRole('button', { name: /^气力 ·/ }).click()
   await waitForOpponentTurn(page)
 
-  const logButton = page.getByRole('button', { name: '战斗日志', exact: true })
+  const logButton = page.getByRole('button', { name: '日志详情', exact: true })
   await logButton.click()
   const detail = page.getByRole('dialog', { name: '战斗日志' })
   await expect(detail).toBeVisible()
@@ -182,7 +182,7 @@ test('battle log stays visible and opens a turn-grouped detail window', async ({
   await expect(detail).toBeHidden()
   await expect(logButton).toBeFocused()
 
-  await page.getByRole('button', { name: '日志详情' }).click()
+  await page.keyboard.press('Enter')
   await expect(detail).toBeVisible()
   await detail.getByRole('button', { name: '关闭' }).click()
   await expect(detail).toBeHidden()

@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import i18next from 'i18next'
+import { petIconProps, petName } from './commandDock'
 import { computed } from 'vue'
-import type { PlayerMessage } from '@arcadia-eternity/const'
+import type { PetMessage, PlayerMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '../PetIcon.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
 import ElementIcon from './ElementIcon.vue'
 import BattleStatusMarks from './BattleStatusMarks.vue'
-import BattlePetStats from './BattlePetStats.vue'
+import BattlePetPortrait from './BattlePetPortrait.vue'
 import { shieldAmount } from './shieldLayers'
-import mainHp from '@/assets/battle/doubles/main-hp.svg'
-import mainRage from '@/assets/battle/doubles/main-rage.svg'
-import partnerHp from '@/assets/battle/doubles/partner-hp.svg'
-import partnerRage from '@/assets/battle/doubles/partner-rage.svg'
+import mainHp from '@/assets/battle/status/doubles/main-hp.svg'
+import mainRage from '@/assets/battle/status/doubles/main-rage.svg'
+import partnerHp from '@/assets/battle/status/doubles/partner-hp.svg'
+import partnerRage from '@/assets/battle/status/doubles/partner-rage.svg'
 
+const emit = defineEmits<{ stats: [id: PetMessage['id']] }>()
 const props = defineProps<{
   player: PlayerMessage
   side: 'left' | 'right'
@@ -27,10 +28,9 @@ const fighters = computed(() =>
     const pet = props.player.team?.find(member => member.id === entry.id)
     if (!pet) return []
     const shield = shieldAmount(pet.marks)
-    const species = data.getSpecies(pet.speciesID)
     const elements = pet.elements ?? [pet.element]
     const defeated = !props.player.activePets?.some(active => active.id === entry.id)
-    return [{ pet, species, elements, shield, defeated, ...entry }]
+    return [{ pet, elements, shield, defeated, ...entry }]
   }),
 )
 function elementSize(index: number, dual: boolean) {
@@ -44,7 +44,7 @@ function fill(value: number, max: number) {
 <template>
   <section class="doubles-status" :class="side" :data-battle-status="side">
     <div
-      v-for="({ pet, species, elements, shield, rage, maxRage, defeated }, index) in fighters"
+      v-for="({ pet, elements, shield, rage, maxRage, defeated }, index) in fighters"
       :key="pet.id"
       class="fighter"
       :class="{ partner: index === 1, defeated, acting: !defeated && actor === pet.id }"
@@ -55,25 +55,16 @@ function fill(value: number, max: number) {
         <img class="hp" :src="index ? partnerHp : mainHp" :style="fill(pet.currentHp, pet.maxHp)" alt="" />
         <img class="rage" :src="index ? partnerRage : mainRage" :style="fill(rage, maxRage)" alt="" />
       </div>
-      <BattlePetStats class="portrait" :pet="pet" :side="side">
-        <PetIcon
-          class="portrait-image"
-          :id="species?.num"
-          :species="species"
-          :skin-id="pet.skinId"
-          :original-species-id="pet.originalSpeciesID"
-          :is-unknown="pet.isUnknown"
-        />
-      </BattlePetStats>
+      <BattlePetPortrait class="portrait" :pet="pet" :side="side" :portrait="portrait" @stats="emit('stats', $event)">
+        <PetIcon class="portrait-image" v-bind="petIconProps(pet, data)" />
+      </BattlePetPortrait>
       <span v-if="$slots['portrait-badge']" class="portrait-badge">
         <slot name="portrait-badge" :pet="pet" />
       </span>
       <span v-if="defeated" class="level">战败</span>
       <span v-else-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
       <span v-else class="level">Lv. {{ pet.level }}</span>
-      <span class="name">{{
-        pet.fusion ? i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) : pet.name
-      }}</span>
+      <span class="name">{{ petName(pet) }}</span>
       <span class="element" :class="{ dual: elements.length > 1 }">
         <ElementIcon
           v-for="kind in elements"
@@ -97,8 +88,6 @@ function fill(value: number, max: number) {
 </template>
 <style scoped>
 .doubles-status {
-  grid-column: 1;
-  position: relative;
   width: 425px;
   height: 120px;
   transform: scale(1.4);
@@ -108,7 +97,6 @@ function fill(value: number, max: number) {
   filter: drop-shadow(0 2px 2px #00142862);
 }
 .right {
-  grid-column: 3;
   justify-self: end;
   transform-origin: top left;
   transform: translateX(100%) scale(-1.4, 1.4);
@@ -132,12 +120,12 @@ function fill(value: number, max: number) {
   position: absolute;
 }
 .art {
-  --frame: url('@/assets/battle/doubles/main.svg');
+  --frame: url('@/assets/battle/status/doubles/main.svg');
   inset: 0;
   background: var(--frame) center / 100% 100% no-repeat;
 }
 .partner .art {
-  --frame: url('@/assets/battle/doubles/partner.svg');
+  --frame: url('@/assets/battle/status/doubles/partner.svg');
 }
 .right .fighter > :not(.art, .portrait) {
   transform: scaleX(-1);
@@ -334,28 +322,19 @@ function fill(value: number, max: number) {
   left: 73px;
   top: 31px;
 }
-.effects :deep(.battle-mark__stack) {
-  font-family: Arial, sans-serif;
-}
 .battle-portrait .doubles-status {
-  position: absolute;
   display: grid;
   grid-template-columns: 217fr 165fr;
   gap: 3px;
   padding: 1px 4px 0;
   width: 100%;
-  height: var(--status-height);
   transform-origin: center;
 }
 .battle-portrait .doubles-status.right {
-  top: var(--header-height);
-  right: 0;
   transform: scaleX(-1);
 }
 /* Mirror the lower frames like the single-battle HUD, keeping their contents upright. */
 .battle-portrait .doubles-status.left {
-  bottom: 0;
-  left: 0;
   transform: scaleY(-1);
 }
 .battle-portrait .left .fighter > :not(.art) {
@@ -365,13 +344,13 @@ function fill(value: number, max: number) {
   position: relative;
   left: auto;
   top: auto;
-  width: calc(100% / 0.84);
+  --fighter-scale: 0.75;
+  width: calc(100% / var(--fighter-scale));
   transform-origin: top left;
-  transform: scale(0.84, 0.75);
+  transform: scale(var(--fighter-scale));
 }
 .battle-portrait .fighter.partner {
-  width: 100%;
-  transform: scaleY(0.86);
+  --fighter-scale: 0.86;
 }
 .battle-portrait .fighter:only-child {
   grid-column: 1 / -1;
@@ -425,7 +404,6 @@ function fill(value: number, max: number) {
   /* The shorter partner frame ends above the main fighter's last row. */
   --panel-gap: 17px;
 }
-.battle-portrait .effects :deep(.battle-mark__stack),
 .battle-portrait .effects :deep(.shield) {
   font-size: 12px;
   line-height: 14px;

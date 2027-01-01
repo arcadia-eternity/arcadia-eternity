@@ -1,6 +1,6 @@
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { packageMediaTags } from '@/services/mediaRegistry'
-import unknownPet from '@/assets/images/unknown-pet.svg'
+import unknownPet from '@/assets/icons/unknown-pet.svg'
 import {
   mapPresentationResources,
   type SpeciesPresentation,

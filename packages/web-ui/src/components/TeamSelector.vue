@@ -1,10 +1,10 @@
 <template>
-  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-    <h3 class="text-lg font-medium text-gray-800 mb-4 flex items-center gap-2">
+  <div class="seer-inset seer-team-select p-3 sm:p-4">
+    <h3 class="seer-section-label mb-3 flex items-center gap-2">
       <el-icon><User /></el-icon>
       选择队伍
     </h3>
-    <div v-if="!isInitialized" class="text-center py-8 text-gray-500" role="status">正在加载游戏和队伍数据…</div>
+    <div v-if="!isInitialized" class="text-center py-8 text-(--seer-sub)" role="status">正在加载游戏和队伍数据…</div>
     <div v-else-if="teams.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
       <button
         v-for="(team, index) in teams"
@@ -12,22 +12,21 @@
         type="button"
         :aria-pressed="selectedTeamIndex === index"
         :data-testid="`team-option-${index}`"
-        class="p-3 border-2 rounded-lg text-left cursor-pointer transition-colors hover:shadow-md"
-        :class="selectedTeamIndex === index ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'"
+        class="seer-team-option text-left cursor-pointer"
         @click="selectTeam(index)"
       >
         <div class="flex items-center justify-between">
-          <span class="font-medium text-gray-800">{{ team.name }}</span>
-          <span class="text-sm text-gray-600">{{ team.pets.length }}只</span>
+          <span class="font-medium text-(--seer-text)">{{ team.name }}</span>
+          <span class="text-sm text-(--seer-sub)">{{ team.pets.length }}只</span>
         </div>
-        <div class="text-sm text-gray-600 mt-1">{{ team.pets.map(pet => pet.name).join('、') }}</div>
+        <div class="text-sm text-(--seer-sub) mt-1">{{ team.pets.map(pet => pet.name).join('、') }}</div>
       </button>
     </div>
     <p v-if="roomCode && modelValue && selectedTeamIndex < 0">{{ modelValue.name }} · 本场配法</p>
-    <ul v-if="validationErrors.length" class="text-sm text-orange-600 space-y-1" role="alert">
+    <ul v-if="validationErrors.length" class="text-sm text-(--seer-gold) space-y-1" role="alert">
       <li v-for="error in validationErrors" :key="error">{{ error }}</li>
     </ul>
-    <router-link v-if="isInitialized" :to="editorRoute" class="inline-block mt-3 text-blue-600">
+    <router-link v-if="isInitialized" :to="editorRoute" class="seer-tab mt-2">
       {{ teams.length ? '编辑队伍' : '创建队伍' }}
     </router-link>
   </div>

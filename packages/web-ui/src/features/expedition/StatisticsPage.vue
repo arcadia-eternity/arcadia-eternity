@@ -173,8 +173,8 @@ const ranking = computed(() => {
 </script>
 <template>
   <header class="stats-head">
-    <button aria-label="关闭统计" @click="$emit('close')"><ArrowLeft />返回</button>
-    <nav aria-label="远征统计分类">
+    <button class="seer-btn seer-btn--clear" aria-label="关闭统计" @click="$emit('close')"><ArrowLeft />返回</button>
+    <nav class="seer-scroll" aria-label="远征统计分类">
       <button
         v-for="name in [
           '生涯总览',
@@ -188,6 +188,7 @@ const ranking = computed(() => {
           '首领',
           '远征历程',
         ]"
+        class="seer-tab"
         :key="name"
         :aria-pressed="tab === name"
         @click="selectTab(name)"
@@ -197,9 +198,9 @@ const ranking = computed(() => {
     </nav>
   </header>
   <ArchiveRecords v-if="tab === '远征历程'" :initial="selected" :content="content" :profile="profile" />
-  <div v-else :key="tab" class="ledger">
+  <div v-else :key="tab" class="ledger seer-scroll">
     <template v-if="tab === '生涯总览'">
-      <div class="hero">
+      <div class="hero seer-arena">
         <div>
           累计游玩时间<strong>{{ time }}</strong>
         </div>
@@ -211,8 +212,9 @@ const ranking = computed(() => {
         </dl>
       </div>
       <h2 v-if="history.length > 1">最近远征 <small>已完成站数</small></h2>
-      <div v-if="history.length > 1" class="chart">
+      <div v-if="history.length > 1" class="chart seer-scroll seer-scan">
         <button
+          class="seer-btn seer-btn--clear"
           v-for="r in history.slice(0, 20).reverse()"
           :key="journeyKey(r)"
           :class="{ clear: r.cleared }"
@@ -222,14 +224,14 @@ const ranking = computed(() => {
           {{ r.wins }}<i :style="{ height: Math.max(3, (78 * r.wins) / standardLength) + '%' }" />
         </button>
       </div>
-      <button v-else-if="history.length" class="latest" @click="open(history[0])">
+      <button v-else-if="history.length" class="latest seer-slot" @click="open(history[0])">
         第 {{ history[0].serial + 1 }} 次 · {{ world.story(history[0].story).title
         }}<strong>{{ history[0].wins }} 站 · {{ score(history[0]).total }} 分 ›</strong>
       </button>
       <p v-else>暂无已结束的远征</p>
-      <h2 v-if="records.length">个人纪录</h2>
+      <h2 class="seer-section-title" v-if="records.length">个人纪录</h2>
       <div class="records">
-        <button v-for="r in records" :key="r.label" @click="open(r.run)">
+        <button class="seer-slot" v-for="r in records" :key="r.label" @click="open(r.run)">
           {{ r.label }}<b>{{ r.value }}</b
           ><small>第 {{ r.run.serial + 1 }} 次 ›</small>
         </button>
@@ -247,7 +249,7 @@ const ranking = computed(() => {
             <dd>{{ n }}</dd>
           </div>
         </dl>
-        <p>仅统计领取或跳过时的免费选项</p></template
+        <p class="seer-notice">仅统计领取或跳过时的免费选项</p></template
       >
       <dl v-if="tab === '战斗' && combat">
         <div v-for="(n, k) in combat" :key="k">
@@ -255,15 +257,17 @@ const ranking = computed(() => {
           <dd>{{ n.toLocaleString() }}</dd>
         </div>
       </dl>
-      <p v-if="tab === '战斗' || tab === '首领' || tab === '精灵'">战斗明细自统计功能启用后记录</p>
-      <p v-if="tab === '宝石' || tab === '遗物'">按结算时持有的道具统计</p>
-      <div v-if="ranking.rows.length" class="scroll">
+      <p class="seer-notice" v-if="tab === '战斗' || tab === '首领' || tab === '精灵'">战斗明细自统计功能启用后记录</p>
+      <p class="seer-notice" v-if="tab === '宝石' || tab === '遗物'">按结算时持有的道具统计</p>
+      <div v-if="ranking.rows.length" class="scroll seer-scroll">
         <table>
           <thead>
             <tr>
               <th>{{ tab === '战斗' ? '招式' : tab }}</th>
               <th v-for="(label, i) in ranking.heading" :key="label">
-                <button :aria-pressed="order === i" @click="order = i">{{ label }}{{ order === i ? ' ↓' : '' }}</button>
+                <button class="seer-tab" :aria-pressed="order === i" @click="order = i">
+                  {{ label }}{{ order === i ? ' ↓' : '' }}
+                </button>
               </th>
             </tr>
           </thead>
@@ -300,6 +304,7 @@ const ranking = computed(() => {
   flex: none;
 }
 .stats-head nav button {
+  font-family: var(--seer-title);
   padding-inline: 0.8em;
 }
 .ledger {
@@ -308,15 +313,17 @@ const ranking = computed(() => {
 }
 .hero {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 2em;
-  border-bottom: 1px solid #6895a966;
-  padding-bottom: 1.4em;
+  padding: clamp(20px, 2.8cqw, 38px);
+  text-align: center;
 }
 .hero strong {
   display: block;
-  color: #ffde89;
+  color: var(--seer-gold);
+  font-family: var(--seer-number);
   font-size: clamp(32px, 4.8cqw, 64px);
   letter-spacing: 0.02em;
 }
@@ -329,17 +336,18 @@ dl,
 }
 dt,
 small,
-p {
+p:not(.seer-notice) {
   color: #afd3e8;
   font-weight: 400;
 }
 dd {
   margin: 0;
-  font-size: 1.42em;
-  font-weight: 700;
+  font: 1.42em var(--seer-number);
+  color: var(--seer-green);
 }
 h2 {
-  font-size: 1.2em;
+  font: 1.2em var(--seer-title);
+  color: var(--seer-cyan);
   margin: 1.2em 0 0.7em;
 }
 h2 small {
@@ -353,7 +361,8 @@ h2 small {
   display: grid;
   grid-template-columns: 1fr auto;
   text-align: left;
-  background: #12334bb3;
+  justify-items: start;
+  font-family: var(--seer-title);
   padding: 0.8em;
 }
 .records b {
@@ -368,7 +377,7 @@ h2 small {
   height: clamp(90px, 21cqh, 200px);
   overflow: auto;
 }
-.chart button {
+.ledger .chart button {
   width: 5%;
   min-width: 24px;
   flex-direction: column;
@@ -447,19 +456,21 @@ td :deep(.pet-icon) {
   margin-top: 1em;
   justify-content: space-between;
   width: 100%;
-  background: #133751;
+  color: var(--seer-text);
 }
 .latest strong {
   color: #ffe198;
 }
-.stats-head {
+.field-book .stats-head {
+  background: linear-gradient(#172b3b, #030c18);
+  border-bottom: 1px solid var(--seer-rim);
   min-width: 0;
 }
 @container (width<700px) and (height>560px) {
   .field-book .stats-head nav {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0;
+    gap: 4px;
   }
   .stats-head nav button {
     min-height: 36px;

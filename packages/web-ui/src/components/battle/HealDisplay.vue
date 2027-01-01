@@ -1,37 +1,32 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// 定义属性
-interface Props {
-  value: number
-}
-
-const props = defineProps<Props>()
-
-// 属性验证
-if (props.value <= 0) {
-  console.warn('HealDisplay: value must be greater than 0')
-}
-
-const displayText = computed(() => `+${props.value}`)
+const props = defineProps<{ value: number; side: 'left' | 'right'; particles: boolean }>()
+const start = computed(() => (props.side === 'left' ? 200 : 760))
 </script>
 
 <template>
-  <div
-    class="battle-heal font-sans font-bold subpixel-antialiased"
-    :style="{
-      color: '#a3e635',
-      textShadow: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 5px rgba(0, 0, 0, 0.3)',
-    }"
-  >
-    {{ displayText }}
-  </div>
+  <svg class="battle-heal" viewBox="0 0 1200 660" role="img" :aria-label="'+' + value">
+    <use
+      v-if="particles"
+      class="heal-particles"
+      href="#fp-recover-0"
+      :transform="side === 'right' ? 'translate(1200 0) scale(-1 1)' : undefined"
+    />
+    <g class="heal-digits" transform="translate(0 250)">
+      <use href="#fp-heal-plus" :x="start" />
+      <use v-for="(digit, i) in String(value)" :key="i" :href="'#fp-heal-' + digit" :x="start + (i + 1) * 25" />
+    </g>
+  </svg>
 </template>
 
 <style scoped>
 .battle-heal {
-  font-size: 32px;
-  line-height: 40px;
-  white-space: nowrap;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1002;
 }
 </style>

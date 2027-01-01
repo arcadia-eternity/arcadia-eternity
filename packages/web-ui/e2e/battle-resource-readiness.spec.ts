@@ -115,7 +115,7 @@ test('waits for both renderer callbacks within the initial visual budget', async
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
 })
 
-test('a reserve slides in with its prepared player from the first visible frame', async ({ page }) => {
+test('a reserve emerges from the capsule with its prepared player from the first visible frame', async ({ page }) => {
   await enterLoadingBattle(page)
   await expect(page.getByTestId('controlled-player')).toHaveCount(2)
   await completeCallbacks(page, 0)
@@ -137,9 +137,9 @@ test('a reserve slides in with its prepared player from the first visible frame'
     while (true) {
       await nextFrame()
       const opacity = Number(getComputedStyle(sprite).opacity)
-      if (opacity === 1) return { prepared, frames }
       if (opacity > 0)
         frames.push(incoming.isConnected && host.style.opacity === '1' && !sprite.querySelector('.battle-pet-fallback'))
+      if (opacity === 1) return { prepared, frames }
     }
   }, outgoing)
   expect(prepared).toBe(true)

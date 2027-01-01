@@ -5,7 +5,7 @@
   </el-card>
 
   <!-- 主要内容 -->
-  <div v-else ref="editorRoot" class="team-editor" :class="{ 'min-h-screen': !compact }">
+  <div v-else ref="editorRoot" class="team-editor seer-controls" :class="{ 'min-h-screen': !compact }">
     <!-- 头部信息栏 -->
     <header v-if="!compact" class="editor-header" :inert="environmentBusy">
       <div class="head-inner">
@@ -14,11 +14,11 @@
           ><span>{{ delegate.subtitle?.value || currentTeamName }}</span></slot
         >
         <div class="ml-auto flex gap-1">
-          <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" text :icon="Box"
-            >仓库管理</el-button
+          <SeerButton v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" text :icon="Box"
+            >仓库管理</SeerButton
           >
-          <el-dropdown v-if="delegate.clear" trigger="click" @command="clearAllData">
-            <el-button text :icon="MoreFilled" aria-label="数据管理" />
+          <el-dropdown popper-class="seer-menu" v-if="delegate.clear" trigger="click" @command="clearAllData">
+            <SeerButton text :icon="MoreFilled" aria-label="数据管理" />
             <template #dropdown
               ><el-dropdown-menu
                 ><el-dropdown-item command="clear">{{ delegate.clearLabel }}</el-dropdown-item></el-dropdown-menu
@@ -49,7 +49,7 @@
       <el-alert v-else type="error" show-icon :closable="false">
         <template #title>
           队伍未通过基本检查
-          <el-button
+          <SeerButton
             v-if="teamValidationResult.errors.length > 1"
             size="small"
             link
@@ -58,17 +58,17 @@
             @click="showValidationDetails = !showValidationDetails"
           >
             {{ showValidationDetails ? '收起' : '详情' }}（{{ teamValidationResult.errors.length }}）
-          </el-button>
+          </SeerButton>
         </template>
         <ul v-if="teamValidationResult.errors.length === 1 || showValidationDetails" class="space-y-1">
           <li v-for="(error, index) in teamValidationResult.errors" :key="error.code + index">
-            <el-button link type="danger" class="validation-issue" @click="handleErrorClick(error)">
+            <SeerButton link type="danger" class="validation-issue" @click="handleErrorClick(error)">
               {{ error.message }}
               <span v-if="error.objectId" class="ml-2"
                 >相关精灵 {{ getPetNameById(error.objectId) || error.objectId }}</span
               >
               <span v-if="error.context" class="ml-2">{{ formatErrorContext(error.context) }}</span>
-            </el-button>
+            </SeerButton>
           </li>
         </ul>
       </el-alert>
@@ -84,16 +84,12 @@
             <div class="section-header">
               <h2 class="font-medium">当前队伍</h2>
               <el-text size="small">{{ currentTeam.length }}/{{ teamCapacity }} 只精灵</el-text>
-              <el-button text circle :icon="InfoFilled" aria-label="队伍操作帮助" @click="showHelp = true" />
+              <SeerButton text circle :icon="InfoFilled" aria-label="队伍操作帮助" @click="showHelp = true" />
             </div>
             <slot name="environment" />
-            <el-switch
-              v-if="currentTeam.length > 1"
-              v-model="sortLocked"
-              size="small"
-              active-text="锁定拖动"
-              aria-label="锁定顺序"
-            />
+            <label v-if="currentTeam.length > 1" class="seer-field"
+              ><input v-model="sortLocked" type="checkbox" class="seer-switch" aria-label="锁定顺序" />锁定拖动</label
+            >
           </template>
           <div class="space-y-2" :inert="environmentBusy">
             <Sortable
@@ -113,7 +109,7 @@
               }"
               @start="onStart"
               @end="handleDragEnd"
-              class="members"
+              class="members seer-scroll"
             >
               <template #item="{ element: pet }">
                 <div
@@ -142,7 +138,8 @@
                           v-for="kind in teamElements(pet.species)"
                           :key="kind"
                           :element="kind"
-                          class="member-element w-3 h-3 flex-shrink-0"
+                          :size="14"
+                          class="member-element flex-shrink-0"
                         />
                         <p class="text-xs font-medium text-(--el-text-color-primary) truncate">
                           {{
@@ -163,7 +160,7 @@
                       >
                       <small v-if="invalidMembers.has(pet.id)" class="member-error">待调整</small>
                     </div>
-                    <el-button
+                    <SeerButton
                       class="member-tool"
                       text
                       circle
@@ -173,7 +170,7 @@
                       title="设置为首发"
                       @click.stop="setAsStarter(pet.id)"
                     />
-                    <el-button
+                    <SeerButton
                       class="member-tool"
                       text
                       circle
@@ -189,8 +186,8 @@
               </template>
             </Sortable>
 
-            <el-button class="w-full" :icon="Plus" :disabled="currentTeam.length >= teamCapacity" @click="addNewPet()"
-              >添加精灵</el-button
+            <SeerButton class="w-full" :icon="Plus" :disabled="currentTeam.length >= teamCapacity" @click="addNewPet()"
+              >添加精灵</SeerButton
             >
           </div>
         </el-card>
@@ -198,23 +195,25 @@
       <nav class="editor-nav" :inert="environmentBusy">
         <button
           v-if="!compact"
-          class="browse-toggle"
+          class="browse-toggle seer-tab"
           :aria-pressed="section === 'library'"
           @click="section = 'library'"
         >
           精灵库
         </button>
-        <button :aria-pressed="section === 'build'" @click="section = 'build'">战斗配置</button>
-        <button :aria-pressed="section === 'skin'" :disabled="!selectedPet" @click="section = 'skin'">外观</button>
+        <button class="seer-tab" :aria-pressed="section === 'build'" @click="section = 'build'">战斗配置</button>
+        <button class="seer-tab" :aria-pressed="section === 'skin'" :disabled="!selectedPet" @click="section = 'skin'">
+          外观
+        </button>
         <div v-if="selectedPet" class="ml-auto flex gap-1">
-          <el-button
+          <SeerButton
             text
             :icon="ArrowLeft"
             aria-label="前移一位"
             :disabled="memberIndex <= 0"
             @click="moveMember(-1)"
           />
-          <el-button
+          <SeerButton
             text
             :icon="ArrowRight"
             aria-label="后移一位"
@@ -223,30 +222,41 @@
           />
         </div>
         <div v-if="!compact" class="team-action-bar" :inert="environmentBusy">
-          <div v-if="delegate.stale?.value" class="team-save-impact" role="alert">
+          <div v-if="delegate.stale?.value" class="team-save-impact seer-scroll" role="alert">
             仓库成员或引用关系已变更。可先导出配法，再放弃草稿以载入当前队伍。
           </div>
-          <div v-else-if="delegate.affected?.value.length" class="team-save-impact" role="status">
+          <div v-else-if="delegate.affected?.value.length" class="team-save-impact seer-scroll" role="status">
             修改原精灵会同步到：{{ delegate.affected.value.join('、') }}
           </div>
           <div class="team-actions">
-            <el-button v-if="delegate.save" :disabled="delegate.stale?.value" type="primary" @click="saveCurrentTeam()">
+            <SeerButton
+              v-if="delegate.save"
+              :disabled="delegate.stale?.value"
+              type="primary"
+              @click="saveCurrentTeam()"
+            >
               {{ delegate.affected?.value.length ? '复制一只给本队' : delegate.saveLabel || '保存' }}
-            </el-button>
-            <el-button
+            </SeerButton>
+            <SeerButton
               v-if="delegate.affected?.value.length"
               :disabled="delegate.stale?.value"
               @click="saveCurrentTeam('original')"
-              >修改原精灵</el-button
+              >修改原精灵</SeerButton
             >
-            <el-button
+            <SeerButton
               v-if="delegate.discardDraft && (delegate.affected?.value.length || delegate.stale?.value)"
               text
               @click="delegate.discardDraft()"
-              >放弃草稿</el-button
+              >放弃草稿</SeerButton
             >
-            <el-dropdown v-if="isMobile" trigger="click" placement="bottom-end" @command="handleTeamAction">
-              <el-button text aria-label="更多操作">更多</el-button>
+            <el-dropdown
+              popper-class="seer-menu"
+              v-if="isMobile"
+              trigger="click"
+              placement="bottom-end"
+              @command="handleTeamAction"
+            >
+              <SeerButton text aria-label="更多操作">更多</SeerButton>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item v-if="delegate.exportTeam" command="export">导出</el-dropdown-item>
@@ -256,9 +266,9 @@
               </template>
             </el-dropdown>
             <template v-else>
-              <el-button v-if="delegate.exportTeam" text @click="handleExportTeamConfig">导出</el-button>
-              <el-button v-if="delegate.importTeam" text @click="importTeamConfig">导入</el-button>
-              <el-button text :icon="InfoFilled" aria-label="使用教程" title="使用教程" @click="showHelp = true" />
+              <SeerButton v-if="delegate.exportTeam" text @click="handleExportTeamConfig">导出</SeerButton>
+              <SeerButton v-if="delegate.importTeam" text @click="importTeamConfig">导入</SeerButton>
+              <SeerButton text :icon="InfoFilled" aria-label="使用教程" title="使用教程" @click="showHelp = true" />
             </template>
           </div>
         </div>
@@ -290,7 +300,7 @@
             @apply="applyConfiguration"
           />
           <div v-if="canUndoConfiguration && !configurationUndo?.training" class="flex justify-end">
-            <el-button link type="primary" @click="undoConfiguration">撤销配置</el-button>
+            <SeerButton link type="primary" @click="undoConfiguration">撤销配置</SeerButton>
           </div>
           <el-alert
             v-if="otherMissingContent.length"
@@ -317,10 +327,17 @@
                   </el-text>
                 </div>
                 <div>
-                  <el-button size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)">设置首发</el-button>
-                  <el-button size="small" type="danger" plain :icon="Delete" @click="handleDeletePet(selectedPet.id)">{{
-                    delegate.removeLabel || '移出队伍'
-                  }}</el-button>
+                  <SeerButton size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)"
+                    >设置首发</SeerButton
+                  >
+                  <SeerButton
+                    size="small"
+                    type="danger"
+                    plain
+                    :icon="Delete"
+                    @click="handleDeletePet(selectedPet.id)"
+                    >{{ delegate.removeLabel || '移出队伍' }}</SeerButton
+                  >
                 </div>
               </div>
             </template>
@@ -328,13 +345,21 @@
               <!-- 第一行：精灵名称和种族 -->
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <el-form-item label="精灵名称">
-                  <el-input v-model="selectedPet.name" aria-label="精灵名称" type="text" placeholder="输入精灵名称" />
+                  <el-input
+                    class="seer-textbox"
+                    v-model="selectedPet.name"
+                    aria-label="精灵名称"
+                    type="text"
+                    placeholder="输入精灵名称"
+                  />
                 </el-form-item>
                 <el-form-item label="种族">
                   <el-select-v2
+                    v-bind="seerSelect"
                     :model-value="selectedPet.species"
                     data-team-field="species"
                     :options="speciesOptions"
+                    :item-height="42"
                     @update:model-value="previewSpeciesChange"
                     placeholder="选择种族"
                     filterable
@@ -342,29 +367,23 @@
                     style="width: 100%"
                   >
                     <template #default="{ item }">
-                      <div class="flex items-center space-x-2">
-                        <PetIcon :id="item.num" :species="item" class="w-6 h-6 flex-shrink-0" />
-                        <div class="flex-1 min-w-0">
-                          <div
-                            class="flex items-center space-x-1 text-xs font-medium text-(--el-text-color-primary) truncate"
-                          >
-                            <ElementIcon
-                              v-for="kind in item.elements"
-                              :key="kind"
-                              :element="kind"
-                              class="member-element w-3 h-3 flex-shrink-0"
-                            />
-                            <span class="truncate">{{ item.label }}</span>
-                          </div>
-                          <div class="flex items-center space-x-1 text-xs text-(--el-text-color-secondary) truncate">
-                            <span>#{{ item.num }}</span>
-                            <span>{{ item.elements.join(' / ') || '未知' }}</span>
-                          </div>
-                        </div>
+                      <div class="flex h-full items-center gap-2">
+                        <PetIcon :id="item.num" :species="item" class="size-8 shrink-0" />
+                        <span class="truncate">{{ item.label }}</span>
+                        <ElementIcon
+                          v-for="kind in item.elements"
+                          :key="kind"
+                          :element="kind"
+                          :size="16"
+                          class="shrink-0"
+                        />
+                        <span class="ml-auto text-xs text-(--seer-sub)">#{{ item.num }}</span>
                       </div>
                     </template>
                   </el-select-v2>
-                  <el-button v-if="canUndoSpecies" link type="primary" @click="restoreSpecies">撤销更换种族</el-button>
+                  <SeerButton v-if="canUndoSpecies" link type="primary" @click="restoreSpecies"
+                    >撤销更换种族</SeerButton
+                  >
                 </el-form-item>
               </div>
 
@@ -372,6 +391,7 @@
               <div class="basic-dimensions">
                 <el-form-item label="等级">
                   <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="等级"
@@ -386,8 +406,9 @@
                   />
                 </el-form-item>
                 <el-form-item label="性别">
-                  <span v-if="currentSpecies?.genderRatio === 'Fusion'">{{ genderChineseMap[Gender.Fusion] }}</span>
+                  <span v-if="currentSpecies?.genderRatio === 'Fusion'">{{ genderNames[Gender.Fusion] }}</span>
                   <el-select-v2
+                    v-bind="seerSelect"
                     v-else
                     v-model="selectedPet.gender"
                     :options="genderOptions"
@@ -398,7 +419,7 @@
                   >
                     <template #default="{ item }">
                       <div class="flex items-center space-x-1">
-                        <span class="text-sm">{{ item.icon }}</span>
+                        <GenderIcon :gender="item.value" aria-hidden="true" />
                         <span class="text-xs font-medium">{{ item.label }}</span>
                       </div>
                     </template>
@@ -406,6 +427,7 @@
                 </el-form-item>
                 <el-form-item label="身高">
                   <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="身高"
@@ -421,6 +443,7 @@
                 </el-form-item>
                 <el-form-item label="体重">
                   <el-input-number
+                    class="seer-stepper"
                     controls-position="right"
                     style="width: 100%"
                     aria-label="体重"
@@ -443,24 +466,34 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <!-- 特性选择 -->
               <div v-if="currentSpecies?.ability.length || selectedPet.ability">
-                <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">特性</label>
+                <div class="seer-field-heading text-xs font-medium text-(--el-text-color-regular)">
+                  特性
+                  <button
+                    v-if="selectedPet.ability && currentSpecies"
+                    type="button"
+                    class="seer-field-clear"
+                    aria-label="移除特性"
+                    @click="delete selectedPet.ability"
+                  />
+                </div>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.ability"
+                  aria-label="特性"
                   data-team-field="ability"
                   :options="abilitySelectOptions"
                   :disabled="!currentSpecies"
                   placeholder="选择特性"
-                  clearable
                   class="w-full"
                   style="width: 100%"
                   :height="300"
                   :item-height="80"
                 >
                   <template #default="{ item }">
-                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                    <div class="flex flex-col gap-1 py-1 min-w-0">
                       <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
                       <div
-                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal line-clamp-2"
                       >
                         {{ item.description }}
                       </div>
@@ -468,7 +501,7 @@
                   </template> </el-select-v2
                 ><ContentDescription
                   v-if="selectedPet.ability"
-                  class="move-summary"
+                  class="seer-move-summary"
                   namespace="mark"
                   :content-id="selectedPet.ability"
                   :fallback="contentDescription(selectedPet.ability, ['mark', 'mark_ability', 'mark_emblem'])"
@@ -477,23 +510,33 @@
 
               <!-- 纹章选择 -->
               <div v-if="currentSpecies?.emblem.length || selectedPet.emblem">
-                <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">纹章</label>
+                <div class="seer-field-heading text-xs font-medium text-(--el-text-color-regular)">
+                  纹章
+                  <button
+                    v-if="selectedPet.emblem"
+                    type="button"
+                    class="seer-field-clear"
+                    aria-label="移除纹章"
+                    @click="delete selectedPet.emblem"
+                  />
+                </div>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.emblem"
+                  aria-label="纹章"
                   data-team-field="emblem"
                   :options="emblemSelectOptions"
                   placeholder="选择纹章"
-                  clearable
                   class="w-full"
                   style="width: 100%"
                   :height="300"
                   :item-height="80"
                 >
                   <template #default="{ item }">
-                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                    <div class="flex flex-col gap-1 py-1 min-w-0">
                       <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
                       <div
-                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal line-clamp-2"
                       >
                         {{ item.description }}
                       </div>
@@ -501,7 +544,7 @@
                   </template> </el-select-v2
                 ><ContentDescription
                   v-if="selectedPet.emblem"
-                  class="move-summary"
+                  class="seer-move-summary"
                   namespace="mark"
                   :content-id="selectedPet.emblem"
                   :fallback="contentDescription(selectedPet.emblem, ['mark', 'mark_ability', 'mark_emblem'])"
@@ -517,86 +560,19 @@
               </el-tag>
             </div>
             <section v-for="group in skillGroups" :key="group.name" class="mt-4">
-              <h4 class="text-sm font-medium text-(--el-text-color-primary) mb-2">{{ group.name }}</h4>
+              <h4 class="text-sm font-medium text-(--seer-gold) mb-2">{{ group.name }}</h4>
               <div class="move-grid">
-                <div v-for="slot in group.slots" :key="slot.category + '-' + slot.index">
-                  <div class="mb-1 flex items-center gap-2 text-xs text-(--el-text-color-regular)">
-                    <span>{{
-                      group.savedOrder
-                        ? `技能槽 ${slot.position + 1}`
-                        : `${skillCategoryLabel[slot.category]} ${slot.index + 1}`
-                    }}</span>
-                    <el-tag v-if="slot.id && slot.id === selectedPet.inheritedSkill" size="small">遗传</el-tag>
-                    <el-tag v-if="slot.overflow" size="small" type="danger">超出槽位</el-tag>
-                    <span v-else-if="slot.required">必选</span>
-                  </div>
-                  <div
-                    v-if="slot.category === 'missing'"
-                    :data-team-field="'skills.' + slot.position"
-                    class="flex items-center gap-2"
-                    data-testid="missing-skill-slot"
-                  >
-                    <el-text type="warning" class="break-all">缺失技能 · {{ slot.id }}</el-text>
-                    <el-button link :aria-label="`移除缺失技能 ${slot.id}`" @click="removeMissingSkill(slot.position)"
-                      >移除</el-button
-                    >
-                  </div>
-                  <el-select-v2
-                    v-else
-                    :model-value="slot.id"
-                    :aria-label="skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
-                    :data-testid="slot.category + '-skill-' + slot.index"
-                    :data-team-field="slot.id && slot.id === selectedPet.inheritedSkill ? 'inheritedSkill' : undefined"
-                    :options="skillOptions(slot.category === 'climax', slot.id)"
-                    :disabled="
-                      !slot.id &&
-                      (selectedPet.skills.length >= maxEquippedSkills ||
-                        !filteredSkills.some(skill => (skill.category === 'Climax') === (slot.category === 'climax')))
-                    "
-                    :placeholder="'选择' + skillCategoryLabel[slot.category]"
-                    filterable
-                    clearable
-                    class="w-full"
-                    :height="320"
-                    :item-height="90"
-                    @update:model-value="value => changeSkill(slot.position, value)"
-                  >
-                    <template #default="{ item }">
-                      <div class="flex flex-col gap-1 py-2 leading-normal">
-                        <div class="flex items-center gap-2">
-                          <ElementIcon :element="item.element" class="w-4 h-4" />
-                          <strong>{{ item.label }}</strong>
-                          <el-tag v-if="item.inherited" size="small" effect="plain">遗传</el-tag>
-                          <span v-if="item.reason" class="text-xs">{{ item.reason }}</span>
-                        </div>
-                        <span class="text-xs"
-                          >{{ item.category }} · 威力 {{ item.power }} · 怒气 {{ item.rage }} · 命中
-                          {{ item.accuracy }}%</span
-                        >
-                        <ContentDescription
-                          class="text-xs truncate"
-                          namespace="skill"
-                          :content-id="item.value"
-                          :fallback="item.description"
-                          :context="{ skill: gameDataStore.getSkill(item.value) }"
-                        />
-                      </div>
-                    </template>
-                  </el-select-v2>
-                  <div v-if="slot.id && gameDataStore.getSkill(slot.id)" class="move-summary">
-                    <b
-                      >{{ gameDataStore.getSkill(slot.id)?.power }} 威力 ·
-                      {{ gameDataStore.getSkill(slot.id)?.rage }} 怒气 ·
-                      {{ gameDataStore.getSkill(slot.id)?.accuracy }}% 命中</b
-                    >
-                    <ContentDescription
-                      namespace="skill"
-                      :content-id="slot.id"
-                      :fallback="contentDescription(slot.id, 'skill')"
-                      :context="{ skill: gameDataStore.getSkill(slot.id) }"
-                    />
-                  </div>
-                </div>
+                <TeamSkillSlot
+                  v-for="slot in group.slots"
+                  :key="slot.category + '-' + slot.index"
+                  :entry="slot"
+                  :saved-order="group.savedOrder"
+                  :inherited="!!slot.id && slot.id === selectedPet.inheritedSkill"
+                  :full="selectedPet.skills.length >= maxEquippedSkills"
+                  :choices="slot.category === 'missing' ? [] : skillOptions(slot.category === 'climax', slot.id)"
+                  @change="changeSkill(slot.position, $event)"
+                  @remove-missing="removeMissingSkill(slot.position)"
+                />
               </div>
             </section>
           </el-card>
@@ -605,9 +581,7 @@
             <template #header>
               <div class="section-header">
                 <h3 class="font-medium">能力值配置</h3>
-                <el-tag :type="currentEVTotal > effortBudget ? 'danger' : 'info'"
-                  >学习力 {{ currentEVTotal }}/{{ effortBudget }}</el-tag
-                >
+                <TrainingBudget :evs="selectedPet.evs" />
               </div>
             </template>
             <div class="space-y-3">
@@ -615,6 +589,7 @@
               <div>
                 <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">性格</label>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.nature"
                   data-team-field="nature"
                   :options="natureSelectOptions"
@@ -647,6 +622,7 @@
                   <button
                     v-for="preset in group.options"
                     :key="preset.id"
+                    class="seer-tab"
                     type="button"
                     :disabled="!preset.natureId"
                     :aria-pressed="preset.active"
@@ -656,22 +632,33 @@
                     {{ preset.label }} <small>{{ preset.natureId ? getNatureName(preset.natureId) : '不可用' }}</small>
                   </button>
                 </div>
-                <el-button
+                <SeerButton
                   v-if="canUndoConfiguration && configurationUndo?.training"
                   link
                   type="primary"
                   @click="undoConfiguration"
-                  >撤销培养</el-button
+                  >撤销培养</SeerButton
                 >
               </div>
               <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
-                <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
+                <legend class="w-full text-xs font-medium text-(--el-text-color-regular)">
+                  <span class="seer-field-heading">
+                    神魔化
+                    <button
+                      v-if="selectedPet.enhancement"
+                      type="button"
+                      class="seer-field-clear"
+                      aria-label="移除强化阶段"
+                      @click="selectStage('')"
+                    />
+                  </span>
+                </legend>
                 <el-select
+                  v-bind="seerSelect"
                   data-team-field="enhancement"
                   :model-value="selectedPet.enhancement"
                   aria-label="强化阶段"
                   placeholder="无"
-                  clearable
                   @update:model-value="value => selectStage(value || '')"
                 >
                   <el-option
@@ -705,101 +692,14 @@
                   }}
                 </span>
               </fieldset>
-              <div class="training-actions">
-                <el-button size="small" @click="resetTraining">清空学习力</el-button>
-                <el-button size="small" @click="maximizeIVs">资质拉满</el-button>
-              </div>
-              <div class="stat-grid">
-                <div class="stat-line stat-title">
-                  <span>能力</span><span>种族</span><span>学习力</span><span>资质</span><span>最终值</span>
-                </div>
-                <div v-for="stat in statList" :key="stat" class="stat-card">
-                  <div class="stat-line">
-                    <b
-                      :class="{
-                        boost: (getNatureMultiplier(selectedPet.nature, stat) ?? 1) > 1,
-                        drop: (getNatureMultiplier(selectedPet.nature, stat) ?? 1) < 1,
-                      }"
-                      >{{ statChineseMap[stat] }}</b
-                    >
-                    <span>{{ currentSpecies?.baseStats[stat] ?? '—' }}</span>
-                    <div class="effort">
-                      <el-slider
-                        :model-value="selectedPet.evs[stat]"
-                        :aria-label="statChineseMap[stat] + '学习力'"
-                        :min="0"
-                        :max="Math.max(effortMax, selectedPet.evs[stat])"
-                        :step="effortStep"
-                        @update:model-value="
-                          value => {
-                            if (typeof value === 'number') handleEVUpdate(stat, value)
-                          }
-                        "
-                      />
-                      <el-input-number
-                        :controls="false"
-                        size="small"
-                        :aria-label="statChineseMap[stat] + '学习力数值'"
-                        :model-value="selectedPet.evs[stat]"
-                        :min="0"
-                        :max="effortMax"
-                        :step="effortStep"
-                        @update:model-value="
-                          value => {
-                            if (value != null) handleEVUpdate(stat, value)
-                          }
-                        "
-                      />
-                    </div>
-                    <el-input-number
-                      :controls="false"
-                      size="small"
-                      :aria-label="statChineseMap[stat] + '个体值'"
-                      :data-team-field="'ivs.' + stat"
-                      :model-value="displayedIVs![stat]"
-                      :value-on-clear="displayedIVs![stat]"
-                      :precision="0"
-                      :min="0"
-                      :max="Math.max(displayedIVs![stat], individualMax)"
-                      @update:model-value="
-                        value => {
-                          if (value != null) editIndividualValue(stat, value)
-                        }
-                      "
-                    />
-                    <div>
-                      <output :aria-label="statChineseMap[stat] + '最终值'">{{
-                        computedStats[stat]?.total ?? '—'
-                      }}</output>
-                      <small
-                        v-if="statDelta(stat)"
-                        class="change"
-                        :class="statDelta(stat) > 0 ? 'boost' : 'drop'"
-                        title="相对本次选中时"
-                        >{{ statDelta(stat) > 0 ? '+' : '' }}{{ statDelta(stat) }}</small
-                      >
-                    </div>
-                  </div>
-                  <details v-if="computedStats[stat]?.steps" class="mb-2 text-xs">
-                    <summary :aria-label="statChineseMap[stat] + '计算明细'">计算明细</summary>
-                    <div>
-                      学习力折算 ⌊{{ selectedPet.evs[stat] }} ÷ {{ effortStep }}⌋ =
-                      {{ computedStats[stat]!.steps!.effort }}
-                    </div>
-                    <div>
-                      等级折算 ⌊(2 × {{ currentSpecies?.baseStats[stat] }} + {{ displayedIVs![stat] }} +
-                      {{ computedStats[stat]!.steps!.effort }}) × {{ selectedPet.level }} ÷ 100⌋ =
-                      {{ computedStats[stat]!.steps!.scaled }}
-                    </div>
-                    <div>
-                      性格 ({{ computedStats[stat]!.steps!.scaled }} + {{ computedStats[stat]!.steps!.levelBonus }}) ×
-                      {{ computedStats[stat]!.steps!.natureMultiplier }} =
-                      {{ statFormat.format(computedStats[stat]!.steps!.afterNature) }}
-                    </div>
-                    <div>阶段加成 +{{ computedStats[stat]!.steps!.stageBonus }}</div>
-                  </details>
-                </div>
-              </div>
+              <TrainingStats
+                :pet="selectedPet"
+                v-model:evs="selectedPet.evs"
+                v-model:ivs="selectedPet.ivs"
+                v-model:iv-max="selectedPet.ivMax"
+                :initial-stats="initialStats"
+                :computed-stats="computedStats"
+              />
             </div>
           </el-card>
         </div>
@@ -808,21 +708,20 @@
       <el-card v-else class="configuration" :inert="environmentBusy" shadow="never">
         <el-empty :description="currentTeam.length ? '请选择精灵' : '队伍为空'">
           <template v-if="!currentTeam.length" #default>
-            <el-button type="primary" :icon="Plus" @click="addNewPet()">添加新精灵</el-button>
-            <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" :icon="Box"
-              >前往仓库</el-button
+            <SeerButton type="primary" :icon="Plus" @click="addNewPet()">添加新精灵</SeerButton>
+            <SeerButton v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" :icon="Box"
+              >前往仓库</SeerButton
             >
           </template>
         </el-empty>
       </el-card>
     </main>
 
-    <el-dialog
-      :model-value="!!speciesCandidate"
+    <SeerDialog
+      v-if="speciesCandidate"
       title="更换种族"
-      width="min(38rem, calc(100vw - 2rem))"
-      append-to-body
-      @update:model-value="speciesChoice = undefined"
+      style="--seer-dialog-width: 38rem"
+      @close="speciesChoice = undefined"
     >
       <el-table v-if="speciesCandidate && selectedPet" :data="speciesChanges" max-height="50vh" size="small">
         <el-table-column prop="label" label="项目" width="76" />
@@ -830,15 +729,15 @@
         <el-table-column prop="after" label="更换后" />
       </el-table>
       <template #footer>
-        <el-button @click="speciesChoice = undefined">取消</el-button>
-        <el-button type="primary" @click="applySpeciesChange">确认更换种族</el-button>
+        <SeerButton variant="reflect" @click="speciesChoice = undefined">取消</SeerButton>
+        <SeerButton variant="reflect" tone="gold" @click="applySpeciesChange">确认更换种族</SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
     <!-- 帮助对话框 -->
-    <el-dialog v-model="showHelp" title="使用帮助" width="min(32rem, calc(100vw - 2rem))" append-to-body>
+    <SeerDialog v-if="showHelp" title="使用帮助" @close="showHelp = false">
       <div class="space-y-4 text-sm text-(--el-text-color-regular)">
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">队伍操作</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">队伍操作</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li>拖拽左侧列表中的精灵可以调整出战顺序。</li>
             <li>点击“添加精灵”按钮可以向当前队伍中添加新的精灵。</li>
@@ -846,7 +745,7 @@
           </ul>
         </div>
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">配置精灵</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">配置精灵</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li>在右侧配置区域，可以修改精灵的名称、种族、等级、性别等基础信息。</li>
             <li>通过滑块和输入框精确调整精灵的能力值（学习力、个体值）。</li>
@@ -854,20 +753,20 @@
           </ul>
         </div>
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">数据管理</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">数据管理</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li v-if="delegate.storageRoute">多个队伍共用一只时，保存可以修改原只，也可以复制一只给本队。</li>
             <li>使用“导出”和“导入”功能，可以方便地备份和分享你的队伍配置。</li>
           </ul>
         </div>
       </div>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <style scoped>
 .team-editor {
-  background: var(--el-bg-color-page);
+  background: repeating-linear-gradient(transparent 0 9px, #30dafa0d 9px 10px), var(--seer-ink);
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
   --el-card-padding: 14px;
@@ -899,8 +798,8 @@
   padding-block: 10px;
 }
 .head-inner h1 {
-  font-size: 19px;
-  font-weight: 650;
+  font: 21px/1.25 var(--seer-title);
+  color: var(--seer-light);
   margin-right: 10px;
 }
 .check-line {
@@ -956,23 +855,7 @@
 }
 .editor-nav {
   grid-area: nav;
-  border-bottom: 1px solid var(--panel-line);
-  gap: 18px;
-}
-.editor-nav button:not(.el-button) {
-  min-height: 42px;
-  color: var(--el-text-color-regular);
-  font-weight: 600;
-  cursor: pointer;
-  border-bottom: 3px solid transparent;
-}
-.editor-nav button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: currentColor;
-}
-.editor-nav button:disabled {
-  cursor: default;
-  opacity: 0.55;
+  gap: 8px;
 }
 .editor-nav .el-button {
   padding: 6px;
@@ -999,26 +882,16 @@
   font-size: 13px;
 }
 .training-group button {
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  padding: 6px 2px;
-  cursor: pointer;
-}
-.training-group button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.training-group button:enabled:hover,
-.training-group button[aria-pressed='true'] {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 3px;
 }
 .training-group small {
   display: block;
 }
 .workbench :deep(.el-card) {
-  border-radius: 12px;
+  background: linear-gradient(#132d43, #061426 48px);
+  border-radius: 7px;
   border-color: var(--panel-line);
   --el-card-padding: 14px;
 }
@@ -1028,7 +901,8 @@
 }
 .workbench :deep(.el-card__header h3),
 .roster h2 {
-  font-weight: 650;
+  font: 17px/1.25 var(--seer-title);
+  color: var(--seer-light);
 }
 .section-header {
   justify-content: space-between;
@@ -1051,29 +925,12 @@
   margin-bottom: 4px;
   font-size: 12px;
 }
-.configuration :deep(.el-input-number.is-controls-right .el-input__wrapper) {
-  padding: 0 30px 0 6px;
-}
-.move-summary {
-  display: block;
-  line-height: 1.6;
-  color: var(--el-text-color-regular);
-  font-size: 12px;
-  margin-top: 6px;
-  overflow-wrap: anywhere;
-}
-.move-summary b {
-  display: block;
-  font-size: 11px;
-  font-weight: 500;
-}
 .members {
   display: grid;
   gap: 6px;
   max-height: calc(100dvh - 400px);
   min-height: 65px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .team-member {
   padding: 9px 6px;
@@ -1116,54 +973,6 @@
 .member-error,
 .drop {
   color: var(--el-color-danger);
-}
-.stat-line {
-  display: grid;
-  grid-template-columns: 44px 46px minmax(80px, 1fr) 60px 55px;
-  gap: 8px;
-  align-items: center;
-  text-align: center;
-  font-size: 13px;
-  min-height: 38px;
-}
-.stat-title {
-  color: var(--el-text-color-regular);
-  font-size: 12px;
-}
-.stat-card {
-  border-top: 1px solid var(--panel-line);
-}
-.stat-card details {
-  margin: 0 0 6px 6px;
-  color: var(--el-text-color-regular);
-}
-.stat-card summary {
-  cursor: pointer;
-  width: max-content;
-}
-.change {
-  display: block;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  font-size: 11px;
-}
-.stat-line output {
-  font-size: 17px;
-  font-weight: 650;
-}
-.stat-line .el-input-number {
-  width: 100%;
-}
-.effort {
-  display: grid;
-  grid-template-columns: minmax(40px, 1fr) 54px;
-  align-items: center;
-  gap: 15px;
-  padding-left: 8px;
-}
-.effort :deep(.el-slider__button) {
-  width: 14px;
-  height: 14px;
 }
 .workbench.compact {
   grid-template-columns: 246px minmax(0, 1fr);
@@ -1249,7 +1058,7 @@
   .roster :deep(.el-card__body) {
     padding: 8px;
   }
-  .roster :deep(.el-switch) {
+  .roster .seer-field {
     margin-left: auto;
   }
   .members {
@@ -1320,21 +1129,6 @@
   .move-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .stat-line {
-    grid-template-columns: 32px 32px minmax(62px, 1fr) 48px 42px;
-    gap: 5px;
-  }
-  .effort {
-    grid-template-columns: minmax(20px, 1fr) 45px;
-    gap: 9px;
-    padding-left: 4px;
-  }
-  .stat-line output {
-    font-size: 15px;
-  }
-  .stat-line :deep(.el-input__wrapper) {
-    padding: 0 3px;
-  }
   .configuration :deep(.el-card__body) {
     padding: 10px;
   }
@@ -1393,6 +1187,12 @@
 </style>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import SeerDialog from '@/components/SeerDialog.vue'
+import TrainingStats from './TrainingStats.vue'
+import TrainingBudget from './TrainingBudget.vue'
+import TeamSkillSlot from '@/components/team/TeamSkillSlot.vue'
+import { seerSelect } from '@/components/seerSelect'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { gameplayName } from '@/i18n/environment'
 import type { TeamEditorDelegate } from './delegate'
@@ -1404,19 +1204,13 @@ import { useValidationStore } from '@/stores/validation'
 import { resolveLearnset, isEligible } from '@arcadia-eternity/content-sdk/environment-rules'
 import { type PetSchemaType } from '@arcadia-eternity/schema'
 import { useTranslation } from 'i18next-vue'
-import {
-  canUseEnhancementStage,
-  Gender,
-  trainingLimits,
-  individualValueSpread,
-  scaledIndividualValues,
-  resolveEnvironmentMechanics,
-  maxEquippedSkills,
-} from '@arcadia-eternity/const'
+import { canUseEnhancementStage, Gender, trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
 import { Sortable } from 'sortablejs-vue3'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
 import BuildRecommendations from './BuildRecommendations.vue'
 import PetIcon from '@/components/PetIcon.vue'
+import GenderIcon from '@/components/GenderIcon.vue'
+import { genderNames } from '@/utils/genderLabels'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { allowsTeamContent, startingSkills } from './createTeamPet'
 import {
@@ -1622,13 +1416,6 @@ function requiresInheritance(id: string) {
   return !!learning.value?.inherited.has(id) && !learning.value.normal.has(id)
 }
 
-const genderChineseMap: Record<Gender, string> = {
-  [Gender.Fusion]: '合体',
-  [Gender.Male]: '雄性',
-  [Gender.Female]: '雌性',
-  [Gender.NoGender]: '无性别',
-}
-
 // 获取性格中文名称
 const getEnhancementName = (id: string) => gameplayName('enhancement', id, gameDataStore.getEnhancement(id)?.name)
 const getNatureName = (id: string) => gameplayName('nature', id, gameDataStore.getNature(id)?.name)
@@ -1693,8 +1480,7 @@ const genderOptions = computed(() => {
     .filter(gender => allowedGendersForCurrentSpecies.value.includes(gender))
     .map(gender => ({
       value: gender,
-      label: genderChineseMap[gender as Gender],
-      icon: gender === Gender.Male ? '♂' : gender === Gender.Female ? '♀' : gender === Gender.Fusion ? '⚥' : '⚲',
+      label: genderNames[gender as Gender],
     }))
 })
 
@@ -1800,7 +1586,6 @@ const natureSelectOptions = computed(() => {
 const skillGroups = computed(() =>
   teamSkillGroups(selectedPet.value?.skills ?? [], skillSlots.value, gameDataStore.getSkill),
 )
-const skillCategoryLabel = { normal: '普通技能', climax: '必杀技能', missing: '技能槽' }
 function inheritedInOtherSlot(slot: string) {
   const pet = selectedPet.value
   return pet?.skills.some(
@@ -1822,19 +1607,7 @@ function skillOptions(climax: boolean, slot: string) {
         reason = '当前不可用'
       else if (slot !== skill.id && equipped.includes(skill.id)) reason = '已装备'
       else if (inherited && occupied) reason = '已装备其他遗传技能'
-      return {
-        value: skill.id,
-        label: contentName(skill.id, 'skill'),
-        inherited,
-        reason,
-        disabled: !!reason,
-        description: i18next.t(skill.id + '.description', { ns: 'skill', nsSeparator: false }),
-        element: skill.element,
-        power: skill.power,
-        category: i18next.t('category.' + skill.category, { ns: 'battle', defaultValue: skill.category }),
-        rage: skill.rage,
-        accuracy: skill.accuracy,
-      }
+      return { id: skill.id, inherited, reason }
     })
 }
 
@@ -2034,7 +1807,7 @@ const formatBuildValue: Parameters<typeof buildDifferences>[2] = (key, id) => {
   if (key === 'skills' || key === 'inheritedSkill') return contentName(id, 'skill')
   if (key === 'ability' || key === 'emblem')
     return contentName(id, ['mark', 'mark_ability', 'mark_emblem', 'mark_global'])
-  if (key === 'gender') return genderChineseMap[id as Gender] ?? id
+  if (key === 'gender') return genderNames[id as Gender] ?? id
   return id
 }
 const speciesChanges = computed(() =>
@@ -2061,13 +1834,6 @@ function restoreSpecies() {
   speciesUndo.value = undefined
 }
 
-const currentEVTotal = computed(() => {
-  if (!selectedPet.value) return 0
-  return Object.values(selectedPet.value.evs).reduce((a, b) => a + b, 0)
-})
-
-const { effortTotal: effortBudget, effortStep } = trainingLimits
-const effortMax = Math.floor(trainingLimits.effort / effortStep) * effortStep
 const trainingPresets = computed(() => {
   const distributions: Array<{
     id: string
@@ -2127,52 +1893,11 @@ function applyTrainingPreset(preset: (typeof trainingPresets.value)[number]['opt
   if (!selectedPet.value || !preset.natureId) return
   applyConfiguration({ ...selectedPet.value, evs: { ...preset.evs }, nature: preset.natureId }, true)
 }
-function resetTraining() {
-  if (selectedPet.value) for (const stat of statList) selectedPet.value.evs[stat] = 0
-}
-function maximizeIVs() {
-  for (const stat of statList) editIndividualValue(stat, individualMax.value)
-}
-const handleEVUpdate = (stat: StatKey, value: number) => {
-  if (!selectedPet.value) return
-
-  const currentStatEV = selectedPet.value.evs[stat]
-  const otherEVSum = currentEVTotal.value - currentStatEV
-  let maxAllowed = Math.max(0, Math.min(effortMax, effortBudget - otherEVSum))
-
-  maxAllowed = Math.floor(maxAllowed / effortStep) * effortStep
-
-  const roundedValue = Math.round(value / effortStep) * effortStep
-  const clampedValue = Math.min(Math.max(0, roundedValue), maxAllowed)
-
-  selectedPet.value.evs[stat] = clampedValue
-}
-
-const statFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6, useGrouping: false })
-const individualMax = computed(() => resolveEnvironmentMechanics(gameDataStore.rules).individualValues.max)
-const displayedIVs = computed(() => selectedPet.value && scaledIndividualValues(selectedPet.value, individualMax.value))
-function editIndividualValue(stat: StatKey, value: number) {
-  const pet = selectedPet.value
-  if (!pet || value === displayedIVs.value?.[stat]) return
-  pet.ivMax ??= individualValueSpread(individualMax.value)
-  pet.ivMax[stat] = individualMax.value
-  pet.ivs[stat] = value
-}
-
 const computedStats = computed(() => buildStatSteps(selectedPet.value, gameDataStore))
 const initialStats = ref(computedStats.value)
 watch([selectedPetId, () => selectedPet.value?.species, () => gameDataStore.rules], () => {
   initialStats.value = computedStats.value
 })
-function statDelta(stat: StatKey) {
-  const before = initialStats.value[stat]?.total,
-    after = computedStats.value[stat]?.total
-  return before === undefined || after === undefined ? 0 : after - before
-}
-
-// 添加性格修正映射
-const getNatureMultiplier = (id: string, stat: StatKey) => gameDataStore.getNature(id)?.multipliers[stat]
-
 const debouncedSave = useDebounceFn(() => {
   if (!selectedPet.value) return
 
@@ -2189,7 +1914,6 @@ watch(
   () => debouncedSave(),
 )
 
-// 普通技能变更处理
 function changeSkill(position: number, next: string | undefined) {
   const pet = selectedPet.value
   if (!pet) return

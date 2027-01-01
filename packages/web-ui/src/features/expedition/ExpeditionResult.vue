@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import './archive.css'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, Trophy } from '@element-plus/icons-vue'
@@ -40,11 +41,13 @@ onMounted(() => dialog.value?.showModal())
   <Teleport to="body">
     <dialog ref="dialog" class="battle-theme field-book expedition-result" :aria-label="title" @cancel.prevent>
       <header>
-        <button type="button" :disabled="busy" @click="emit('returnToCamp')"><ArrowLeft />返回营地</button>
+        <SeerButton variant="reflect" :disabled="busy" @click="emit('returnToCamp')">
+          <ArrowLeft />返回营地
+        </SeerButton>
         <h1><Trophy v-if="cleared" aria-hidden="true" />{{ title }}</h1>
       </header>
       <div class="book-spread book-runs">
-        <aside class="book-sheet result-overview">
+        <aside class="book-sheet result-overview seer-scroll seer-display">
           <h2>{{ story }}</h2>
           <p>{{ victories }} 胜</p>
           <div v-if="medals.length" class="first-clears">
@@ -78,7 +81,7 @@ onMounted(() => dialog.value?.showModal())
   align-items: center;
   gap: 0.35em;
   margin: 0;
-  font-size: 1.25em;
+  font: 1.25em var(--seer-title);
   color: #ffdf84;
 }
 .result-overview {

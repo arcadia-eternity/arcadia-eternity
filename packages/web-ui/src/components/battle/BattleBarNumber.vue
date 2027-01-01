@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 const props = defineProps<{ value: number | string; kind: 'hp' | 'rage' }>()
 // Trusted, repository-owned vector exports; no user content is inserted as markup.
-const glyphs = import.meta.glob<string>('../../assets/battle/numbers/*.svg', {
+const glyphs = import.meta.glob<string>('../../assets/battle/status/numbers/*.svg', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -12,7 +12,7 @@ const digits = computed(() =>
     .split('')
     .map(char => ({
       char,
-      svg: glyphs[`../../assets/battle/numbers/${props.kind}-${char === '/' ? 'slash' : char}.svg`],
+      svg: glyphs[`../../assets/battle/status/numbers/${props.kind}-${char === '/' ? 'slash' : char}.svg`],
     })),
 )
 </script>

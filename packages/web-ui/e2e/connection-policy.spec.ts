@@ -13,22 +13,16 @@ for (const viewport of [
     await page.getByRole('button', { name: '当前未连接服务器，连接设置', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '服务器连接', exact: true })
     await expect(dialog).toBeVisible()
-    await expect
-      .poll(() =>
-        dialog.evaluate(element => {
-          const overlay = element.closest('.el-overlay')!
-          const rect = overlay.getBoundingClientRect()
-          // Hit-test the page area as well: a correct size alone cannot prove that
-          // the backdrop is above the content or intercepts clicks outside the dialog.
-          const top = document.elementFromPoint(8, innerHeight - 8)
-          return {
-            width: rect.width,
-            height: rect.height,
-            coversPage: !!top && overlay.contains(top),
-          }
-        }),
-      )
-      .toEqual({ ...viewport, coversPage: true })
+    // A native modal owns its backdrop, including hit tests outside its bounds.
+    expect(
+      await dialog.evaluate(
+        element =>
+          element.matches(':modal') &&
+          [8, innerWidth - 8].every(x =>
+            [8, innerHeight - 8].every(y => element.contains(document.elementFromPoint(x, y))),
+          ),
+      ),
+    ).toBe(true)
     await expect(dialog.getByRole('button', { name: '关闭', exact: true })).toBeInViewport()
     await dialog.getByRole('button', { name: '关闭', exact: true }).click()
     await expect(dialog).toBeHidden()
@@ -63,7 +57,7 @@ test('opting out survives navigation and reload while manual connection remains 
   await page.goto('/dex')
   await page.getByRole('button', { name: '当前未连接服务器，连接设置' }).click()
   await page.getByText('进入联机页面时自动连接', { exact: true }).click()
-  await expect(page.getByRole('switch')).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: '进入联机页面时自动连接' })).not.toBeChecked()
   expect(healthRequests).toBe(0)
   await page.getByRole('button', { name: '关闭', exact: true }).click()
   await page.getByRole('button', { name: '对战大厅', exact: true }).first().click()
@@ -96,7 +90,7 @@ for (const mode of ['same-origin', 'separate-backend']) {
     })
     await page.goto('/')
     await page.getByRole('button', { name: '当前未连接服务器，连接设置' }).click()
-    await expect(page.getByRole('switch')).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: '进入联机页面时自动连接' })).not.toBeChecked()
     expect(healthRequests).toBe(0)
     await page.reload()
     await page.getByRole('button', { name: '当前未连接服务器，连接设置' }).click()

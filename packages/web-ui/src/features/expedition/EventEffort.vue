@@ -47,6 +47,7 @@ function select(id: string) {
   <section class="effort" aria-label="分配学习力">
     <div class="members" role="group" aria-label="选择队员">
       <button
+        class="seer-glass exp-action"
         v-for="(m, index) in run.team"
         :key="m.id"
         type="button"
@@ -71,6 +72,7 @@ function select(id: string) {
     </div>
     <div class="attributes" role="group" aria-label="选择属性">
       <button
+        class="seer-glass exp-action"
         v-for="option in options"
         :key="option.key"
         type="button"
@@ -92,7 +94,7 @@ function select(id: string) {
     <div v-if="detail" class="detail">{{ detail }}</div>
     <div class="actions">
       <slot />
-      <button class="confirm" type="button" :disabled="busy || !choice" @click="choice && emit('confirm', choice.key)">
+      <button class="confirm seer-glass exp-action" type="button" :disabled="busy || !choice" @click="choice && emit('confirm', choice.key)">
         确认分配<template v-if="choice"> · {{ member.name }} +{{ choice.gain }}</template>
       </button>
     </div>

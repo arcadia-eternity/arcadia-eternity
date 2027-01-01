@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import skillChrome from '@/assets/battle/skill-chrome.svg?inline'
+import skillChrome from '@/assets/battle/commands/skill-chrome.svg?inline'
 withDefaults(defineProps<{ accent?: 'cyan' | 'gold'; reverse?: boolean; variant?: 'panel' | 'skill' }>(), {
   accent: 'cyan',
   reverse: false,
@@ -47,6 +47,11 @@ const bevelId = `battle-bevel-${useId()}`
   height: 100%;
   pointer-events: none;
   color: var(--battle-cyan, #66ffff);
+}
+.battle-frame--skill {
+  border-radius: inherit;
+  outline: 1px solid #66ffff;
+  outline-offset: -1px;
 }
 .battle-frame--gold {
   color: var(--battle-gold, #f4ec8a);

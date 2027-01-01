@@ -211,7 +211,7 @@ async function copy(value: string) {
     <h1>服务器</h1>
     <p v-if="error || local.error" role="alert" class="server-error">
       {{ error instanceof Error ? error.message : error || local.error }}
-      <ClientUpdateButton v-if="error instanceof ClientUpdateRequiredError" />
+      <ClientUpdateButton tool v-if="error instanceof ClientUpdateRequiredError" />
     </p>
     <p v-if="notice" role="status" class="server-notice">{{ notice }}</p>
     <section v-if="!isStaticMode" class="server-panel server-stack" aria-label="当前服务器">

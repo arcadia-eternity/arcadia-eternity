@@ -2,7 +2,7 @@
 import { computed, inject, ref, useId } from 'vue'
 import ContentDescription from '@/components/ContentDescription'
 import { battleMarkPresentation } from './markVisibility'
-import Tooltip from './Tooltip.vue'
+import Tooltip from '../SeerTooltip.vue'
 import ResourceImage from '../ResourceImage.vue'
 import { formatMarkCounters, type MarkMessage } from '@arcadia-eternity/const'
 import { useResourceStore } from '@/stores/resource'
@@ -19,7 +19,6 @@ const props = withDefaults(
   defineProps<{
     mark: MarkMessage
     petMark?: boolean
-    fieldLabel?: boolean
     replay?: boolean
   }>(),
   {},
@@ -89,7 +88,7 @@ const durationDescription = computed(() =>
     <span :id="durationDescriptionId" class="sr-only">{{
       [durationDescription, counterText].filter(Boolean).join('，')
     }}</span>
-    <Tooltip interactive portal v-model:show="showTooltip" position="bottom">
+    <Tooltip instant portal v-model:show="showTooltip" position="bottom" content-class="mark-tip seer-effects">
       <template #trigger>
         <button
           type="button"
@@ -97,8 +96,9 @@ const durationDescription = computed(() =>
           :aria-describedby="durationDescriptionId"
           :aria-expanded="showTooltip"
           @click="showTooltip = !showTooltip"
-          class="battle-mark__trigger relative transition-transform duration-200 ease-in-out hover:-translate-y-0.5"
-          :class="`z-[${Z_INDEX.MARK}]`"
+          class="battle-mark__trigger relative"
+          :class="{ 'battle-mark__trigger--pet': petMark }"
+          :style="{ zIndex: Z_INDEX.MARK }"
         >
           <img
             v-if="custom"
@@ -110,11 +110,10 @@ const durationDescription = computed(() =>
           <ResourceImage
             v-else
             :src="image"
-            class="battle-mark__icon object-contain transition-opacity duration-200 ease-in-out pointer-events-none"
+            class="battle-mark__icon object-contain pointer-events-none"
             :alt="name"
             :class="{ 'opacity-50': dimIcon }"
           />
-          <span v-if="fieldLabel">{{ name }}</span>
           <div v-if="badge !== undefined" class="battle-mark__stack">
             {{ badge }}
           </div>
@@ -141,8 +140,8 @@ const durationDescription = computed(() =>
 <style scoped>
 .battle-mark__trigger {
   display: block;
-  width: 36px;
-  height: 36px;
+  width: var(--mark-size, 36px);
+  height: var(--mark-size, 36px);
   padding: 0;
   cursor: pointer;
 }
@@ -151,21 +150,29 @@ const durationDescription = computed(() =>
   outline-offset: 2px;
 }
 .battle-mark__icon {
+  overflow: hidden;
   width: 100%;
   height: 100%;
 }
 .battle-mark__stack {
   position: absolute;
-  bottom: -2px;
-  right: -3px;
-  min-width: 16px;
-  padding: 1px 3px;
-  border-radius: 6px;
-  background: #07111db3;
+  right: 0;
+  bottom: 1px;
   color: #fff;
-  font-size: 14px;
-  line-height: 16px;
-  text-align: center;
-  text-shadow: 0 1px 2px #000;
+  font:
+    700 clamp(12px, calc(var(--mark-size, 36px) * 0.41), 18px) / 1 Arial,
+    sans-serif;
+  -webkit-text-stroke: 0.22em #540707;
+  paint-order: stroke fill;
+  text-shadow: 0 0.1em 0.1em #000;
+  pointer-events: none;
+}
+.battle-portrait .battle-mark__trigger:not(.battle-mark__trigger--pet) {
+  display: grid;
+  place-items: center;
+}
+.battle-portrait .battle-mark__trigger:not(.battle-mark__trigger--pet) .battle-mark__icon {
+  width: 26px;
+  height: 26px;
 }
 </style>

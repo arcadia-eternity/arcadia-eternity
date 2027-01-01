@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-full bg-slate-50 text-slate-900">
+  <div class="seer-catalog seer-scan seer-controls min-h-full">
     <div class="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
       <!-- 页面标题 -->
-      <header class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-300 pb-4">
-        <h1 class="border-l-4 border-teal-700 pl-3 text-2xl font-bold tracking-tight sm:text-3xl">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-4 pb-1">
+        <h1 class="seer-title grow min-w-40">
           {{ i18next.t('dex.title', { ns: 'webui' }) }}
         </h1>
         <DexNavigation v-model:activeTab="activeTab" :counts="counts" />
@@ -13,6 +13,7 @@
         <div class="grid w-full gap-1 text-sm font-medium sm:w-64">
           <span>{{ i18next.t('dex.environment', { ns: 'webui' }) }}</span>
           <el-select
+            v-bind="seerSelect"
             :model-value="selectedEnvironment || 'default'"
             :aria-label="i18next.t('dex.environment', { ns: 'webui' })"
             filterable
@@ -25,6 +26,7 @@
         <div v-if="activeTab !== 'typeChart'" class="grid w-full gap-1 text-sm font-medium sm:w-64">
           <span>{{ i18next.t('dex.contentPackage', { ns: 'webui' }) }}</span>
           <el-select
+            v-bind="seerSelect"
             :model-value="selectedPackage || '*'"
             :aria-label="i18next.t('dex.contentPackage', { ns: 'webui' })"
             filterable
@@ -51,10 +53,10 @@
       <div class="mt-4 sm:mt-6 flex-1 min-h-0">
         <!-- 属性克制表 -->
         <div v-if="error" class="py-8">
-          <p role="alert" class="mb-3 text-red-800">{{ error }}</p>
-          <el-button @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</el-button>
+          <p role="alert" class="mb-3 text-(--seer-red)">{{ error }}</p>
+          <SeerButton @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</SeerButton>
         </div>
-        <div v-else-if="loading" role="status" class="py-8 text-slate-600">
+        <div v-else-if="loading" role="status" class="py-8 text-(--seer-sub)">
           {{ i18next.t('dex.loading', { ns: 'webui' }) }}
         </div>
         <TypeChart v-else-if="activeTab === 'typeChart'" />
@@ -62,7 +64,7 @@
         <!-- 其他标签页的内容 -->
         <template v-else>
           <!-- 结果统计 -->
-          <div class="mb-3 text-slate-600 text-sm tabular-nums" role="status">
+          <div class="mb-3 text-(--seer-sub) text-sm tabular-nums" role="status">
             {{ i18next.t('dex.total', { ns: 'webui', count: filteredItems.length }) }}
           </div>
 
@@ -85,7 +87,7 @@
 
           <!-- 无结果提示 -->
           <div v-else class="text-center py-8">
-            <div class="text-gray-500 text-sm">
+            <div class="text-(--seer-sub) text-sm">
               {{ i18next.t('dex.noResults', { ns: 'webui' }) }}
             </div>
           </div>
@@ -108,6 +110,8 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import { seerSelect } from '@/components/seerSelect'
 import { effectiveElements } from '@arcadia-eternity/const'
 import { ref, computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -321,33 +325,17 @@ watch(
 
 <style scoped>
 :deep(.dex-pagination) {
-  --el-color-primary: #3b82f6;
+  --el-pagination-bg-color: var(--seer-deep);
+  --el-pagination-text-color: var(--seer-cyan);
+  --el-pagination-hover-color: var(--seer-green);
 }
-
-:deep(.dex-pagination .el-pager li) {
-  background-color: #f9fafb;
-  color: #374151;
-  border: 1px solid #d1d5db;
+:deep(.dex-pagination :is(.el-pager li, .btn-prev, .btn-next)) {
+  border: 1px solid var(--seer-rule);
+  border-radius: 4px;
+  margin-inline: 2px;
 }
-
-:deep(.dex-pagination .el-pager li:hover) {
-  background-color: #e5e7eb;
-}
-
 :deep(.dex-pagination .el-pager li.is-active) {
-  background-color: #3b82f6;
-  color: white;
-}
-
-:deep(.dex-pagination .btn-prev),
-:deep(.dex-pagination .btn-next) {
-  background-color: #f9fafb;
-  color: #374151;
-  border: 1px solid #d1d5db;
-}
-
-:deep(.dex-pagination .btn-prev:hover),
-:deep(.dex-pagination .btn-next:hover) {
-  background-color: #e5e7eb;
+  color: var(--seer-gold);
+  border-color: currentColor;
 }
 </style>

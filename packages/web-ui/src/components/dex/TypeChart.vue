@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-slate-50 p-3 text-slate-900 sm:p-4">
+  <div class="seer-catalog p-3 sm:p-4">
     <!-- 桌面端图例 -->
-    <div class="hidden md:block mb-8 bg-slate-800 border border-slate-700 rounded-lg p-4 sm:p-6">
+    <div class="hidden md:block mb-8 seer-inset p-4 sm:p-6">
       <h2 class="text-lg sm:text-xl font-bold text-white mb-4">
         {{ i18next.t('dex.typeChartDetail.legend', { ns: 'webui' }) }}
       </h2>
@@ -43,20 +43,20 @@
 
     <div class="space-y-4 md:hidden">
       <div class="flex flex-wrap items-center gap-2">
-        <select v-model="viewMode" aria-label="查询方向" class="rounded-md border border-slate-300 bg-white p-2">
+        <SeerSelect v-model="viewMode" aria-label="查询方向">
           <option value="attack">攻击属性</option>
           <option value="defense">防御属性</option>
-        </select>
-        <select v-model="selectedElement" aria-label="属性" class="rounded-md border border-slate-300 bg-white p-2">
+        </SeerSelect>
+        <SeerSelect v-model="selectedElement" aria-label="属性">
           <option v-for="element in elements" :key="element" :value="element">{{ getElementName(element) }}</option>
-        </select>
+        </SeerSelect>
       </div>
       <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
         <button
           v-for="target in elements"
           :key="target"
           type="button"
-          class="flex flex-col items-center gap-1 rounded-md border border-slate-200 bg-white p-2"
+          class="flex flex-col items-center gap-1 seer-slot p-2"
           @click="showEffectivenessDetail(...matchup(target))"
         >
           <ElementIcon :element="target" class="size-6" />
@@ -69,7 +69,7 @@
     </div>
 
     <!-- 桌面端完整表格 -->
-    <div class="hidden md:block bg-slate-800 border border-slate-700 rounded-lg p-6 overflow-x-auto">
+    <div class="hidden md:block seer-inset p-6 seer-scroll overflow-x-auto">
       <div class="min-w-max" :style="{ '--columns': elements.length + 1 }">
         <!-- 表头 -->
         <div class="grid chart-row gap-1 mb-2">
@@ -112,15 +112,14 @@
     </div>
 
     <!-- 详情弹窗 -->
-    <ElDialog
-      :model-value="!!selectedEffectiveness"
-      @update:model-value="selectedEffectiveness = null"
+    <SeerDialog
+      v-if="selectedEffectiveness"
+      @close="selectedEffectiveness = null"
       :title="i18next.t('dex.typeChartDetail.effectiveness', { ns: 'webui' })"
-      width="min(28rem, calc(100vw - 2rem))"
-      append-to-body
+      style="--seer-dialog-width: 28rem"
     >
-      <div v-if="selectedEffectiveness" class="space-y-3">
-        <div class="flex items-center space-x-3">
+      <div class="space-y-3">
+        <div class="flex items-center justify-center space-x-3">
           <ElementIcon :element="selectedEffectiveness.attacking" class="w-8 h-8" />
           <span>{{ getElementName(selectedEffectiveness.attacking) }}</span>
           <span class="text-gray-400">→</span>
@@ -139,12 +138,13 @@
           </div>
         </div>
       </div>
-    </ElDialog>
+    </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ElDialog } from 'element-plus'
+import SeerSelect from '@/components/SeerSelect.vue'
+import SeerDialog from '@/components/SeerDialog.vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import { ref, computed, watch } from 'vue'

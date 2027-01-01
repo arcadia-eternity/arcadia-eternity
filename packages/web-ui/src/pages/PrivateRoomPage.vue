@@ -1,5 +1,5 @@
 <template>
-  <div class="private-room-container">
+  <div class="private-room-container seer-ui seer-controls">
     <!-- 加载状态 -->
     <div v-if="privateRoomStore.isLoading" class="loading-container">
       <el-icon class="is-loading"><Loading /></el-icon>
@@ -17,7 +17,10 @@
     />
 
     <!-- 房间内容 -->
-    <div v-if="privateRoomStore.currentRoom && !privateRoomStore.isLoading" class="room-content">
+    <div
+      v-if="privateRoomStore.currentRoom && !privateRoomStore.isLoading"
+      class="room-content seer-window seer-window--metal"
+    >
       <!-- 房间头部信息 -->
       <div class="room-header">
         <div class="room-title">
@@ -72,17 +75,18 @@
           <el-tag v-if="privateRoomStore.currentRoom.environment" type="info" data-testid="room-environment">
             环境：{{ roomEnvironmentLabel(privateRoomStore.currentRoom.environment) }}
           </el-tag>
-          <el-button type="primary" size="small" @click="copyRoomCode"> 复制房间码 </el-button>
-          <el-button type="primary" size="small" @click="copyRoomLink"> 复制链接 </el-button>
+        </div>
+        <div class="room-actions">
+          <button class="seer-tab" @click="copyRoomCode">复制房间码</button>
+          <button class="seer-tab" @click="copyRoomLink">复制链接</button>
           <!-- 房主配置按钮 -->
-          <el-button
+          <SeerButton
             v-if="privateRoomStore.isHost && roomWaiting"
-            type="warning"
-            size="small"
+            variant="reflect"
             @click="openRoomConfigDialog"
           >
             房间设置
-          </el-button>
+          </SeerButton>
         </div>
       </div>
 
@@ -113,8 +117,10 @@
       <div class="participants-section">
         <!-- Players Section -->
         <div class="players-column">
-          <div class="players-section">
-            <h3>玩家 ({{ privateRoomStore.players.length }}/{{ privateRoomStore.currentRoom.config.maxPlayers }})</h3>
+          <div class="players-section seer-scan">
+            <h3 class="seer-section-label">
+              玩家 ({{ privateRoomStore.players.length }}/{{ privateRoomStore.currentRoom.config.maxPlayers }})
+            </h3>
 
             <div class="player-slots">
               <div v-for="player in privateRoomStore.players" :key="player.playerId" class="player-slot filled">
@@ -156,8 +162,8 @@
 
         <!-- Spectators Section -->
         <div v-if="!privateRoomStore.isP2PBattle" class="spectators-column">
-          <div class="spectators-section">
-            <h3>观战者 ({{ privateRoomStore.spectators.length }})</h3>
+          <div class="spectators-section seer-inset">
+            <h3 class="seer-section-label">观战者 ({{ privateRoomStore.spectators.length }})</h3>
 
             <div v-if="privateRoomStore.spectators.length > 0" class="spectator-list">
               <div v-for="spectator in privateRoomStore.spectators" :key="spectator.playerId" class="spectator-item">
@@ -171,10 +177,10 @@
                   "
                   class="spectator-actions-corner"
                 >
-                  <el-dropdown trigger="hover" placement="bottom-end">
-                    <el-button type="text" size="small" class="spectator-action-trigger">
+                  <el-dropdown popper-class="seer-menu" trigger="click" placement="bottom-end">
+                    <button class="seer-tab" aria-label="成员操作">
                       <el-icon><MoreFilled /></el-icon>
-                    </el-button>
+                    </button>
                     <template #dropdown>
                       <el-dropdown-menu>
                         <el-dropdown-item @click="transferHost(spectator.playerId)">
@@ -234,80 +240,86 @@
       </div>
 
       <!-- 房间控制 -->
-      <div class="room-controls">
+      <div class="seer-command-deck">
         <!-- 房主控制按钮 -->
         <template v-if="privateRoomStore.isHost">
           <!-- 等待状态：可以开始战斗 -->
-          <el-button
+          <button
             v-if="roomWaiting && privateRoomStore.canStartBattle"
-            type="primary"
+            class="seer-btn seer-btn--hero"
             data-testid="start-battle-button"
             :disabled="privateRoomStore.isLoading || (privateRoomStore.isPlayer && !isTeamValid)"
             @click="startBattle"
           >
             开始对战
-          </el-button>
+          </button>
 
           <!-- 等待状态：等待玩家准备或选择队伍 -->
-          <el-button v-else-if="roomWaiting" type="primary" disabled>
+          <button v-else-if="roomWaiting" class="seer-btn seer-btn--hero" disabled>
             {{ getStartBattleDisabledReason() }}
-          </el-button>
+          </button>
         </template>
 
         <!-- 观战/战斗中 状态 -->
-        <el-button
+        <SeerButton
           v-if="privateRoomStore.isBattleInProgress && privateRoomStore.isSpectator && !privateRoomStore.isP2PBattle"
-          type="success"
+          variant="reflect"
           @click="joinSpectate"
         >
           进入观战
-        </el-button>
-        <el-button v-else-if="privateRoomStore.isBattleInProgress" type="info" disabled> 战斗进行中 </el-button>
+        </SeerButton>
+        <button v-else-if="privateRoomStore.isBattleInProgress" class="seer-btn seer-btn--clear" disabled>
+          战斗进行中
+        </button>
 
         <!-- 玩家准备按钮 -->
-        <el-button
+        <button
           v-if="!privateRoomStore.isHost && privateRoomStore.isPlayer && roomWaiting"
-          :type="privateRoomStore.myReadyStatus ? 'success' : 'primary'"
+          class="seer-btn"
+          :class="privateRoomStore.myReadyStatus ? 'seer-btn--reflect' : 'seer-btn--hero'"
           data-testid="toggle-ready-button"
           :disabled="privateRoomStore.isLoading || (!privateRoomStore.myReadyStatus && !isTeamValid)"
           @click="toggleReady"
         >
           {{ privateRoomStore.myReadyStatus ? '取消准备' : '准备' }}
-        </el-button>
+        </button>
 
         <!-- 角色转换按钮 -->
         <template v-if="roomWaiting && !privateRoomStore.isP2PBattle">
           <!-- 玩家转观战者 -->
-          <el-button
+          <button
             v-if="privateRoomStore.isPlayer"
-            type="info"
+            class="seer-btn seer-btn--clear"
             :disabled="privateRoomStore.isLoading"
             @click="switchToSpectator()"
           >
             转为观战者
-          </el-button>
+          </button>
 
           <!-- 观战者转玩家 -->
-          <el-button
+          <SeerButton
             v-if="privateRoomStore.isSpectator && privateRoomStore.players.length < 2"
-            type="warning"
+            variant="reflect"
             :disabled="privateRoomStore.isLoading"
             @click="confirmSwitchToPlayer"
           >
             转为玩家
-          </el-button>
+          </SeerButton>
         </template>
 
         <!-- 离开房间按钮 -->
-        <el-button :disabled="privateRoomStore.isLoading" @click="leaveRoom"> 离开房间 </el-button>
+        <button class="seer-btn seer-btn--clear" :disabled="privateRoomStore.isLoading" @click="leaveRoom">
+          离开房间
+        </button>
       </div>
     </div>
 
     <!-- 房间配置对话框 -->
-    <el-dialog v-model="showRoomConfigDialog" title="房间设置" width="min(500px, 92vw)">
-      <el-form :model="privateRoomStore.roomConfigForm" label-width="120px">
+    <SeerDialog v-if="showRoomConfigDialog" title="房间设置" @close="showRoomConfigDialog = false">
+      <el-form :model="privateRoomStore.roomConfigForm" label-position="top">
         <RoomBattleOptions
           v-model="battleMode"
+          v-model:transport="privateRoomStore.roomConfigForm.p2pTransport"
           :peer-only="privateRoomStore.currentRoom?.environment?.executionPolicy === 'peer'"
           :server-only="
             privateRoomStore.spectators.length > 0 || !privateRoomStore.currentRoom?.environment?.peerRevision
@@ -316,22 +328,20 @@
 
         <!-- 房间隐私设置 -->
         <el-form-item label="房间类型">
-          <el-radio-group v-model="privateRoomStore.roomConfigForm.isPrivate">
-            <el-radio :value="false">公开房间</el-radio>
-            <el-radio :value="true">私密房间</el-radio>
-          </el-radio-group>
-        </el-form-item>
-
-        <el-form-item v-if="battleMode === 'p2p'" label="P2P 传输">
-          <el-radio-group v-model="privateRoomStore.roomConfigForm.p2pTransport">
-            <el-radio value="auto">自动</el-radio>
-            <el-radio value="webrtc">WebRTC</el-radio>
-            <el-radio value="relay">Relay</el-radio>
-          </el-radio-group>
+          <div class="seer-choices" role="radiogroup" aria-label="房间类型">
+            <label class="seer-tab seer-tab--gold">
+              <input v-model="privateRoomStore.roomConfigForm.isPrivate" type="radio" name="privacy" :value="false" />
+              公开房间
+            </label>
+            <label class="seer-tab seer-tab--gold">
+              <input v-model="privateRoomStore.roomConfigForm.isPrivate" type="radio" name="privacy" :value="true" />
+              私密房间
+            </label>
+          </div>
         </el-form-item>
 
         <el-form-item v-if="privateRoomStore.roomConfigForm.isPrivate" label="房间密码">
-          <el-input
+          <el-input class="seer-textbox"
             v-model="privateRoomStore.roomConfigForm.password"
             type="password"
             placeholder="设置房间密码"
@@ -341,16 +351,24 @@
       </el-form>
 
       <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="showRoomConfigDialog = false">取消</el-button>
-          <el-button type="primary" @click="saveRoomConfig" :loading="privateRoomStore.isLoading"> 保存设置 </el-button>
-        </div>
+        <SeerButton variant="reflect" @click="showRoomConfigDialog = false">取消</SeerButton>
+        <SeerButton
+          variant="reflect" tone="gold"
+          :disabled="privateRoomStore.isLoading"
+          :aria-busy="privateRoomStore.isLoading"
+          @click="saveRoomConfig"
+        >
+          <el-icon v-if="privateRoomStore.isLoading" class="is-loading"><Loading /></el-icon>
+          保存设置
+        </SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import SeerDialog from '@/components/SeerDialog.vue'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
@@ -750,467 +768,151 @@ onBeforeUnmount(async () => {
 
 <style scoped>
 .private-room-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-  min-height: 100vh;
+  width: min(96%, 1120px);
+  margin: 16px auto;
 }
-
-.loading-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 50vh;
-  gap: 1rem;
-}
-
-.error-alert {
-  margin-bottom: 2rem;
-}
-
-.room-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.room-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-}
-
-.room-title {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.room-title h1 {
-  margin: 0;
-  font-size: 1.5rem;
-  color: var(--el-text-color-primary);
-}
-
-.room-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.players-section {
-  padding: 1.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-}
-
-.players-section h3 {
-  margin: 0 0 1rem 0;
-  color: var(--el-text-color-primary);
-}
-
-.player-slots {
+.loading-container,
+.waiting-indicator,
+.no-spectators {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1rem;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 110px;
+  color: var(--seer-sub);
 }
-
-.player-slot {
-  padding: 1rem;
-  border-radius: 8px;
-  border: 2px solid var(--el-border-color);
-  transition: all 0.3s ease;
+.room-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
-
-.player-slot.filled {
-  background: var(--el-bg-color);
-  border-color: var(--el-color-primary);
+.room-content > :not(.seer-command-deck) {
+  margin-inline: clamp(8px, 2vw, 22px);
 }
-
-.player-slot.empty {
-  background: var(--el-fill-color-light);
-  border-style: dashed;
+.room-header {
+  padding-block: 16px 12px;
+  border-bottom: 1px solid var(--seer-rule);
 }
-
-.waiting-indicator {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  color: var(--el-text-color-placeholder);
-  min-height: 80px;
+.room-actions {
+  margin-top: 12px;
 }
-
-.room-controls {
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-  padding: 1.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-}
-
-.battle-result {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  background: var(--el-bg-color-page);
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color);
-  margin: 1rem 0;
-}
-
-.winner-info {
-  font-size: 1.2rem;
-  font-weight: bold;
-  margin-bottom: 0.5rem;
-}
-
-.winner {
-  color: #52c41a;
-  font-weight: bold;
-}
-
-.draw {
-  color: #faad14;
-  font-weight: bold;
-}
-
-.result-reason {
-  color: var(--el-text-color-secondary);
-  font-size: 0.9rem;
-}
-
-.result-time {
-  font-size: 0.9rem;
-  color: var(--el-text-color-placeholder);
-  margin-left: auto;
-}
-
-.switch-dialog-content {
-  padding: 1rem 0;
-}
-
-.team-selection {
-  margin-top: 1rem;
-}
-
-.team-selection h4 {
-  margin-bottom: 0.5rem;
-  color: #333;
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.form-help-text {
-  font-size: 0.875rem;
-  color: var(--el-text-color-secondary);
-  margin-top: 0.25rem;
-}
-
-.participants-section {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem;
-}
-
-.players-column {
-  flex: 2;
-  min-width: 300px;
-}
-
-.spectators-column {
-  flex: 1;
-  min-width: 250px;
-}
-
-.spectators-section {
-  padding: 1.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-  height: 100%; /* Ensure it takes full height of its column */
-}
-
-.spectators-section h3 {
-  margin: 0 0 1rem 0;
-  color: var(--el-text-color-primary);
-}
-
-.spectator-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.spectator-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem; /* Reduced gap */
-  padding: 0.5rem 0.75rem; /* Reduced padding */
-  background: var(--el-bg-color);
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color);
-  font-size: 0.875rem; /* Smaller font size */
-}
-
-.spectator-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem; /* Reduced gap */
-  flex: 1;
-}
-
-.spectator-details {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem; /* Reduced gap */
-  flex: 1;
-}
-
+.room-title,
+.room-info,
+.room-actions,
+.battle-result,
+.spectator-info,
 .spectator-name-row {
   display: flex;
   align-items: center;
-  gap: 0.4rem; /* Reduced gap */
+  flex-wrap: wrap;
+  gap: 8px;
 }
-
-.spectator-name {
-  font-weight: 500;
-  color: var(--el-text-color-primary);
-  font-size: 0.9rem; /* Slightly smaller name font */
+.room-title {
+  margin-bottom: 10px;
 }
-
-.spectator-meta {
+.room-title h1 {
+  color: var(--seer-light);
+  font: 24px var(--seer-title);
+  margin: 0;
+}
+.room-info {
+  color: var(--seer-sub);
+}
+.no-spectators {
+  min-height: 48px;
+}
+.room-content :deep(.el-tag) {
+  background: var(--seer-ink);
+  color: var(--seer-cyan);
+  border-color: var(--seer-rule);
+}
+.room-content :deep(.el-tag--info) {
+  color: var(--seer-sub);
+}
+.room-content :deep(.el-tag--success) {
+  color: var(--seer-green);
+}
+.room-content :deep(.el-tag--warning) {
+  color: var(--seer-gold);
+}
+.room-content :deep(.el-tag--danger) {
+  color: var(--seer-red);
+}
+.room-info :deep(.el-tag) {
+  height: auto;
+  padding: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.battle-result {
+  margin-bottom: 12px;
+  color: var(--seer-sub);
+}
+.winner {
+  color: var(--seer-green);
+}
+.draw {
+  color: var(--seer-gold);
+}
+.participants-section {
   display: flex;
-  align-items: center;
-  gap: 0.4rem; /* Reduced gap */
+  gap: 14px;
+  flex-wrap: wrap;
 }
-
-.join-time {
-  font-size: 0.7rem; /* Smaller join time font */
-  color: var(--el-text-color-placeholder);
+.players-column {
+  flex: 2 1 510px;
+  min-width: 0;
 }
-
-.spectator-actions {
-  display: flex;
-  gap: 0.5rem;
+.spectators-column {
+  flex: 1 1 240px;
+  min-width: 0;
 }
-
+.players-column,
+.spectators-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.spectators-section,
+.players-section {
+  padding: 12px;
+}
+.seer-section-label {
+  margin: 0 0 12px;
+}
+.player-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.player-slot.empty {
+  border: 1px dashed #387689;
+  border-radius: 12px;
+}
+.spectator-item {
+  position: relative;
+  padding: 8px 42px 8px 0;
+  overflow-wrap: anywhere;
+}
 .spectator-actions-corner {
   position: absolute;
-  top: 0.2rem; /* Adjusted position */
-  right: 0.2rem; /* Adjusted position */
-  z-index: 10;
+  right: 0;
+  top: 8px;
 }
-
-.spectator-action-trigger {
-  padding: 2px !important; /* Reduced padding */
-  min-height: auto !important;
-  border-radius: 50% !important;
-  color: var(--el-text-color-regular) !important;
-  background: var(--el-bg-color-overlay) !important;
-  backdrop-filter: blur(4px);
-  transition: all 0.2s ease;
+.spectator-actions-corner .seer-tab {
+  padding-inline: 8px;
 }
-
-.spectator-action-trigger:hover {
-  background: var(--el-color-primary-light-9) !important;
-  color: var(--el-color-primary) !important;
-  transform: scale(1.1);
+.spectator-details {
+  flex: 1;
+  min-width: 0;
 }
-
+.join-time {
+  font-size: 12px;
+  color: var(--seer-sub);
+}
 .danger-item {
-  color: var(--el-color-danger);
+  color: var(--seer-red);
 }
-
-.danger-item:hover {
-  background: var(--el-color-danger-light-9);
-}
-
-.no-spectators {
-  text-align: center;
-  color: var(--el-text-color-placeholder);
-  padding: 1rem; /* Reduced padding */
-  font-size: 0.9rem; /* Smaller font size */
-}
-
-@media (max-width: 768px) {
-  .private-room-container {
-    padding: 1rem;
-  }
-
-  .room-header {
-    flex-direction: column;
-    gap: 1rem;
-    align-items: stretch;
-  }
-
-  .room-info {
-    justify-content: center;
-  }
-
-  .player-slots {
-    grid-template-columns: 1fr;
-  }
-
-  .room-controls {
-    flex-direction: column;
-  }
-
-  .participants-section {
-    flex-direction: column; /* Stack columns on small screens */
-  }
-}
-
-/* 队伍选择样式 */
-.team-selection-section {
-  margin: 2rem 0;
-  padding: 1.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-}
-
-.team-selection-section h3 {
-  margin: 0 0 1rem 0;
-  color: var(--el-text-color-primary);
-}
-
-.team-selection-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.current-team-display h4 {
-  margin: 0 0 0.5rem 0;
-  color: var(--el-text-color-regular);
-  font-size: 0.9rem;
-}
-
-.team-pets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.pet-card {
-  padding: 0.5rem;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  min-width: 120px;
-}
-
-.pet-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.pet-name {
-  font-weight: 500;
-  color: var(--el-text-color-primary);
-}
-
-.pet-species {
-  font-size: 0.8rem;
-  color: var(--el-text-color-regular);
-}
-
-.pet-level {
-  font-size: 0.8rem;
-  color: var(--el-text-color-placeholder);
-}
-
-.no-team {
-  padding: 1rem;
-  text-align: center;
-  color: var(--el-text-color-placeholder);
-  border: 2px dashed var(--el-border-color);
-  border-radius: 6px;
-}
-
-.team-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-/* 队伍选择对话框样式 */
-.team-selector {
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.team-option {
-  padding: 1rem;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  margin-bottom: 1rem;
-}
-
-.team-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
-
-.team-header h4 {
-  margin: 0;
-  color: var(--el-text-color-primary);
-}
-
-.team-count {
-  font-size: 0.8rem;
-  color: var(--el-text-color-placeholder);
-}
-
-.team-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.pet-preview {
-  display: flex;
-  flex-direction: column;
-  padding: 0.25rem 0.5rem;
-  background: var(--el-bg-color-page);
-  border-radius: 4px;
-  min-width: 80px;
-}
-
-.pet-preview .pet-name {
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.pet-preview .pet-species {
-  font-size: 0.7rem;
-  color: var(--el-text-color-placeholder);
-}
-
-.no-teams {
-  text-align: center;
-  padding: 2rem;
-  color: var(--el-text-color-placeholder);
+.team-selection-section:empty {
+  display: none;
 }
 </style>

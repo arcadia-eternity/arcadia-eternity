@@ -48,11 +48,11 @@ export function planPetTransformations(messages: readonly BattleMessage[]) {
   return forms
 }
 
-export function planSkillReactions(messages: readonly BattleMessage[], missedEntirely: boolean) {
+export function planSkillReactions(messages: readonly BattleMessage[], playDodge: boolean) {
   const reactions = new Map<petId, BattleMessage>()
   for (const message of messages) {
     if (message.type === BattleMessageType.SkillMiss) {
-      if (missedEntirely && !reactions.has(message.data.target)) reactions.set(message.data.target, message)
+      if (playDodge && !reactions.has(message.data.target)) reactions.set(message.data.target, message)
       continue
     }
     if (message.type !== BattleMessageType.Damage && message.type !== BattleMessageType.DamageFail) continue
@@ -96,14 +96,10 @@ export function planSkillStrikes(messages: readonly BattleMessage[], skill: Skil
     const cue = { offsetMs: elapsed, holdMs, finisher: false }
     if (hit) finisher = cue
     cues.set(message, cue)
-    elapsed += 100 + holdMs
+    // Match FramePlayer’s 100 ms combo interval; recoil holds do not delay subsequent hits.
+    elapsed += 100
   }
   if (finisher) finisher.finisher = true
-  const scale = Math.min(1, 800 / (elapsed - 100))
-  for (const cue of cues.values()) {
-    cue.offsetMs *= scale
-    cue.holdMs *= scale
-  }
   return cues
 }
 

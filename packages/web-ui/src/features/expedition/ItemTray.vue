@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { Capsule } from '@arcadia-eternity/expedition'
 import CapsuleArt from './CapsuleArt.vue'
 const props = defineProps<{
+  portrait?: boolean
   items: readonly { key: Capsule; name: string; detail: string; quantity: number; enabled: boolean }[]
 }>()
 const emit = defineEmits<{ use: [key: Capsule] }>()
@@ -15,7 +16,22 @@ watch(last, n => {
 const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[page.value * size + i]))
 </script>
 <template>
-  <div class="tray">
+  <div v-if="portrait" class="pocket seer-scroll">
+    <div class="pocket-page" v-for="n in last + 1" :key="n">
+      <button
+        v-for="item in items.slice((n - 1) * size, n * size)"
+        :key="item.key"
+        :aria-label="item.name + ' × ' + item.quantity"
+        :aria-description="item.detail"
+        :disabled="!item.enabled"
+        @click="emit('use', item.key)"
+      >
+        <CapsuleArt :item="item.key" /><span>{{ item.name }}</span
+        ><b>×{{ item.quantity }}</b>
+      </button>
+    </div>
+  </div>
+  <div v-else class="tray">
     <button class="arrow" aria-label="上一页胶囊" :disabled="page === 0" @click="page--"></button>
     <div v-for="(item, i) of slots" :key="i" class="cell">
       <button
@@ -26,7 +42,7 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
         @click="item.enabled && emit('use', item.key)"
       >
         <CapsuleArt :item="item.key" />
-        <b>{{ item.quantity }}</b>
+        <b v-if="item.quantity > 1">{{ item.quantity }}</b>
         <span class="tip" role="tooltip"
           ><strong>{{ item.name }}</strong
           >{{ item.detail }}</span
@@ -38,36 +54,83 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
   </div>
 </template>
 <style scoped>
+.pocket {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+}
+.pocket-page {
+  height: 100%;
+  display: grid;
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.pocket-page button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  position: relative;
+  border: 1px solid #47c8da;
+  color: #c6f4ff;
+  border-radius: 9px;
+  background: linear-gradient(155deg, #26415b, #051326 52%, #0f2c45);
+  font: 13px var(--battle-body);
+}
+.pocket-page .capsule-art {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 3px;
+}
+.pocket-page b {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 11px;
+  color: white;
+}
+.pocket-page button:disabled {
+  opacity: 0.56;
+}
+
+/* FramePlayer ItemPanel: 60px slots, 73px pitch, second row 20px lower. */
 .tray {
-  max-width: 910px;
+  max-width: 928px;
   margin: auto;
   display: grid;
-  grid-template-columns: 3fr repeat(9, 6.3fr) 3fr;
-  gap: 1.39%;
-  align-items: center;
-  padding: 0 0 2.8%;
+  grid-template-columns: 15fr repeat(9, 60fr) 11fr;
+  column-gap: calc(100% * 13 / 696);
+  aspect-ratio: 696 / 70;
+  align-items: start;
   isolation: isolate;
 }
 .cell {
   position: relative;
-  aspect-ratio: 63/62;
-  border-radius: 21%;
-  border: 2px solid #47c8ee;
-  box-shadow:
-    0 2px 3px #0009,
-    inset 0 0 0 2px #0b5e8d,
-    inset 0 1px 12px #86ecffb0;
-  background: linear-gradient(160deg, #85edff77, #0b94c766 46%, #06547c99 47%, #0b9dc588);
+  aspect-ratio: 1;
+  border-radius: 16.67%;
+  background: #0e1525;
+  box-shadow: inset 0 0 0 1.3px #3ee;
   display: grid;
   place-items: center;
 }
+.cell::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #ccffff4d 0%, transparent 48%);
+  mask: radial-gradient(ellipse 92% 115% at 108% 105%, transparent 99%, #000);
+}
 .cell:nth-child(odd) {
-  transform: translateY(32%);
+  transform: translateY(33.333%);
 }
 .cell > span {
-  font: bold 36px/1 sans-serif;
-  color: #88deee60;
-  text-shadow: 0 1px 0 #07354c60;
+  color: #66e9f799;
+  font: 900 57px/1 sans-serif;
+  transform: rotate(-10deg);
 }
 .cell button {
   position: absolute;
@@ -76,24 +139,20 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
   cursor: pointer;
 }
 .cell .capsule-art {
-  width: 86%;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
 }
 .cell b {
   position: absolute;
-  bottom: -1px;
-  right: 4px;
-  font: 900 19px/1.1 sans-serif;
-  color: #fff;
+  bottom: 0;
+  right: 1px;
+  font: 21px/1 var(--battle-number);
+  color: white;
   paint-order: stroke fill;
-  -webkit-text-stroke: 3px #062044;
+  -webkit-text-stroke: 3px #041020;
 }
 .cell:has(button:is(:hover, :focus-visible)) {
   z-index: 1;
-  border-color: #fded91;
-  box-shadow:
-    inset 0 0 10px #ffdb56,
-    0 0 10px #fff6ad77;
 }
 .cell [aria-disabled='true'] {
   cursor: default;
@@ -106,61 +165,59 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
   display: none;
   position: absolute;
   pointer-events: none;
-  bottom: calc(100% + 102px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  padding: 10px 16px;
+  bottom: calc(100% + 12px);
+  left: -10px;
+  width: 146px;
+  padding: 7px 9px 10px;
   text-align: left;
-  background: #08294bf5;
-  border: 2px solid #64e1ff;
-  box-shadow: 0 4px 8px #03162ea6;
-  border-radius: 10px;
-  color: #d4f8ff;
-  font-size: 17px;
+  background: #10161b;
+  border: 2px solid #52e5f9;
+  border-radius: 8px;
+  color: #6ff;
+  font: 16px/1.35 var(--battle-body);
 }
 .tip strong {
   display: block;
-  color: #ffe878;
-  font-size: 19px;
+  color: #ffff66;
+  font: 18px/1.2 var(--battle-body);
 }
-.cell:nth-child(odd) .tip {
-  bottom: calc(132% + 102px);
-}
-.tip:after {
+.tip::after {
   content: '';
   position: absolute;
-  bottom: -9px;
-  left: calc(50% - 8px);
-  border: solid #64e1ff;
+  left: 22px;
+  bottom: -10px;
+  border: solid #52e5f9;
   border-width: 0 2px 2px 0;
-  background: #08294b;
-  width: 15px;
-  height: 15px;
+  background: #10161b;
+  width: 16px;
+  height: 16px;
   transform: rotate(45deg);
 }
 button:is(:hover, :focus-visible) .tip {
   display: block;
 }
 .arrow {
-  height: 100%;
   display: grid;
   place-items: center;
+  align-self: stretch;
   cursor: pointer;
-  transform: translateY(16%);
+  transform: translateY(26%);
 }
-.arrow:before {
+.arrow::before {
   content: '';
-  width: 60%;
-  aspect-ratio: 16/29;
-  clip-path: polygon(100% 0, 100% 28%, 49% 50%, 100% 72%, 100% 100%, 0 50%);
-  background: linear-gradient(#bafcff, #23ccff);
+  width: 18px;
+  aspect-ratio: 13 / 27;
+  clip-path: polygon(100% 0, 100% 30%, 59% 50%, 100% 70%, 100% 100%, 0 50%);
+  background: #52e5f9;
 }
-.next:before {
-  transform: scaleX(-1);
+.next {
+  transform: translateY(7%) scaleX(-1);
+}
+.arrow:enabled:hover::before {
+  background: #9ef1fa;
+  scale: 1.1;
 }
 .arrow:disabled {
-  opacity: 0.4;
   cursor: default;
 }
 </style>

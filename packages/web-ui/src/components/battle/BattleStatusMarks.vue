@@ -118,14 +118,6 @@ summary {
   width: var(--mark-size);
   height: var(--mark-size);
 }
-.battle-status__marks :deep(.battle-mark__stack) {
-  right: 0;
-  bottom: 0;
-  padding: 0 2px;
-  font-size: 10px;
-  line-height: 11px;
-  min-width: 12px;
-}
 .shield {
   grid-column: span 2;
   align-self: center;
@@ -207,6 +199,10 @@ details[open] summary,
 .battle-portrait [dir='ltr'] .more-panel {
   bottom: calc(100% + var(--panel-gap, 6px));
   top: auto;
+}
+.battle-portrait .partner .more-panel {
+  /* The partner HUD is scaled up; four rows must still clear the opposite marks. */
+  --mark-size: 24px;
 }
 .battle-portrait .partner [dir='ltr'] .more-panel {
   right: 0;

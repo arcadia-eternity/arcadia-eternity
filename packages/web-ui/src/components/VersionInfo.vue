@@ -1,88 +1,65 @@
 <template>
   <div class="version-info">
-    <!-- 简单版本显示 -->
-    <div
-      v-if="!showDetails"
-      @click="showDetails = true"
+    <button
+      type="button"
+      aria-haspopup="dialog"
       class="version-simple cursor-pointer text-xs text-gray-500 hover:text-gray-700 transition-colors"
       :title="detailedVersionString"
+      @click="showDetails = true"
     >
       {{ versionString }}
-    </div>
+    </button>
 
-    <!-- 详细版本信息弹窗 -->
-    <el-dialog
-      v-model="showDetails"
-      title="版本信息"
-      width="400px"
-      :show-close="true"
-      :close-on-click-modal="true"
-      :close-on-press-escape="true"
-    >
+    <SeerDialog v-if="showDetails" title="版本信息" style="--seer-dialog-width: 400px" @close="close">
       <div class="version-details space-y-3">
-        <div class="flex justify-between items-center">
-          <span class="text-gray-600">版本号:</span>
-          <span class="font-mono font-semibold">{{ versionInfo.version }}</span>
-        </div>
-
-        <div class="flex justify-between items-center">
-          <span class="text-gray-600">环境:</span>
-          <el-tag :type="versionInfo.environment === 'production' ? 'success' : 'warning'" size="small">
-            {{ versionInfo.environment === 'production' ? '生产环境' : '开发环境' }}
-          </el-tag>
-        </div>
-
-        <div class="flex justify-between items-center">
-          <span class="text-gray-600">平台:</span>
-          <el-tag :type="versionInfo.isDesktop ? 'primary' : 'info'" size="small">
-            {{ versionInfo.isDesktop ? 'Electron桌面版' : 'Web版' }}
-          </el-tag>
-        </div>
-
-        <div class="flex justify-between items-center">
-          <span class="text-gray-600">构建时间:</span>
-          <span class="text-sm">{{ buildTimeFormatted }}</span>
-        </div>
-
-        <div v-if="versionInfo.environment === 'development'" class="flex justify-between items-center">
-          <span class="text-gray-600">提交哈希:</span>
-          <span class="font-mono text-sm">{{ versionInfo.commitHash.substring(0, 7) }}</span>
-        </div>
-
-        <div v-if="desktopApi?.openManualUpdate || desktopApi?.checkForUpdates" class="pt-3 border-t">
-          <el-button
-            v-if="desktopApi.openManualUpdate && !desktopApi.checkForUpdates"
-            @click="openManualUpdate"
-            type="primary"
-            size="small"
-            class="w-full"
-          >
-            打开客户端下载页面
-          </el-button>
-          <el-button
-            v-else
-            @click="handleCheckForUpdates"
-            :loading="checkingUpdates"
-            type="primary"
-            size="small"
-            class="w-full"
-          >
-            {{ checkingUpdates ? '检查中...' : '检查客户端更新' }}
-          </el-button>
-        </div>
+        <dl class="seer-fields">
+          <div>
+            <dt>版本号</dt>
+            <dd>{{ versionInfo.version }}</dd>
+          </div>
+          <div>
+            <dt>环境</dt>
+            <dd>{{ versionInfo.environment === 'production' ? '生产环境' : '开发环境' }}</dd>
+          </div>
+          <div>
+            <dt>平台</dt>
+            <dd>{{ versionInfo.isDesktop ? 'Electron桌面版' : 'Web版' }}</dd>
+          </div>
+          <div>
+            <dt>构建时间</dt>
+            <dd>{{ buildTimeFormatted }}</dd>
+          </div>
+          <div v-if="versionInfo.environment === 'development'">
+            <dt>提交哈希</dt>
+            <dd>{{ versionInfo.commitHash.substring(0, 7) }}</dd>
+          </div>
+        </dl>
+        <ClientUpdateButton v-if="desktopApi?.checkForUpdates" @update-available="close">
+          检查客户端更新
+        </ClientUpdateButton>
+        <button
+          v-else-if="desktopApi?.openManualUpdate"
+          type="button"
+          class="seer-btn seer-btn--clear w-full"
+          @click="openManualUpdate"
+        >
+          打开客户端下载页面
+        </button>
+        <p v-if="feedback" role="status">{{ feedback }}</p>
       </div>
-
       <template #footer>
-        <el-button @click="showDetails = false" size="small"> 关闭 </el-button>
-        <el-button @click="copyVersionInfo" type="primary" size="small"> 复制版本信息 </el-button>
+        <SeerButton variant="reflect" @click="close">关闭</SeerButton>
+        <SeerButton variant="reflect" tone="gold" @click="copyVersionInfo">复制版本信息</SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import ClientUpdateButton from '@/features/servers/ClientUpdateButton.vue'
+import SeerDialog from './SeerDialog.vue'
 import {
   getVersionInfo,
   getVersionString,
@@ -90,7 +67,6 @@ import {
   getVersionInfoAsync,
   getVersionStringAsync,
   getDetailedVersionStringAsync,
-  checkForUpdates,
 } from '@/utils/version'
 import { getDesktopApi, isDesktop } from '@/utils/env'
 
@@ -103,7 +79,12 @@ const detailedVersionString = ref(getDetailedVersionString())
 
 // 状态
 const showDetails = ref(false)
-const checkingUpdates = ref(false)
+const feedback = ref('')
+
+function close() {
+  showDetails.value = false
+  feedback.value = ''
+}
 
 // 在桌面端环境下异步更新版本信息
 onMounted(async () => {
@@ -136,10 +117,10 @@ const buildTimeFormatted = computed(() => {
 async function copyVersionInfo() {
   try {
     await navigator.clipboard.writeText(detailedVersionString.value)
-    ElMessage.success('版本信息已复制到剪贴板')
+    feedback.value = '版本信息已复制到剪贴板'
   } catch (error) {
     console.error('复制失败:', error)
-    ElMessage.error('复制失败，请手动复制')
+    feedback.value = '复制失败，请手动复制'
   }
 }
 
@@ -148,24 +129,7 @@ async function openManualUpdate() {
     await desktopApi?.openManualUpdate?.()
   } catch (error) {
     console.error('无法打开客户端下载页面:', error)
-    ElMessage.error('无法打开客户端下载页面')
-  }
-}
-
-/**
- * 手动检查更新（仅桌面端版本）
- */
-async function handleCheckForUpdates() {
-  if (!versionInfo.value.isDesktop) {
-    return
-  }
-
-  checkingUpdates.value = true
-
-  try {
-    await checkForUpdates({ isAutoCheck: false })
-  } finally {
-    checkingUpdates.value = false
+    feedback.value = '无法打开客户端下载页面'
   }
 }
 </script>
@@ -180,6 +144,7 @@ async function handleCheckForUpdates() {
 }
 
 .version-details {
+  user-select: text;
   font-size: 14px;
 }
 </style>

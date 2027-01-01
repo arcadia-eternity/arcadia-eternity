@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef } from 'vue'
 import { BattleMessageType } from '@arcadia-eternity/const'
-import BattleFrame from './BattleFrame.vue'
 import BattleGlyph from './BattleGlyph.vue'
 import { useBattleLogFormatter, type FormattedBattleMessage } from '@/composition/useBattleLogFormatter'
 import { useBattleStore } from '@/stores/battle'
@@ -166,45 +166,52 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="battle-log-detail-title"
-      class="battle-log-detail__window"
+      class="battle-log-detail__window seer-window seer-window--metal"
     >
-      <BattleFrame />
+      <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
       <header class="battle-log-detail__header">
-        <h2 id="battle-log-detail-title"><BattleGlyph name="log" />战斗日志</h2>
-        <span class="battle-log-detail__count">{{ visibleCount }} 条</span>
-        <button class="battle-control" @click="copyLog">{{ copied ? '已复制' : '复制' }}</button>
-        <button
-          ref="closeRef"
-          class="battle-control battle-control--icon"
-          title="关闭"
-          aria-label="关闭"
-          @click="emit('close')"
-        >
-          <BattleGlyph name="close" />
-        </button>
+        <span class="battle-log-detail__count"><BattleGlyph name="log" />{{ visibleCount }} 条</span>
+        <h2 id="battle-log-detail-title" class="seer-title">战斗日志</h2>
+        <div class="battle-log-detail__actions">
+          <SeerButton variant="glass" @click="copyLog">{{ copied ? '已复制' : '复制' }}</SeerButton>
+          <button
+            ref="closeRef"
+            class="seer-btn seer-btn--close"
+            title="关闭"
+            aria-label="关闭"
+            @click="emit('close')"
+          ></button>
+        </div>
       </header>
       <div class="battle-log-detail__filters">
         <button
           v-for="category in ALL_CATEGORIES"
           :key="category.id"
-          class="battle-log-detail__chip"
+          class="seer-tab seer-tab--check"
           :aria-pressed="activeCategories.has(category.id)"
           @click="toggleCategory(category.id)"
         >
           {{ category.label }}
         </button>
-        <input v-model="query" type="search" class="battle-log-detail__search" placeholder="搜索" aria-label="搜索" />
+        <label class="battle-log-detail__search seer-search"
+          ><input v-model="query" type="search" class="seer-input" placeholder="搜索" aria-label="搜索"
+        /></label>
       </div>
       <div class="battle-log-detail__body">
-        <nav class="battle-log-detail__turns" aria-label="回合">
+        <nav class="battle-log-detail__turns seer-scan seer-scroll-compact" aria-label="回合">
           <button v-for="group in visibleTurns" :key="group.id" @click="jumpTo(group.id)">
             {{ turnLabel(group.turn) }}
           </button>
         </nav>
-        <div ref="listRef" class="battle-log-detail__list" role="log" aria-label="战斗日志详情">
+        <div
+          ref="listRef"
+          class="battle-log-detail__list seer-inset seer-scan seer-scroll-compact"
+          role="log"
+          aria-label="战斗日志详情"
+        >
           <p v-if="!visibleTurns.length" class="battle-log-detail__empty">没有记录</p>
           <section v-for="group in visibleTurns" :id="group.id" :key="group.id" class="battle-log-detail__turn">
-            <h3>{{ turnLabel(group.turn) }}</h3>
+            <h3><span class="seer-ticks" aria-hidden="true"></span>{{ turnLabel(group.turn) }}</h3>
             <details
               v-for="(entry, index) in group.entries"
               :key="entry.sequenceId ?? entry.receivedAt + index"
@@ -238,73 +245,52 @@ onBeforeUnmount(() => {
 }
 .battle-log-detail__window {
   position: relative;
+  container-type: inline-size;
   width: 1000px;
   height: 760px;
   display: flex;
   flex-direction: column;
-  color: var(--battle-text);
-}
-.battle-log-detail__window > :not(svg) {
-  position: relative;
 }
 .battle-log-detail__header {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 52%) 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  margin: 0 14px;
+}
+.battle-log-detail__count,
+.battle-log-detail__actions {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--battle-line);
-}
-.battle-log-detail__header h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 18px;
-  color: var(--battle-cyan);
 }
 .battle-log-detail__count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--battle-muted);
+  color: var(--seer-sub);
+  font-size: 14px;
+  text-shadow: 0 1px 2px #000;
+}
+.battle-log-detail__count svg {
+  color: var(--seer-light);
+  width: 20px;
+  height: 20px;
+}
+.battle-log-detail__actions {
+  justify-content: flex-end;
 }
 .battle-log-detail__filters {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 18px;
-  border-bottom: 1px solid #36536855;
-}
-.battle-log-detail__chip {
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--battle-line);
-  border-radius: 16px;
-  color: var(--battle-muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-.battle-log-detail__chip[aria-pressed='true'] {
-  color: var(--battle-void);
-  background: var(--battle-cyan);
-  border-color: var(--battle-cyan);
-}
-.battle-log-detail__chip:focus-visible,
-.battle-log-detail__search:focus-visible,
-.battle-log-detail__turns button:focus-visible,
-.battle-log-detail__entry summary:focus-visible {
-  outline: 2px solid var(--battle-cyan);
-  outline-offset: 2px;
+  margin: 0 14px;
+  padding: 6px 0 13px;
 }
 .battle-log-detail__search {
   margin-left: auto;
-  width: 220px;
-  min-height: 32px;
-  padding: 4px 10px;
-  border: 1px solid var(--battle-line);
-  border-radius: 4px;
-  background: var(--battle-void);
-  color: var(--battle-text);
-  font-size: 13px;
+  width: 210px;
 }
 .battle-log-detail__body {
   flex: 1;
@@ -312,66 +298,92 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 12px 12px;
+}
+.battle-log-detail__turns,
+.battle-log-detail__list {
+  min-height: 0;
+  overflow-y: auto;
+  --seer-scroll-thumb: #3386a1;
 }
 .battle-log-detail__turns {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 8px;
-  overflow-y: auto;
-  border-right: 1px solid #36536855;
-  scrollbar-width: thin;
-  scrollbar-color: var(--battle-line) transparent;
+  gap: 5px;
+  padding: 8px 6px;
+  background-color: #07192a;
+  border: 1px solid #1a4860;
+  border-radius: 6px;
 }
 .battle-log-detail__turns button {
-  padding: 6px 10px;
-  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  color: var(--seer-sub);
+  font-size: 14px;
   text-align: left;
-  font-size: 13px;
-  color: var(--battle-muted);
   cursor: pointer;
+  border-bottom: 1px solid #153954;
 }
-.battle-log-detail__turns button:hover {
-  color: var(--battle-cyan);
-  background: var(--battle-panel-soft);
+.battle-log-detail__turns button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border-top: 2px solid #2d99b0;
+  border-right: 2px solid #2d99b0;
+}
+.battle-log-detail__turns button:is(:hover, :focus-visible) {
+  color: var(--seer-light);
+  background: #0d3548;
 }
 .battle-log-detail__list {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 18px 18px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--battle-line) transparent;
+  padding: 0 14px 14px;
+  background-color: #041122;
+  --seer-scan-ink: #33e1ff08;
 }
 .battle-log-detail__turn h3 {
   position: sticky;
   top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  padding: 10px 0 6px;
-  background: var(--battle-panel);
-  color: var(--battle-gold);
-  font-size: 14px;
-  border-bottom: 1px solid var(--battle-line);
+  padding: 9px 4px;
+  background: linear-gradient(90deg, #0d3146, #061322 82%);
+  color: var(--seer-gold);
+  font: 16px/1.3 var(--seer-title);
+  border-bottom: 1px solid var(--seer-rule);
+}
+.battle-log-detail__turn h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #39d9f4, transparent);
 }
 .battle-log-detail__entry {
-  --entry-accent: var(--battle-cyan);
-  border-bottom: 1px solid #36536855;
+  --entry-accent: var(--seer-cyan);
+  border-bottom: 1px solid #1b3c534f;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .battle-log-detail__entry summary {
   display: grid;
   grid-template-columns: 6px minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
-  padding: 8px 4px;
+  padding: 9px 6px;
   cursor: pointer;
   list-style: none;
 }
 .battle-log-detail__entry summary::-webkit-details-marker {
   display: none;
 }
+.battle-log-detail__entry[open] summary,
 .battle-log-detail__entry summary:hover {
-  background: #20344380;
+  background: #10344b99;
 }
 .battle-log-detail__dot {
   width: 5px;
@@ -383,21 +395,89 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .battle-log-detail__entry time {
-  color: var(--battle-muted);
-  font-size: 11px;
-  margin-top: 3px;
+  color: var(--seer-sub);
+  font: 12px/1.8 var(--seer-body);
+  font-variant-numeric: tabular-nums;
 }
 .battle-log-detail__entry pre {
   margin: 0 0 8px 20px;
   padding: 8px 10px;
   max-height: 240px;
   overflow: auto;
-  background: var(--battle-void);
+  background: #081c2d;
   border-radius: 4px;
-  color: var(--battle-muted);
+  color: var(--seer-sub);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+@container (max-width: 670px) {
+  .battle-log-detail__header {
+    grid-template-columns: auto 1fr auto;
+    min-height: 48px;
+    gap: 5px;
+    margin: 0 8px;
+  }
+  .battle-log-detail__count {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .battle-log-detail__count svg {
+    display: none;
+  }
+  .battle-log-detail__header h2 {
+    font-size: 18px;
+    gap: 4px;
+  }
+  .battle-log-detail__actions {
+    gap: 5px;
+  }
+  .battle-log-detail__actions .seer-glass {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .battle-log-detail__filters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin: 0 6px;
+    padding: 0 0 8px;
+  }
+  .battle-log-detail__filters .seer-tab {
+    font-size: 13px;
+    padding: 3px 0;
+  }
+  .battle-log-detail__search {
+    width: 100%;
+    grid-column: 1/-1;
+  }
+  .battle-log-detail__body {
+    gap: 5px;
+    margin: 0 5px 6px;
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  .battle-log-detail__turns {
+    padding: 5px 2px;
+  }
+  .battle-log-detail__turns button {
+    padding: 8px 0;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .battle-log-detail__turns button::before {
+    display: none;
+  }
+  .battle-log-detail__list {
+    padding: 0 5px 8px;
+  }
+  .battle-log-detail__entry summary {
+    padding: 7px 2px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .battle-log-detail__entry time {
+    font-size: 10px;
+  }
 }
 .battle-log-detail__entry[data-log-type='DAMAGE'],
 .battle-log-detail__entry[data-log-type='PET_DEFEATED'] {

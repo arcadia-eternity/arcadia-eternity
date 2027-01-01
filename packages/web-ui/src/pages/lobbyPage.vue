@@ -1,126 +1,143 @@
 <template>
-  <div class="lobby-container w-full mx-auto text-center box-border px-4 py-6 md:px-6 md:py-8 max-w-4xl">
-    <div class="mb-5 flex items-center justify-between gap-3">
-      <h1 class="text-2xl md:text-3xl font-bold text-gray-800">对战大厅</h1>
-      <el-button
-        v-if="localServer.available"
-        data-testid="start-local-server-button"
-        :disabled="localServer.busy"
-        @click="startLocalServer"
-        >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</el-button
-      >
+  <div class="seer-lobby seer-scan seer-controls w-full min-h-full">
+    <div class="lobby-container mx-auto w-full max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
+      <div class="seer-lobby-head mb-4 flex items-center justify-between gap-3">
+        <h1 class="seer-title grow">对战大厅</h1>
+        <SeerButton
+          v-if="localServer.available"
+          data-testid="start-local-server-button"
+          :disabled="localServer.busy"
+          @click="startLocalServer"
+          >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</SeerButton
+        >
+      </div>
+
+      <section class="seer-window seer-window--metal seer-lobby-main p-3 md:p-5" aria-label="联机对战">
+        <ServerConnection page="lobby" />
+        <MatchmakingPanel v-if="!matchmaking.unavailable && !showCreateRoomDialog" />
+      </section>
+
+      <section class="seer-inset seer-lobby-room mt-4 p-3 md:p-5" aria-label="私人房间">
+        <h2 class="seer-section-label mb-4 flex items-center gap-2">
+          <el-icon><User /></el-icon>私人房间
+        </h2>
+        <SeerButton
+          v-if="privateRoomStore.currentRoom"
+          variant="reflect" tone="gold" class="w-full"
+          @click="goToCurrentRoom"
+        >
+          回到房间 ({{ privateRoomStore.currentRoom.config.roomCode }})
+        </SeerButton>
+        <p v-else-if="matchmaking.waiting" class="text-sm text-(--seer-sub) text-left">
+          取消普通匹配后，可以创建或加入私人房间。
+        </p>
+        <div v-else class="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-4">
+          <SeerButton
+            variant="reflect"
+            :disabled="!canJoin"
+            @click="openCreateRoomDialog"
+            data-testid="create-private-room-button"
+          >
+            创建私人房间
+          </SeerButton>
+          <form class="flex flex-wrap items-center gap-2" @submit.prevent="joinRoom">
+            <el-input
+              v-model="joinRoomCode"
+              placeholder="房间码"
+              aria-label="房间码"
+              maxlength="6"
+              size="large"
+              class="seer-textbox min-w-24 flex-1"
+              data-testid="join-room-code-input"
+            />
+            <el-input
+              v-model="joinRoomPassword"
+              placeholder="房间密码（选填）"
+              aria-label="房间密码（选填）"
+              size="large"
+              class="seer-textbox min-w-40 flex-1"
+              show-password
+            />
+            <SeerButton
+              native-type="submit"
+              variant="reflect" tone="gold"
+              :disabled="!canJoin || !joinRoomCode"
+              data-testid="join-private-room-button"
+            >
+              加入
+            </SeerButton>
+            <button
+              type="button"
+              class="seer-btn seer-btn--clear"
+              :disabled="!canJoin || !joinRoomCode"
+              @click="joinAsSpectator"
+            >
+              观战
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <nav class="lobby-links my-5" aria-label="游戏工具">
+        <router-link v-for="tool in tools" :key="tool.path" :to="tool.path">
+          <el-icon :size="20"><component :is="tool.icon" /></el-icon>
+          {{ tool.label }}
+        </router-link>
+        <CreatorDocsLink @error="message => ElMessage.error(message)">
+          <el-icon :size="20" aria-hidden="true"><Reading /></el-icon>
+        </CreatorDocsLink>
+        <a href="https://github.com/arcadia-eternity/arcadia-eternity" target="_blank" rel="noopener noreferrer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
+            />
+          </svg>
+          GitHub
+        </a>
+      </nav>
+
+      <footer class="text-center text-sm text-(--seer-sub)">QQ 群 805146068 <SupportButton /></footer>
     </div>
 
-    <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:p-5" aria-label="联机对战">
-      <ServerConnection page="lobby" />
-      <MatchmakingPanel v-if="!matchmaking.unavailable && !showCreateRoomDialog" />
-    </section>
-
-    <section class="border-b border-slate-200 py-6" aria-label="私人房间">
-      <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-        <el-icon><User /></el-icon>私人房间
-      </h2>
-      <el-button v-if="privateRoomStore.currentRoom" type="primary" @click="goToCurrentRoom" class="w-full">
-        回到房间 ({{ privateRoomStore.currentRoom.config.roomCode }})
-      </el-button>
-      <p v-else-if="matchmaking.waiting" class="text-sm text-gray-600 text-left">
-        取消普通匹配后，可以创建或加入私人房间。
-      </p>
-      <div v-else class="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-4">
-        <el-button
-          type="primary"
-          plain
-          size="large"
-          :disabled="!canJoin"
-          @click="openCreateRoomDialog"
-          data-testid="create-private-room-button"
-          >创建私人房间</el-button
-        >
-        <form class="flex flex-wrap items-center gap-2" @submit.prevent="joinRoom">
-          <el-input
-            v-model="joinRoomCode"
-            placeholder="房间码"
-            aria-label="房间码"
-            maxlength="6"
-            size="large"
-            class="min-w-24 flex-1"
-            data-testid="join-room-code-input"
-          />
-          <el-input
-            v-model="joinRoomPassword"
-            placeholder="房间密码（选填）"
-            aria-label="房间密码（选填）"
-            size="large"
-            class="min-w-40 flex-1"
-            show-password
-          />
-          <el-button
-            type="primary"
-            native-type="submit"
-            size="large"
-            :disabled="!canJoin || !joinRoomCode"
-            data-testid="join-private-room-button"
-            >加入</el-button
-          >
-          <el-button size="large" :disabled="!canJoin || !joinRoomCode" @click="joinAsSpectator">观战</el-button>
-        </form>
-      </div>
-    </section>
-
-    <nav class="lobby-links my-6" aria-label="游戏工具">
-      <router-link v-for="tool in tools" :key="tool.path" :to="tool.path">
-        <el-icon :size="20"><component :is="tool.icon" /></el-icon>
-        {{ tool.label }}
-      </router-link>
-      <CreatorDocsLink @error="message => ElMessage.error(message)">
-        <el-icon :size="20" aria-hidden="true"><Reading /></el-icon>
-      </CreatorDocsLink>
-      <a href="https://github.com/arcadia-eternity/arcadia-eternity" target="_blank" rel="noopener noreferrer">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <path
-            d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
-          />
-        </svg>
-        GitHub
-      </a>
-    </nav>
-
-    <footer class="mb-6 flex flex-wrap items-center justify-center gap-x-4 text-sm text-gray-600">
-      QQ 群 805146068
-      <SupportButton />
-    </footer>
-
     <!-- 创建房间对话框 -->
-    <el-dialog v-model="showCreateRoomDialog" title="创建私人房间" destroy-on-close width="min(500px, 92vw)">
+    <SeerDialog
+      v-if="showCreateRoomDialog"
+      title="创建私人房间"
+      style="--seer-dialog-width: 500px"
+      @close="showCreateRoomDialog = false"
+    >
       <el-form :model="roomConfig" label-width="100px">
         <el-form-item label="房间密码">
-          <el-input v-model="roomConfig.password" placeholder="留空为公开房间" show-password />
+          <el-input class="seer-textbox" v-model="roomConfig.password" placeholder="留空为公开房间" show-password />
         </el-form-item>
-        <RoomBattleOptions v-model="battleMode" />
+        <RoomBattleOptions v-model="battleMode" v-model:transport="roomConfig.p2pTransport" />
         <el-form-item label="对战环境">
           <div class="w-full">
-            <el-select
+            <SeerSelect
               v-model="selectedEnvironmentId"
               :disabled="switchingServer || privateRoomStore.isLoading"
               class="w-full"
               aria-label="选择对战环境"
-              :placeholder="environmentsLoading ? '正在加载环境' : '选择对战环境'"
               data-testid="room-environment-select"
             >
-              <el-option v-if="useServerDefault" label="服务器默认环境" :value="serverDefault" />
-              <el-option
-                v-for="option in environmentOptions"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-              <el-option :label="importLabel" value="import" />
-            </el-select>
-            <p v-if="environmentsError" class="text-xs text-amber-700 mt-2" role="status">
+              <option value="" disabled hidden>
+                {{ environmentsLoading ? '正在加载环境' : environmentOptions.length ? '选择对战环境' : '暂无可用环境' }}
+              </option>
+              <option v-if="useServerDefault" :value="serverDefault">服务器默认环境</option>
+              <option v-for="option in environmentOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+              <option value="import">{{ importLabel }}</option>
+            </SeerSelect>
+            <p v-if="environmentsError" class="text-xs text-(--seer-gold) mt-2" role="status">
               环境列表暂不可用。
-              <el-button link type="primary" @click="loadEnvironments">重试</el-button>
+              <SeerButton link type="primary" @click="loadEnvironments">重试</SeerButton>
             </p>
-            <p v-if="hasPeerEnvironments && battleMode === 'server'" class="text-xs text-gray-500 mt-2" role="status">
+            <p
+              v-if="hasPeerEnvironments && battleMode === 'server'"
+              class="text-xs text-(--seer-sub) mt-2"
+              role="status"
+            >
               部分环境仅限房主运行。
             </p>
           </div>
@@ -135,19 +152,12 @@
           @busy="onPersonalBusy"
           @error="message => ElMessage.error(message)"
         />
-        <el-form-item v-if="battleMode === 'p2p'" label="P2P 传输">
-          <el-radio-group v-model="roomConfig.p2pTransport">
-            <el-radio value="auto">自动</el-radio>
-            <el-radio value="webrtc">WebRTC</el-radio>
-            <el-radio value="relay">Relay</el-radio>
-          </el-radio-group>
-        </el-form-item>
       </el-form>
 
       <template #footer>
-        <el-button @click="showCreateRoomDialog = false">取消</el-button>
-        <el-button
-          type="primary"
+        <SeerButton variant="reflect" @click="showCreateRoomDialog = false">取消</SeerButton>
+        <SeerButton
+          variant="reflect" tone="gold"
           data-testid="confirm-create-private-room-button"
           :disabled="
             switchingServer ||
@@ -157,14 +167,18 @@
               : environmentsLoading || !selectedEnvironmentId)
           "
           @click="createRoom"
-          >创建</el-button
         >
+          创建
+        </SeerButton>
       </template>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import SeerSelect from '@/components/SeerSelect.vue'
+import SeerDialog from '@/components/SeerDialog.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
@@ -453,18 +467,20 @@ const joinAsSpectator = async () => {
   justify-content: center;
   align-items: center;
   gap: 0.5rem;
-  min-height: 76px;
-  border-radius: 0.5rem;
-  color: #334155;
-  font-size: 0.9375rem;
-  font-weight: 500;
+  min-height: 65px;
+  border-radius: 5px;
+  border: 1px solid var(--seer-rule);
+  background: var(--seer-sheen), #061727;
+  color: var(--seer-cyan);
+  text-align: center;
+  font: 14px/1.3 var(--seer-title);
   text-decoration: none;
 }
 
 .lobby-links a:hover,
 .lobby-links a:focus-visible {
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: var(--seer-rim);
+  color: var(--seer-light);
 }
 
 form .el-button + .el-button {
@@ -489,7 +505,7 @@ form .el-button + .el-button {
 
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid #409eff;
+  outline: 2px solid var(--seer-rim);
   outline-offset: 2px;
 }
 .lobby-container {

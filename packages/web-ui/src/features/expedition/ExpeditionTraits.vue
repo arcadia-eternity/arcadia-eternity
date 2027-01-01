@@ -3,8 +3,7 @@ import { computed } from 'vue'
 import type { FusionOption } from '@arcadia-eternity/expedition'
 import ContentDescription from '@/components/ContentDescription'
 import { useGameDataStore } from '@/stores/gameData'
-import ExpeditionMark from './ExpeditionMark.vue'
-import { emblemDescription } from './labels'
+import SeerMarkReference from '@/components/SeerMarkReference.vue'
 
 const props = defineProps<{
   abilities?: readonly string[]
@@ -28,14 +27,12 @@ const data = useGameDataStore()
     <div v-for="group in groups" :key="group.label">
       {{ group.label }} <span v-if="!group.ids.length">无</span>
       <template v-for="id in group.ids" :key="id">
-        <ExpeditionMark :id="id" />
+        <SeerMarkReference :id="id" />
         <ContentDescription
           v-if="group.inline"
           namespace="mark"
           :content-id="id"
-          :fallback="emblemDescription(id)"
           :context="{ mark: data.getMark(id) }"
-          :mark-reference="ExpeditionMark"
         />
       </template>
     </div>
@@ -49,7 +46,7 @@ const data = useGameDataStore()
   gap: 0.75rem;
   overflow-wrap: anywhere;
 }
-.traits :deep(.exp-mark) {
+.traits :deep(.seer-reference) {
   margin-right: 0.35em;
 }
 .traits .content-description {

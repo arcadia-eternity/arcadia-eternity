@@ -3,6 +3,17 @@ import { useBattleStore } from '@/stores/battle'
 import { ActionState } from 'seer2-pet-animator/core'
 import type { BattleStage } from './useBattleStage'
 
+// UI_FightKOAnimation: each strip row starts at this zero-based frame, including the final blank.
+const koFrames = [0, 1, 2, 3, 4, 5, 51, 52, 53]
+const koLength = 55
+
+function koProgress(progress: number) {
+  const frame = progress * koLength
+  let row = 0
+  while (row + 1 < koFrames.length && koFrames[row + 1] <= frame) row++
+  return row / (koFrames.length - 1)
+}
+
 type FinishStage = Pick<BattleStage, 'playVictorySound' | 'gsapSet' | 'gsapTimeline' | 'koBannerRef'> & {
   petSprites: Readonly<Ref<Record<'left' | 'right', BattleStage['petSprites']['value']['left'] | null>>>
 }
@@ -50,14 +61,14 @@ export function useBattleFinish(
       if (cancelled) return
       const banner = stage.koBannerRef.value
       if (!banner) return reveal(2000)
-      const hidden = { opacity: 0, scale: 0.8, xPercent: -50, yPercent: -50 }
-      stage.gsapSet(banner, hidden)
+      stage.gsapSet(banner, { objectPosition: '50% 0%' })
       const timeline = stage.gsapTimeline({ onComplete: () => reveal(500), onInterrupt: () => reveal(0) })
       onCleanup(() => timeline.kill())
-      timeline
-        .to(banner, { ...hidden, opacity: 1, scale: 1, duration: 0.3, ease: 'power2.out' })
-        .to(banner, { duration: 1.5 })
-        .to(banner, { ...hidden, duration: 0.3, ease: 'power2.in' })
+      timeline.to(banner, {
+        objectPosition: '50% 100%',
+        duration: koLength / 24,
+        ease: koProgress,
+      })
     },
   )
   return { showBattleEndUI, showKoBanner }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import InventorySlot from './InventorySlot.vue'
 import { useExpeditionSearch } from './useExpeditionSearch'
-import { computed, ref } from 'vue'
-import { Lock, Search } from '@element-plus/icons-vue'
+import { computed, ref, watch } from 'vue'
+import { Present, MagicStick, Star, FirstAidKit, Operation, Ticket } from '@element-plus/icons-vue'
 import {
   expeditionItemId,
   knownExpeditionItems,
@@ -11,21 +12,20 @@ import {
   type Rarity,
   type Run,
 } from '@arcadia-eternity/expedition'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
-import { rewardName } from './labels'
+import { itemName, rarities, rewardName } from './labels'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; run?: Run | null; developerMode: boolean }>()
 const data = useGameDataStore()
 const groups = [
-  { id: 'relic', title: '遗物' },
-  { id: 'gem', title: '招式宝石' },
-  { id: 'partner', title: '精灵宝石' },
-  { id: 'supply', title: '补给' },
-  { id: 'upgrade', title: '强化道具' },
-  { id: 'voucher', title: '抽券' },
+  { id: 'relic', icon: Present, title: '遗物' },
+  { id: 'gem', icon: MagicStick, title: '招式宝石' },
+  { id: 'partner', icon: Star, title: '精灵宝石' },
+  { id: 'supply', icon: FirstAidKit, title: '补给' },
+  { id: 'upgrade', icon: Operation, title: '强化道具' },
+  { id: 'voucher', icon: Ticket, title: '抽券' },
 ] as const
 type Group = (typeof groups)[number]['id']
 interface Entry {
@@ -35,8 +35,8 @@ interface Entry {
   detail?: string
   rarity?: Rarity
   family?: string
+  source: string
 }
-const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
 const gemFamilyDetails: Partial<Record<string, string>> = {
   substitute: '目标带有指定异常时，也满足原招的异常增威条件',
 }
@@ -45,7 +45,14 @@ const entries = computed(() => {
   const rows: Entry[] = []
   for (const relic of catalog.relics) {
     const [name, ...detail] = (relic.label ?? rewardName(relic.id)).split(' · ')
-    rows.push({ id: relic.id, group: 'relic', name, detail: detail.join(' · '), rarity: relic.rarity })
+    rows.push({
+      id: relic.id,
+      group: 'relic',
+      source: relic.fixedOnly ? '特殊奖励' : '远征战利品',
+      name,
+      detail: detail.join(' · '),
+      rarity: relic.rarity,
+    })
   }
   for (const item of catalog.items) {
     if (item.category === 'relic' || expeditionItemId(item.id) !== item.id) continue
@@ -59,16 +66,26 @@ const entries = computed(() => {
     rows.push({
       id: item.id,
       group,
-      name: item.nature
-        ? '性格药剂 · ' + gameplayName('nature', item.nature, data.getNature(item.nature)?.name)
-        : (item.title ?? rewardName(item.id)),
+      source: item.counterOnly
+        ? '商人专柜'
+        : item.supplyPrice !== undefined
+          ? '常备补给 · 胜场达到 ' + (item.supplyFrom ?? 1)
+          : item.freeOnly
+            ? '战利品'
+            : '远征奖励',
+      name: itemName(item, data),
       detail: item.detail,
       rarity: item.rarity,
       family: item.gem?.family,
     })
   }
   for (const [key, count] of Object.entries(pulls)) {
-    rows.push({ id: 'voucher.' + key, group: 'voucher', name: count === 1 ? '单抽券' : count + ' 连券' })
+    rows.push({
+      id: 'voucher.' + key,
+      group: 'voucher',
+      source: '首领战奖励',
+      name: count === 1 ? '单抽券' : count + ' 连券',
+    })
   }
   return rows
 })
@@ -104,121 +121,250 @@ const shown = computed(() => {
           [card.name, ...card.variants.map(entry => entry.name)].some(name => name.toLocaleLowerCase().includes(q)))),
   )
 })
-</script>
 
+const picked = ref('')
+const grid = ref<HTMLElement>()
+watch([query, group], () => {
+  picked.value = ''
+  if (grid.value) grid.value.scrollTop = 0
+})
+const current = computed(() => shown.value.find(c => c.key === picked.value) || shown.value.find(c => c.isUnlocked))
+const categoryTotal = computed(() => cards.value.filter(c => c.first.group === group.value))
+</script>
 <template>
-  <section class="item-book">
+  <section class="item-book seer-scroll">
     <div class="item-book-tools">
-      <label class="item-book-search">
-        <Search aria-hidden="true" />
-        <input v-model="query" type="search" aria-label="搜索道具" placeholder="搜索道具" />
-      </label>
-      <span aria-live="polite">{{ count }} / {{ cards.length }}</span>
+      <label class="seer-search"
+        ><input class="seer-input" v-model="query" type="search" aria-label="搜索道具" placeholder="搜索道具"
+      /></label>
+      <div class="catalog-meter" aria-live="polite">
+        已收集 <span>{{ count }} / {{ cards.length }}</span>
+        <i class="seer-meter" :style="{ '--value': (100 * count) / cards.length + '%' }"></i>
+      </div>
     </div>
-    <div class="item-book-categories" role="group" aria-label="道具分类">
+    <div class="item-book-categories seer-scroll" role="group" aria-label="道具分类">
       <button
         v-for="category in groups"
         :key="category.id"
+        class="seer-tab seer-side-tab"
         :aria-pressed="group === category.id"
         @click="group = category.id"
       >
-        {{ category.title }}
+        <component :is="category.icon" aria-hidden="true" />{{ category.title }}
       </button>
     </div>
-    <ul v-if="shown.length" class="item-book-grid" aria-label="图鉴条目" tabindex="0">
-      <li v-for="card in shown" :key="card.key" :class="{ locked: !card.isUnlocked }">
-        <template v-if="card.isUnlocked">
-          <ItemIcon :icon="rewardIcon(card.first.id, card.first.family)" />
-          <div>
-            <small v-if="card.rarity">{{ card.rarity }}</small>
-            <strong>{{ card.name }}</strong>
-            <p v-if="card.detail">{{ card.detail }}</p>
-          </div>
-        </template>
-        <template v-else>
-          <Lock aria-hidden="true" />
-          <span>未解锁</span>
-        </template>
-      </li>
-    </ul>
-    <p v-else class="item-book-empty">没有匹配的道具</p>
+    <section class="shelf seer-window seer-scan">
+      <h2 class="seer-section-title">
+        {{ groups.find(c => c.id === group)?.title }}
+        <small>{{ categoryTotal.filter(c => c.isUnlocked).length }} / {{ categoryTotal.length }}</small>
+      </h2>
+      <ul v-if="shown.length" ref="grid" class="item-book-grid seer-scroll" aria-label="图鉴条目" tabindex="0">
+        <li v-for="card in shown" :key="card.key" :class="{ locked: !card.isUnlocked }">
+          <InventorySlot :card="card" :selected="card === current" @select="picked = card.key" />
+        </li>
+      </ul>
+      <p v-else class="item-book-empty">没有匹配的道具</p>
+    </section>
+    <aside class="item-book-detail seer-display seer-scroll" aria-live="polite">
+      <div class="exhibit">
+        <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
+        <ItemIcon v-if="current" :icon="rewardIcon(current.first.id, current.first.family)" />
+        <span v-else class="seer-locked-item" aria-hidden="true"></span>
+      </div>
+      <div v-if="current" class="caption seer-rarity-frame" :class="current.first.rarity">
+        <h2>{{ current.name }}</h2>
+        <b>{{ current.rarity }}</b>
+        <p v-if="current.detail">{{ current.detail }}</p>
+        <h3>获取途径</h3>
+        {{ current.first.source }}
+      </div>
+      <div class="caption" v-else>
+        <h2>{{ query ? '未找到道具' : '等待收集' }}</h2>
+        <p>{{ query ? '试试其他分类或名称' : '远征中获得道具后，在这里查看效果和获取途径。' }}</p>
+      </div>
+    </aside>
   </section>
 </template>
-
 <style scoped>
 .item-book {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 10px;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) minmax(15em, 27%);
   min-height: 0;
   padding: clamp(10px, 2cqh, 22px) max(12px, 3cqw) max(12px, env(safe-area-inset-bottom));
+  row-gap: 12px;
 }
 .item-book-tools,
-.item-book-categories,
-.item-book-search {
+.catalog-meter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .item-book-tools {
+  grid-column: 1/-1;
   justify-content: space-between;
 }
-.item-book-search {
-  min-width: 0;
+.seer-search {
+  width: min(47%, 22em);
 }
-.item-book-search svg {
-  width: 1.2em;
-  height: 1.2em;
-  flex: none;
+.catalog-meter {
+  color: #bbff68;
+  font: 1.1em var(--seer-title);
 }
-.item-book-search input {
-  width: min(44cqw, 20em);
+.catalog-meter span {
+  font: 1em var(--seer-number);
+}
+.catalog-meter i {
+  width: 14cqw;
 }
 .item-book-categories {
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  overflow: auto;
+  padding-top: 1em;
+}
+.item-book-categories button {
+  font: 1.05em var(--seer-title);
+  justify-content: flex-start;
+  min-height: 3em;
+}
+.item-book-categories svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.shelf {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0.85em;
+  min-height: 0;
+  gap: 0.8em;
+}
+.shelf small {
+  color: #c4ff64;
+  font: 0.9em var(--seer-number);
 }
 .item-book-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.85em, 1fr));
   align-content: start;
-  grid-auto-rows: max-content;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr));
-  gap: 8px;
-  min-height: 0;
+  gap: 0.65em;
   overflow: auto;
-  padding: 2px;
-  margin: 0;
+  padding: 5px;
   list-style: none;
 }
-.item-book-grid li {
+.item-book-detail {
+  margin-left: 1em;
+  padding: 1.2em;
+  overflow: auto;
+  background-color: #030d19;
+}
+.exhibit {
   display: grid;
-  grid-template-columns: 2.5em minmax(0, 1fr);
-  align-items: center;
-  gap: 0.65em;
-  padding: 0.55em 0.65em;
-  min-height: 3.7em;
-  box-sizing: border-box;
-  color: #effaff;
-  background: #122c43;
-  border: 1px solid #477691;
-  border-radius: 8px;
+  place-items: center;
+  width: 90%;
+  aspect-ratio: 1;
+  margin: 0 auto 0.8em;
+  position: relative;
+}
+.exhibit > * {
+  grid-area: 1/1;
+}
+.exhibit .seer-radar {
+  width: 100%;
+  opacity: 0.55;
+}
+.exhibit :is(.seer-locked-item, .item-art) {
+  width: 54%;
+  height: 54%;
+  color: var(--seer-sub);
+  filter: drop-shadow(0 3px 6px #000);
+}
+.caption {
+  color: #fff198;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.item-book-grid :is(strong, small) {
-  display: block;
+.caption h2,
+.caption h3 {
+  font: 1.32em/1.35 var(--seer-title);
+  color: var(--seer-cyan);
 }
-.item-book-grid :is(small, p, .locked) {
-  color: #b9ccdc;
+.caption h3 {
+  font-size: 1.05em;
+  margin-top: 0.9em;
 }
-.item-book-grid p,
+.caption b {
+  color: var(--tint);
+  font-weight: normal;
+}
+.caption p,
 .item-book-empty {
-  margin: 0;
+  margin-top: 0.6em;
+  color: #d7edf5;
 }
-.item-book-grid p {
-  font-size: 0.9em;
+@container (width < 780px) {
+  .item-book {
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: 8px;
+  }
+  .catalog-meter {
+    font-size: 0.94em;
+    gap: 5px;
+  }
+  .catalog-meter i {
+    display: none;
+  }
+  .item-book-categories {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 0;
+  }
+  .item-book-categories button {
+    font-size: 0.95em;
+    min-height: 40px;
+    padding: 3px;
+    justify-content: center;
+    border-radius: 5px;
+  }
+  .item-book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(3.9em, 1fr));
+    gap: 8px;
+  }
+  .item-book-detail {
+    display: grid;
+    grid-template-columns: 22% 1fr;
+    gap: 12px;
+    margin: 0;
+    padding: 10px;
+    max-height: 28cqh;
+  }
+  .caption h2 {
+    font-size: 1.15em;
+  }
+  .caption h3 {
+    display: inline-block;
+    margin: 0.3em 0.5em 0 0;
+  }
+  .caption p {
+    margin: 0.2em 0;
+  }
+  .exhibit {
+    align-self: center;
+    margin: 0;
+  }
+  .shelf {
+    padding: 10px;
+    gap: 4px;
+  }
 }
-.item-book-grid :is(.item-art, .locked > svg) {
-  width: 2.2em;
-  height: 2.2em;
-  justify-self: center;
+@container (height < 490px) and (width < 780px) {
+  .item-book {
+    overflow: auto;
+    grid-template-rows: auto auto minmax(185px, 1fr) auto;
+  }
+  .item-book-detail {
+    max-height: none;
+  }
 }
 </style>

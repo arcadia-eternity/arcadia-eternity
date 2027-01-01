@@ -178,13 +178,16 @@ it('keeps mute and saved zero recoverable when the browser ignores volume change
   settings.$patch({ mute: false, musicMute: false, soundMute: false, musicVolume: 0, soundVolume: 20 })
   const { music, wrapper, tracks } = musicConsumer()
   const effects = consumer()
-  const controls = mount(GameSettings, { global: { stubs: { DebugExport: true } } })
+  const controls = mount(GameSettings, {
+    global: { stubs: { DebugExport: true, SeerDialog: { template: '<div><slot /></div>' } } },
+  })
   try {
     await flushPromises()
     music.startMusic()
     const track = tracks[0]!
     expect(track.muted).toBe(true)
     expect(track.play).not.toHaveBeenCalled()
+    await controls.get('button[aria-label=游戏设置]').trigger('click')
     expect(controls.findAll('input[type=range]')).toHaveLength(0)
     const musicMute = controls.get('input[aria-label=音乐静音]')
     expect(musicMute.element).toHaveProperty('checked', true)

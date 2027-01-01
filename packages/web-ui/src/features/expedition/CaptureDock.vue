@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref } from 'vue'
 import { joiningMember, openingMember, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
@@ -55,7 +56,7 @@ function supplies() {
 <template>
   <section
     v-if="run.phase.kind === 'capture' || run.phase.kind === 'recruit'"
-    class="battle-dock expedition-capture"
+    class="battle-dock expedition-capture seer-scroll"
     :class="{ recruiting: run.phase.kind === 'recruit' }"
     aria-live="polite"
   >
@@ -90,10 +91,10 @@ function supplies() {
     </h2>
     <template v-if="run.phase.kind === 'capture'">
       <div class="battle-dock__commands"><ItemTray :items="supplies()" @use="emit('throw', $event)" /></div>
-      <button class="battle-control self-center" :disabled="busy" @click="emit('pass')">放弃捕捉</button>
+      <button class="battle-control seer-glass-surface self-center" :disabled="busy" @click="emit('pass')">放弃捕捉</button>
     </template>
     <div v-else class="actions">
-      <button class="battle-control" :disabled="busy" @click="join">
+      <button class="battle-control seer-glass-surface" :disabled="busy" @click="join">
         {{ hasVacancy ? '加入队伍' : '选择离队队员' }}
       </button>
       <ExpeditionSelection
@@ -119,12 +120,12 @@ function supplies() {
         </ExpeditionBag>
         <template #actions>
           <span v-if="nextLead && nextLead.id !== openingMember(run)?.id">新首发 {{ nextLead.name }}</span>
-          <button :disabled="!outgoing || busy" @click="confirm">
+          <SeerButton variant="reflect" tone="gold" :disabled="!outgoing || busy" @click="confirm">
             {{ outgoing ? '换下 ' + outgoing.name + '，招募 ' + incoming.name : '确认招募 ' + incoming.name }}
-          </button>
+          </SeerButton>
         </template>
       </ExpeditionSelection>
-      <button class="battle-control" :disabled="busy" @click="emit('recruit', 'keep')">保留原队伍</button>
+      <button class="battle-control seer-glass-surface" :disabled="busy" @click="emit('recruit', 'keep')">保留原队伍</button>
     </div>
   </section>
 </template>
@@ -136,6 +137,16 @@ function supplies() {
 }
 .comparison section {
   min-width: 0;
+  --tone: var(--seer-green);
+}
+.comparison section + section {
+  --tone: #ff8c76;
+}
+.comparison section :deep(.status) {
+  color: var(--tone);
+  border: 1px solid;
+  padding: 2px 6px;
+  transform: skew(-10deg);
 }
 .comparison :deep(.member-header) {
   padding-top: 0;

@@ -91,7 +91,7 @@ onKeyStroke('Escape', event => {
       v-if="open"
       :id="panelId"
       aria-label="预载详情"
-      class="absolute left-0 top-full z-10 mt-2 max-h-[65dvh] w-80 max-w-[calc(100vw-5rem)] overflow-y-auto rounded-xl border border-slate-600 bg-slate-900 text-sm font-normal leading-5 text-slate-100 shadow-xl"
+      class="absolute left-0 top-full z-10 mt-2 max-h-[65dvh] w-80 max-w-[calc(100vw-5rem)] seer-scroll overflow-y-auto rounded-xl border border-slate-600 bg-slate-900 text-sm font-normal leading-5 text-slate-100 shadow-xl"
     >
       <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
         <h2 class="text-sm font-semibold">预载详情</h2>
