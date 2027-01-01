@@ -138,7 +138,7 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
             scaleY: String(placement?.scale ?? 1.1),
             preview: typeof timeline === 'string' ? timeline : '',
           },
-          ...(canvas && { preferredRenderer: 'canvas' }),
+          preferredRenderer: canvas ? 'canvas' : 'webgl',
           allowScriptAccess: true,
           autoplay: 'on',
           unmuteOverlay: 'hidden',
