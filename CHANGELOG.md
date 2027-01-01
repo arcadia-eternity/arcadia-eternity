@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.21.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.2...arcadia-eternity-v7.21.3) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** 修复远征竖屏战后捕捉时胶囊栏不可见的问题 ([96c4dae](https://github.com/arcadia-eternity/arcadia-eternity/commit/96c4daea81b9c75e1e14c4a5d8c54093970920b2))
+
 ## [7.21.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.1...arcadia-eternity-v7.21.2) (2027-01-01)
 
 
