@@ -16,6 +16,8 @@
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
+        // seer-ui.html imports the independent UI preview directly.
+        "src/SeerUiPreview.vue",
         "src/features/expedition/toy.ts",
         "electron/*preload.cjs",
         "scripts/*.mjs",

@@ -34,7 +34,7 @@ onLongPress(
   () => {
     if (!isMobile()) return
     emit('menu', new MouseEvent('contextmenu', { clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 }))
-    navigator.vibrate?.(50)
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(50)
   },
   { delay: 600 },
 )

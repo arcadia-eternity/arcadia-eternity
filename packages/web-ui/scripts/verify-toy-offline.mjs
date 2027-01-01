@@ -114,7 +114,7 @@ try {
   await page.getByRole('button', { name: /继续远征/ }).click()
   await expect(skill).toBeEnabled({ timeout: 30000 })
   await insidePhone('.battle-shell')
-  await insidePhone('.dock-fullscreen')
+  await insidePhone('.battle-portrait button[aria-label="进入全屏"]')
   assert.deepEqual(errors, [])
   console.log('Offline Toy ZIP: battle, audio, resume OK;', Object.keys(index).length, 'media;', zip.length, 'bytes')
 } finally {
