@@ -460,7 +460,7 @@ test(
         const skillName = observations[serverIndex].skillName
         const skill = page =>
           page.locator('button[data-skill-base-id="example-slow:strike"]').filter({ hasText: skillName })
-        const result = page => page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true }))
+        const result = page => page.locator('.battle-result').getByRole('img', { name: /^战斗(?:胜利|失败)$/ })
         await Promise.all(
           pages.map(async page => {
             await expect(page).toHaveURL(/\/battle\?.*privateRoom=true/, { timeout: 30000 })
@@ -591,8 +591,8 @@ test(
           await playTurn()
         }
         for (const page of pages) await expect(result(page)).toBeVisible({ timeout: 30000 })
-        const results = await Promise.all(pages.map(page => result(page).innerText()))
-        assert.deepEqual(results.toSorted(), ['失败...', '胜利！'].toSorted())
+        const results = await Promise.all(pages.map(page => result(page).getAttribute('alt')))
+        assert.deepEqual(results.toSorted(), ['战斗失败', '战斗胜利'].toSorted())
         audit.battleResults.push({ turns, results })
         await host.screenshot({ path: join(evidence, `server-${serverIndex + 1}-battle-result.png`), fullPage: true })
         if (swf) {

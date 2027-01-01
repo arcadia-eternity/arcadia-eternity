@@ -83,7 +83,7 @@ async function attackUntilResult(page: Page) {
     await expect(page.locator(`[data-skill-base-id="${id}"]`)).toBeDisabled()
   }
   await expect(result).toBeVisible()
-  await expect(result.getByRole('heading')).toHaveText(/胜利！|失败\.\.\.|平局/)
+  await expect(result.getByRole('heading')).toHaveAccessibleName(/^(战斗胜利|战斗失败|平局)$/)
   expect(turns).toBeGreaterThan(0)
   return turns
 }

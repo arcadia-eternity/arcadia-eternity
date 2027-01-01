@@ -150,8 +150,7 @@ test('clean production clients synchronize custom content, form teams, play a tu
         .toBe(1)
     await host.screenshot({ path: testInfo.outputPath('custom-battle-start.png'), fullPage: true })
     const skill = (page: Page) => page.locator('button').filter({ hasText: '同步冲击' }).first()
-    const ended = (page: Page) =>
-      page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true }))
+    const ended = (page: Page) => page.locator('.battle-result').getByRole('img', { name: /^战斗(?:胜利|失败)$/ })
     const attackLogs = host.getByText(/展示精灵 使用 同步冲击/)
     let turns = 0
     const playTurn = async () => {
@@ -175,10 +174,7 @@ test('clean production clients synchronize custom content, form teams, play a tu
       if (await ended(host).isVisible()) break
       await playTurn()
     }
-    for (const page of pages)
-      await expect(
-        page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true })),
-      ).toBeVisible({ timeout: 30_000 })
+    for (const page of pages) await expect(ended(page)).toBeVisible({ timeout: 30_000 })
     await host.screenshot({ path: testInfo.outputPath('custom-battle-result.png'), fullPage: true })
     await expectProductionRequests(root, origin, requests)
     expect(requests.some(url => url.includes('not-fetched.swf'))).toBe(false)
@@ -199,7 +195,7 @@ test('clean production clients synchronize custom content, form teams, play a tu
           turns,
           mediaRequests: mediaHeaders.length,
           totalRequests: requests.length,
-          naturalResult: await ended(host).textContent(),
+          naturalResult: await ended(host).getAttribute('alt'),
         },
         null,
         2,

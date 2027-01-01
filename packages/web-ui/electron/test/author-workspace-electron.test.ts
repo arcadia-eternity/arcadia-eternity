@@ -262,7 +262,7 @@ test(
       await page.getByRole('button', { name: '调试试玩', exact: true }).click()
       preview = await endedPreview
       await preview.getByRole('button', { name: '继续当前对局', exact: true }).click()
-      await expect(preview.locator('.battle-result')).toContainText('胜利！')
+      await expect(preview.locator('.battle-result').getByRole('heading')).toHaveAccessibleName('战斗胜利')
       await preview.locator('.preview-header').getByRole('button', { name: '调整队伍', exact: true }).click()
       await preview.getByRole('button', { name: '编辑对方队伍', exact: true }).click()
       await preview.getByLabel('精灵名称', { exact: true }).fill('测试对手')
