@@ -1,5 +1,7 @@
 import { Category } from '@arcadia-eternity/const'
 import { standardRewards, type Run } from '@arcadia-eternity/expedition'
+import i18next from 'i18next'
+import I18NextVue from 'i18next-vue'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import CaptureDock from '../CaptureDock.vue'
@@ -30,11 +32,11 @@ function prepare(initialMove?: string, modifiers: Run['modifiers'] = { relics: {
   Object.assign(team[0], { ability: 'water', emblem: 'wave' })
   return mount(JourneyTeam, {
     global: {
+      plugins: [[I18NextVue, { i18next }]],
       stubs: {
         ExpeditionSelection: { template: '<div><slot/></div>' },
         MarkIcon: true,
-        Tooltip: { template: '<div><slot name="trigger" /></div>' },
-        ContentDescription: { props: ['fallback'], template: '<div>{{ fallback }}</div>' },
+        SeerTooltip: { template: '<div><slot name="trigger" /></div>' },
         ExpeditionSkill: true,
         ExpeditionMemberHeader: true,
         PartnerArt: true,
@@ -91,8 +93,7 @@ describe('journey team', () => {
     }
   })
   it('shows both effects inline and clears them when switching to a member without marks', async () => {
-    const i18n = (await import('i18next')).default
-    const translate = vi.spyOn(i18n, 't').mockImplementation((...args) => String(args[0]))
+    const translate = vi.spyOn(i18next, 't').mockImplementation((...args) => String(args[0]))
     try {
       const wrapper = prepare()
       const traits = wrapper.get('.profile .traits')

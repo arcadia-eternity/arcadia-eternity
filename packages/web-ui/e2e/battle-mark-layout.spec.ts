@@ -117,7 +117,8 @@ test('singles keep six mirrored slots per row in landscape and fold dense marks 
     )
     await marks.locator('summary').click()
     await expect(marks.locator('details .battle-mark__trigger')).toHaveCount(33)
-    await expect(marks.locator('details > div')).toBeInViewport({ ratio: 1 })
+    // Chromium rounds the intersection ratio for a transformed HUD to just below 1.
+    await expect(marks.locator('details > div')).toBeInViewport({ ratio: 0.999999 })
     await marks.locator('summary').click()
   }
 })
@@ -203,7 +204,10 @@ test.describe('doubles', () => {
           const portraitButton = fighter.getByRole('button', { name: / 属性$/ })
           await portraitButton.tap()
           await expect(panel).toHaveCount(0)
-          await expect(detail).toContainText((await portraitButton.getAttribute('aria-label'))!)
+          const stats = portrait ? page.getByRole('dialog', { name: '精灵属性' }) : detail
+          await expect(stats).toContainText(await fighter.locator('.name').innerText())
+          await expect(stats.getByRole('heading', { name: '属性' })).toBeVisible()
+          if (portrait) await stats.getByRole('button', { name: '关闭详情' }).tap()
         }
       }
     }

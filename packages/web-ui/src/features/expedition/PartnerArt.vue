@@ -16,3 +16,20 @@ const { url, error } = useMediaImage(() => src.value)
     <PetIcon v-else-if="error" :id="row?.num" :species="row" />
   </div>
 </template>
+
+<style scoped>
+.partner-art {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+  pointer-events: none;
+}
+.partner-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+  filter: drop-shadow(0 14px 9px #06132e66);
+}
+</style>

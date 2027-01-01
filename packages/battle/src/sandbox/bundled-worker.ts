@@ -1,4 +1,5 @@
 import type { HostCatalogExtension } from './content'
+import { browserWorkerOptions } from './contracts'
 import { expose } from 'comlink'
 import { setGlobalLogger } from '../engine/logger'
 import type { BundledEffects } from './native-factories'
@@ -11,5 +12,5 @@ export function exposeBundledBattleWorker(bundle: BundledEffects) {
 
 export function exposeHostWorker(options: { bundle?: BundledEffects; extension?: HostCatalogExtension }) {
   setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
-  expose(new SandboxBattleWorkerRuntime(options))
+  expose(new SandboxBattleWorkerRuntime({ ...browserWorkerOptions, ...options }))
 }

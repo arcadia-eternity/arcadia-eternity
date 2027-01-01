@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 158 85" preserveAspectRatio="none">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 1.0, 1.0)">
+    <use height="85.0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" width="158.0" xlink:href="#shape0"/>
+    <use height="84.0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" width="157.0" xlink:href="#shape1"/>
+  </g>
+  <defs>
+    <g id="shape0">
+      <rect x="-2" y="-2" width="162" height="89" fill="url(#gradient0)" />
+    </g>
+    <linearGradient gradientTransform="matrix(0.0, -0.0479, 0.094, -1.0E-4, 76.95, 41.7)" gradientUnits="userSpaceOnUse" id="gradient0" spreadMethod="pad" x1="-819.2" x2="819.2">
+      <stop offset="0.0" stop-color="#28677a"/>
+      <stop offset="1.0" stop-color="#0e1525"/>
+    </linearGradient>
+    <g id="shape1">
+      <path d="M58.0 51.5 L148.0 51.5 M58.0 30.0 L148.0 30.0" fill="none" stroke="url(#gradient1)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.0"/>
+      <path d="M31.0 0.0 L31.0 33.0 156.0 33.0 M0.0 33.0 L31.0 33.0 31.0 83.0" fill="none" stroke="#b9ebeb" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.14901961" stroke-width="1.0"/>
+    </g>
+    <linearGradient gradientTransform="matrix(0.0562, 0.0, 0.0, 0.0143, 102.95, 40.75)" gradientUnits="userSpaceOnUse" id="gradient1" spreadMethod="pad" x1="-819.2" x2="819.2">
+      <stop offset="0.011764705882352941" stop-color="#00ebf5" stop-opacity="0.0"/>
+      <stop offset="0.5098039215686274" stop-color="#00ebf5"/>
+      <stop offset="1.0" stop-color="#00ebf5" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+</svg>

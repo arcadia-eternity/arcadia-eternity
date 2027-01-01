@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import SeerDigits from '@/components/SeerDigits.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed } from 'vue'
-import { Coin, Present } from '@element-plus/icons-vue'
+import { Present } from '@element-plus/icons-vue'
 import {
   journey,
   marketWindow,
@@ -61,11 +62,11 @@ function changeRoad(next: Journey) {
 }
 </script>
 <template>
-  <section class="exp-interlude" :inert="busy">
+  <section class="exp-interlude seer-scroll" :inert="busy">
     <ArenaDesk v-if="run.arena" :run="run" :busy="busy" @choose="chooseArena" />
     <div v-else-if="showRoad" class="road-tools">
-      <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
-      <span v-for="effect in effects" :key="effect.id" class="modifier">
+      <button class="pause-expedition seer-btn seer-btn--clear" @click="emit('pause')">返回营地</button><GameSettings />
+      <span v-for="effect in effects" :key="effect.id" class="modifier seer-inset">
         <ItemIcon :icon="rewardIcon(effect.icon)" />
         <span>
           <strong>{{ modifierTitle(effect) }}</strong>
@@ -75,10 +76,10 @@ function changeRoad(next: Journey) {
     </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
       <MarketDock v-if="market && marketOpen" :content="content" :market="market" @change="finishMarketOrRecall" />
-      <div v-else-if="run.wins" class="exp-dock settled-supply">
+      <div v-else-if="run.wins" class="exp-dock settled-supply seer-window seer-window--metal seer-scroll">
         <header>
           <h2><Present />战后补给</h2>
-          <strong><Coin />{{ run.coins }} 赛尔豆</strong>
+          <strong class="seer-currency seer-counter"><SeerDigits tone="gold" :value="run.coins" /> 赛尔豆</strong>
           <VictoryNews :run="run" :content="content" omit-moves />
         </header>
       </div>
@@ -120,8 +121,7 @@ function changeRoad(next: Journey) {
   align-items: center;
   gap: 0.4em;
   padding: 0.2em 0.65em 0.2em 0.35em;
-  border-radius: 8px;
-  background: #091c36ed;
+  border-color: #20556a;
   color: var(--battle-gold);
   font-size: 0.9em;
 }
@@ -135,15 +135,18 @@ function changeRoad(next: Journey) {
 }
 
 .exp-interlude {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font-size: clamp(15px, 1.35cqw, 21px);
   line-height: 1.4;
   z-index: 5;
   box-sizing: border-box;
-  padding: clamp(12px, 3cqw, 48px);
+  padding: clamp(10px, 2cqw, 34px);
   overflow: auto;
   background: linear-gradient(180deg, #06132085, #06132030 62%, #06132055);
-  --interlude-panel: #0b1b2ba6;
-  --interlude-line: #d7ebff55;
 }
 .interlude-layout {
   display: grid;
@@ -158,7 +161,11 @@ function changeRoad(next: Journey) {
 .interlude-layout.merchant-open {
   grid-template-columns: minmax(0, 1fr);
 }
-.interlude-layout :deep(.itinerary) {
+.interlude-layout > .exp-dock {
+  height: 100%;
+  max-height: 100%;
+}
+.interlude-layout > .itinerary {
   grid-column: 2;
 }
 .settled-supply {
@@ -176,26 +183,6 @@ function changeRoad(next: Journey) {
   width: 1em;
   height: 1em;
 }
-.exp-interlude :deep(.exp-dock) {
-  flex: none;
-  height: 100%;
-  max-height: 100%;
-  overflow: auto;
-  min-width: 0;
-  min-height: 0;
-  gap: clamp(10px, 1.5cqh, 18px);
-  padding: clamp(12px, 2cqw, 28px);
-  background: var(--interlude-panel);
-  border: 1px solid var(--interlude-line);
-  border-radius: 18px;
-  box-shadow: 0 12px 36px #0003;
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
-}
-.exp-interlude :deep(.recall-dock) {
-  height: auto;
-  max-height: none;
-}
 @supports not (container-type: size) {
   @media (max-width: 779px) {
     .exp-interlude {
@@ -209,20 +196,17 @@ function changeRoad(next: Journey) {
       flex: none;
       gap: 12px;
     }
-    .interlude-layout :deep(.exp-dock) {
+    .interlude-layout > .exp-dock {
       padding: 12px;
     }
-    .interlude-layout :deep(.itinerary) {
+    .interlude-layout > .itinerary {
       grid-column: 1;
       height: auto;
       overflow: visible;
     }
-    .interlude-layout :deep(.itinerary-body) {
-      overflow: visible;
-      overscroll-behavior: auto;
-    }
-    .interlude-layout :deep(.market) {
-      height: min(70vh, 620px);
+    .interlude-layout > .market {
+      height: auto;
+      max-height: min(70vh, 620px);
     }
   }
 }
@@ -233,43 +217,14 @@ function changeRoad(next: Journey) {
     height: auto;
     flex: none;
   }
-  .interlude-layout :deep(.itinerary) {
+  .interlude-layout > .itinerary {
     grid-column: 1;
     height: auto;
     overflow: visible;
   }
-  /* The stacked layout scrolls as a single page, including the party and notices. */
-  .interlude-layout :deep(.itinerary-body) {
-    overflow: visible;
-    overscroll-behavior: auto;
-  }
-  .interlude-layout :deep(.market) {
-    height: min(70cqh, 620px);
-  }
-}
-.exp-interlude :deep(.exp-dock header) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.exp-interlude :deep(.exp-dock header h2) {
-  font-size: 1.38em;
-}
-.exp-interlude :deep(.exp-dock header button) {
-  padding-inline: 14px;
-}
-.exp-interlude :deep(.exp-dock footer) {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-@container (width < 650px) {
-  .exp-interlude :deep(.exp-dock header h2) {
-    font-size: 1.13em;
-  }
-  .exp-interlude :deep(.exp-dock header button) {
-    padding-inline: 8px;
+  .interlude-layout > .market {
+    height: auto;
+    max-height: min(70cqh, 620px);
   }
 }
 </style>

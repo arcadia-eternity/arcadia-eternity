@@ -57,9 +57,9 @@ export default defineConfig({
         {
           command: withDependencies(
             'pnpm --filter @arcadia-eternity/web-ui run build:deps',
-            `VITE_BACKEND_ORIGIN=http://${loopbackHost}:${onlineServerPort}${
+            `pnpm exec cross-env VITE_BACKEND_ORIGIN=http://${loopbackHost}:${onlineServerPort}${
               onlineP2PTransport ? ` VITE_P2P_TRANSPORT=${onlineP2PTransport}` : ''
-            } pnpm --filter @arcadia-eternity/web-ui exec vite --host ${loopbackHost} --port ${webPort} --strictPort`,
+            } pnpm --filter @arcadia-eternity/web-ui exec vite --bypass-lock --host ${loopbackHost} --port ${webPort} --strictPort`,
           ),
           url: webOrigin,
           reuseExistingServer: !process.env.CI,

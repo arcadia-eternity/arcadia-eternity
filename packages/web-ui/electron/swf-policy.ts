@@ -82,12 +82,15 @@ export function validCommand(x: unknown): x is SwfCommand {
     if (x.type === 'resolution') return true
   }
   if (x.type === 'load') {
-    const bytes = x.bytes as Partial<Record<'container' | 'movie' | 'timeline', unknown>> | undefined
+    const bytes = x.bytes as Partial<Record<'container' | 'movie' | 'timeline' | 'moviePlacement', unknown>> | undefined
     if (!validBytes(bytes?.container) || !validBytes(bytes?.movie)) return false
     const timeline = bytes.timeline
-    if (timeline !== undefined && timeline !== 'team' && timeline !== 'asset') {
-      if (!timeline || typeof timeline !== 'object') return false
-      const { x, y, scale } = timeline as Record<string, unknown>
+    if (timeline !== undefined && bytes.moviePlacement !== undefined) return false
+    const placement =
+      timeline === 'team' || timeline === 'asset' ? undefined : timeline === undefined ? bytes.moviePlacement : timeline
+    if (placement !== undefined) {
+      if (!placement || typeof placement !== 'object') return false
+      const { x, y, scale } = placement as Record<string, unknown>
       if (![x, y, scale].every(Number.isFinite) || typeof scale !== 'number' || scale <= 0) return false
     }
     return x.runtime === undefined || validSwfRuntime(x.runtime)

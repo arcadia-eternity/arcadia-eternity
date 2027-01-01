@@ -2,11 +2,10 @@
 import type { FusionOption, Member, Run } from '@arcadia-eternity/expedition'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import { provide, toRef } from 'vue'
-import { bagRun } from './labels'
+import { bagRun, natureName } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
 const props = defineProps<{
@@ -25,23 +24,31 @@ const emit = defineEmits<{ select: [id: string] }>()
 </script>
 <template>
   <div class="squad" :class="{ locked }">
-    <aside class="profile">
-      <div class="identity">
-        <ExpeditionMemberHeader :member="member" :status="status" :fusion="!!fusion" />
-        <PartnerArt :key="member.species" :species="member.species" />
-        <span>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</span>
-        <slot name="profile" />
+    <aside class="profile seer-display">
+      <div class="dossier seer-scroll">
+        <div class="identity">
+          <ExpeditionMemberHeader :member="member" :status="status" :fusion="!!fusion" />
+          <div class="habitat seer-pedestal">
+            <div class="seer-radar" aria-hidden="true"></div>
+            <PartnerArt :key="member.species" :species="member.species" />
+          </div>
+          <span class="nature"
+            >性格　<b>{{ natureName(member.nature, data) }}</b></span
+          >
+          <slot name="profile" />
+        </div>
+        <ExpeditionTraits
+          :fusion="fusion"
+          :abilities="member.ability ? [member.ability] : []"
+          :emblems="member.emblem ? [member.emblem] : []"
+        />
       </div>
-      <ExpeditionTraits
-        :fusion="fusion"
-        :abilities="member.ability ? [member.ability] : []"
-        :emblems="member.emblem ? [member.emblem] : []"
-      />
     </aside>
-    <div class="sheet">
+    <div class="sheet seer-scroll">
       <slot />
     </div>
     <ExpeditionParty
+      compact
       :run="run"
       :team="team"
       :doubles="doubles"
@@ -55,208 +62,149 @@ const emit = defineEmits<{ select: [id: string] }>()
 <style scoped>
 .squad {
   display: grid;
-  gap: 1rem;
-  min-width: 0;
-  max-width: 80rem;
-  margin: auto;
-  grid-template-columns: minmax(15rem, 31%) minmax(0, 1fr);
+  grid-template-columns: minmax(15rem, 30%) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
+  gap: 10px clamp(12px, 2vw, 30px);
+}
+.profile {
+  min-height: 0;
+  padding: 7px 4px;
+}
+.dossier,
+.sheet {
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: clamp(8px, 1.1vw, 16px);
+}
+.identity {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.identity :deep(.portrait) {
+  display: none;
+}
+.identity :deep(.member-header) {
+  padding: 4px 0;
+}
+.identity :deep(:is(.facts, .name, .exp)) {
+  justify-content: center;
+}
+.habitat {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 31vh);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #27eaffaa;
+}
+.habitat .seer-radar {
+  width: 94%;
+  left: 3%;
+  position: absolute;
+  top: 0;
+}
+.partner-art {
+  position: absolute;
+  inset: 7% 9% 10%;
+  z-index: 2;
+}
+.nature {
+  color: var(--seer-light);
+}
+.nature b {
+  color: #ffed8a;
+  font-weight: normal;
+}
+.traits {
+  overflow-wrap: anywhere;
+  margin-top: 10px;
 }
 .squad > .party-strip {
   grid-column: 1/-1;
-  position: static;
-  justify-content: safe center;
-  padding: 0.65rem 0;
-  border-top: 1px solid #34536e;
+  border-top: 1px solid #24788d;
+  padding: 8px 3px 2px;
 }
-.squad > .party-strip :deep(button) {
-  flex: 1 0 auto;
-  max-width: 16rem;
-  justify-content: center;
+.squad .party-strip :deep(button) {
+  max-width: 14rem;
 }
-.squad > .party-strip :deep(button[aria-pressed='true']) {
-  box-shadow: inset 0 -3px #54ebff;
-}
-.profile,
-.sheet {
-  overflow: auto;
-  min-width: 0;
-}
-.profile {
-  padding: 0.75rem;
-  background: #132e48;
-  border-radius: 1rem;
-}
-.profile .identity :slotted(button) {
-  margin: 0;
-  width: 100%;
-}
-.profile .partner-art {
-  width: 100%;
-  height: clamp(8rem, 36vh, 23rem);
-  background: radial-gradient(ellipse, #34749b, transparent 70%);
-}
-.sheet {
-  padding: 4px;
-}
-.identity {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-@media (width >= 730px) {
-  .profile {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .profile .identity {
-    display: contents;
-  }
-  .identity > * {
-    align-self: center;
-  }
-  .profile .traits,
-  .identity > :not(.partner-art) {
-    flex-shrink: 0;
-  }
-  .profile .partner-art {
-    min-height: 6rem;
-  }
+.squad .party-strip :deep(button[aria-pressed='true']) {
+  border-color: var(--seer-light);
+  box-shadow:
+    inset 0 0 15px #18edff6b,
+    0 0 4px #20d9eb88;
 }
 @media (width < 730px) {
   .squad {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
+    display: flex;
+    flex-direction: column;
     height: auto;
     min-height: 100%;
+    gap: 9px;
   }
-  .squad > .party-strip {
-    position: sticky;
-    bottom: -1rem;
-    top: auto;
-  }
-  .profile .identity {
-    display: grid;
-    grid-template-columns: minmax(0, 34%) 1fr;
-    gap: 0.4rem 0.75rem;
-  }
-  .profile .partner-art {
-    grid-column: 1;
-    grid-row: 1/4;
-    height: 8rem;
-  }
-  .profile :deep(.portrait) {
-    display: none;
-  }
-  .profile :deep(.member-header) {
-    padding: 0;
-  }
-  .profile .identity :slotted(button) {
-    width: fit-content;
-    padding: 0.35rem 0.7rem;
-  }
-  .profile .traits {
-    margin: 0.65rem 0 0;
-  }
-  .squad {
-    gap: 0.6rem;
-  }
-  .sheet,
-  .profile {
+  .dossier,
+  .sheet {
+    height: auto;
+    padding: 0 5px;
     overflow: visible;
   }
+  .identity {
+    grid-template-columns: 32% 1fr;
+    gap: 3px 8px;
+  }
+  .habitat {
+    grid-row: 1/4;
+  }
+  .identity :deep(.member-header) {
+    font-size: 13px;
+  }
+  .traits {
+    margin-top: 6px;
+  }
   .sheet {
-    padding: 0;
+    flex: 1;
   }
-  .squad > .party-strip :deep(button) {
-    flex-direction: column;
-    flex-basis: 6rem;
-    padding: 0.25rem;
-    font-size: 0.8rem;
-    gap: 0.12rem;
+  .squad:not(.locked) > .party-strip {
+    position: sticky;
+    bottom: -6px;
+    z-index: 3;
+    background: #041323;
+    padding-bottom: 6px;
   }
-  .squad > .party-strip :deep(b),
-  .squad > .party-strip :deep(small) {
-    justify-content: center;
-    white-space: nowrap;
+}
+@media (width >= 980px) and (height >= 620px) {
+  .squad > .party-strip:not(:has(button:nth-child(5))) :deep(button) {
+    flex-direction: row;
+    gap: 12px;
+    padding: 8px 12px;
   }
-  .squad > .party-strip :deep(b svg) {
+  .squad .party-strip :deep(.party-avatar) {
+    width: 52px;
+    height: 52px;
+  }
+}
+@media (width < 980px), (height < 620px) {
+  .squad > .party-strip {
+    gap: 5px;
+  }
+  .squad .party-strip :deep(button) {
+    flex: 1 1 0;
+    padding-block: 3px;
+    gap: 2px;
+  }
+  .squad .party-strip :deep(.party-avatar) {
+    width: 35px;
+    height: 35px;
+  }
+  .squad .party-strip :deep(small) {
     display: none;
   }
-}
-
-@media (width >= 730px) {
-  .squad > .party-strip :deep(.party-avatar) {
-    width: 4rem;
-    height: 4rem;
-  }
-  .squad > .party-strip :deep(button) {
-    gap: 0.8rem;
-    background: linear-gradient(#244d70, #112e49);
-    border-radius: 0.85rem;
-  }
-  .squad > .party-strip :deep(button[aria-pressed='true']) {
-    background: linear-gradient(#277794, #12435b);
-    border-color: #84edff;
-  }
-}
-.squad > .party-strip:has(button:nth-child(4)) :deep(button) {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-inline: 0.15rem;
-}
-@media (width < 1320px) {
-  .squad > .party-strip:has(button:nth-child(4)) :deep(button) {
-    flex-direction: column;
-    gap: 0.2rem;
-    font-size: 0.85rem;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(b),
-  .squad > .party-strip:has(button:nth-child(4)) :deep(small) {
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-}
-@media (width < 850px) {
-  .squad > .party-strip:has(button:nth-child(4)) {
-    gap: 0.2rem;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(button) {
-    position: relative;
-    padding: 0.35rem 0;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(button > span:last-child) {
-    width: 90%;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(b),
-  .squad > .party-strip:has(button:nth-child(4)) :deep(small) {
+  .squad .party-strip:has(button:nth-child(4)) :deep(b) {
     font-size: 0;
-    gap: 0;
-    height: 0;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(small > *) {
-    display: none;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(b svg) {
-    display: block;
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 1rem;
-    color: #ffe371;
-    background: #0b233e;
-    border-radius: 3px;
-  }
-  .squad > .party-strip:has(button:nth-child(4)) :deep(.party-avatar) {
-    width: 40px;
-    height: 40px;
-  }
-}
-@media (width<730px) {
-  .squad.locked > .party-strip {
-    position: static;
   }
 }
 </style>

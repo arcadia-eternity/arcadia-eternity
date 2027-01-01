@@ -3,10 +3,8 @@ import { type BattleMessageType } from '@arcadia-eternity/const'
 
 interface FormattedBattleMessage {
   type: BattleMessageType
-  icon: string
   summary?: string
   content: string
-  timestamp: string
 }
 
 defineProps<{

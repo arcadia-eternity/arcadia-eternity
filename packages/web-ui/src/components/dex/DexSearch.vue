@@ -1,7 +1,7 @@
 <template>
   <div class="mb-4 flex flex-wrap items-center gap-2">
     <ElInput
-      class="flex-1"
+      class="seer-textbox flex-1"
       style="min-width: min(100%, 14rem)"
       :model-value="searchQuery"
       clearable
@@ -11,6 +11,7 @@
       @update:model-value="emit('update:searchQuery', $event)"
     />
     <ElSelect
+      v-bind="seerSelect"
       v-if="activeTab !== 'marks'"
       style="width: 10rem"
       filterable
@@ -25,6 +26,7 @@
       <ElOption v-for="element in elementOptions" :key="element" :value="element" :label="getElementName(element)" />
     </ElSelect>
     <ElSelect
+      v-bind="seerSelect"
       v-if="activeTab === 'skills'"
       style="width: 10rem"
       :model-value="selectedCategory"
@@ -42,11 +44,12 @@
         :label="getCategoryName(category)"
       />
     </ElSelect>
-    <ElButton v-if="hasActiveFilters" @click="clearFilters">清除筛选</ElButton>
+    <button class="seer-btn" type="button" v-if="hasActiveFilters" @click="clearFilters">清除筛选</button>
   </div>
 </template>
 <script setup lang="ts">
-import { ElInput, ElButton, ElSelect, ElOption } from 'element-plus'
+import { seerSelect } from '@/components/seerSelect'
+import { ElInput, ElSelect, ElOption } from 'element-plus'
 import { gameplayName } from '@/i18n/environment'
 import { computed } from 'vue'
 import { useTranslation } from 'i18next-vue'

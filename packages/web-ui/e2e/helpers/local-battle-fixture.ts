@@ -16,9 +16,9 @@ function fixtureImage(path: string) {
 }
 
 const background = fixtureImage('../../public/favicon.png')
-const portrait = fixtureImage('../../src/assets/logo.png')
-const damage = fixtureImage('../../src/assets/images/ko.png')
-const lastDigit = fixtureImage('../../src/assets/images/climax_effect/91.png')
+const portrait = fixtureImage('../../tests/fixtures/logo.png')
+const damage = fixtureImage('../../tests/fixtures/ko.png')
+const lastDigit = fixtureImage('../../src/assets/battle/effects/climax/91.png')
 const cdnMedia = /^https:\/\/seer2-resource\.yuuinih\.com\/.+\.(?:png|mp3)$/
 const portraitUrl = /^https:\/\/seer2-resource\.yuuinih\.com\/png\/pet\/[^/]+\.png$/
 

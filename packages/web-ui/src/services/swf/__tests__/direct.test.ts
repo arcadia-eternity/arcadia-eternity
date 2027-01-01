@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function fixture() {
+function fixture(preferCanvas = true) {
   vi.stubGlobal('Blob', Blob)
   const load = vi.fn(async (_: { parameters: { instanceId: string } }) => {})
   const api = { load, suspend: vi.fn(), resume: vi.fn() }
@@ -29,7 +29,7 @@ function fixture() {
     clearEffect: vi.fn(),
   })
   const install = vi.spyOn(runtime, 'loadBundledRuffle').mockResolvedValue({ createPlayer: () => player })
-  vi.spyOn(adapter, 'prefersCanvas').mockReturnValue(true)
+  vi.spyOn(adapter, 'prefersCanvas').mockReturnValue(preferCanvas)
   const urls = {
     createObjectURL: vi.fn().mockReturnValueOnce('blob:movie').mockReturnValueOnce('blob:vfx'),
     revokeObjectURL: vi.fn(),
@@ -52,8 +52,18 @@ function fixture() {
         },
       }),
     )
-  return { system, player, layer, urls, install, send, events }
+  return { system, player, layer, urls, install, send, events, load }
 }
+
+it.each([
+  [false, 'webgl'],
+  [true, 'canvas'],
+] as const)('loads the bundled player with preferCanvas=%s using %s', async (preferCanvas, preferredRenderer) => {
+  const { system, load } = fixture(preferCanvas)
+  await system.load(bytes)
+  expect(load).toHaveBeenCalledWith(expect.objectContaining({ preferredRenderer, wmode: 'transparent' }))
+  system.dispose()
+})
 
 it('isolates unknown bytes and rejects an altered container before loading any trusted player', async () => {
   const { system, install } = fixture()

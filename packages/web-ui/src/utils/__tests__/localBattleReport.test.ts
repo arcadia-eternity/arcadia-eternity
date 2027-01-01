@@ -146,7 +146,7 @@ it('requires confirmation to clear damaged reports and restores both local file 
     await input.trigger('change')
     await flushPromises()
     expect(page.get('.report-card').text()).toContain('录像new')
-    expect(page.get('.stats-section').text()).toContain('2%')
+    expect(page.get('label[for="report-count"]').text()).toContain('2%')
   } finally {
     page.unmount()
   }

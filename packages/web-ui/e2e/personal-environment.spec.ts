@@ -239,8 +239,7 @@ test('unpublished personal environment stays on two consenting clients through a
       await expect(page.getByTestId('room-environment')).toContainText('@arcadia-example/slow')
       await formCustomTeam(page)
     }
-    const ended = (page: Page) =>
-      page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true }))
+    const ended = (page: Page) => page.locator('.battle-result').getByRole('img', { name: /^战斗(?:胜利|失败)$/ })
     const skill = (page: Page) => page.locator('button').filter({ hasText: '私人冲击' }).first()
     const playBattle = async (round: number) => {
       const firstSceneFailure = unavailableScenes.length
@@ -285,8 +284,8 @@ test('unpublished personal environment stays on two consenting clients through a
         const page = failure.client === 'host' ? host : guest
         await expect(page.getByRole('status').filter({ hasText: '战斗场景' })).toContainText('简化显示')
       }
-      const outcomes = await Promise.all(pages.map(page => ended(page).textContent()))
-      expect(outcomes.sort()).toEqual(['失败...', '胜利！'].sort())
+      const outcomes = await Promise.all(pages.map(page => ended(page).getAttribute('alt')))
+      expect(outcomes.sort()).toEqual(['战斗失败', '战斗胜利'].sort())
       await host.screenshot({ path: testInfo.outputPath(`battle-${round}-result.png`), fullPage: true })
       console.log('Natural battle result', round, outcomes)
       return { turns, outcomes }

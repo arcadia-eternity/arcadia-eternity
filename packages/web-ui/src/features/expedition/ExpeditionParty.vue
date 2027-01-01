@@ -4,10 +4,9 @@ import { effectiveElements } from '@arcadia-eternity/const'
 import { activePair, type Member, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
-import { genderLabels } from './labels'
+import GenderIcon from '@/components/GenderIcon.vue'
 import { memberHpLabel } from './memberHp'
 
 const props = defineProps<{
@@ -34,10 +33,11 @@ function elements(id: string) {
 </script>
 
 <template>
-  <div class="party-strip" :class="{ compact }" role="group" aria-label="当前队伍">
+  <div class="party-strip seer-scroll" :class="{ compact }" role="group" aria-label="当前队伍">
     <button
       v-for="m in members"
       :key="m.id + m.species"
+      :class="{ 'seer-avatar': compact, 'seer-glass exp-action': !compact, lead: compact && openers.includes(m) }"
       :aria-pressed="selected === m.id"
       :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"
@@ -51,17 +51,20 @@ function elements(id: string) {
       />
       <span
         ><b>
-          <Flag v-if="openers.includes(m)" aria-hidden="true" />
-          {{ openers.includes(m) ? '首发 · ' : '' }}{{ m.name }}<small v-if="pair?.includes(m)"> · 合体中</small>
-          <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
-            genderLabels[m.gender].symbol
-          }}</span>
+          <Flag v-if="!compact && openers.includes(m)" aria-hidden="true" />
+          <span v-if="openers.includes(m)" class="lead-tag">首发</span>{{ m.name
+          }}<small v-if="pair?.includes(m)"> · 合体中</small>
+          <GenderIcon :gender="m.gender" />
         </b>
         <small>
-          <template v-for="element in elements(m.species)" :key="element">
-            <ElementIcon :element="element" :size="16" aria-hidden="true" />
-            {{ gameplayName('element', element, data.getElement(element)?.name) }}
-          </template>
+          <ElementIcon
+            v-for="element in elements(m.species)"
+            :key="element"
+            :element="element"
+            :size="16"
+            aria-hidden="true"
+          />
+          <span>LV.{{ m.level }}</span>
           <WarningFilled v-if="!m.hp" class="fainted" aria-hidden="true" />
           <span>{{ memberHpLabel(m, data) }}</span>
         </small>
@@ -84,14 +87,7 @@ function elements(id: string) {
   align-items: center;
   gap: 0.4rem;
   padding: 0.35rem 0.6rem;
-  color: inherit;
-  background: #17324d;
-  border: 1px solid #566f8b;
-  border-radius: 0.5rem;
   text-align: left;
-}
-.party-strip button[aria-pressed='true'] {
-  border-color: #a2d6ff;
 }
 .party-strip meter {
   display: block;
@@ -103,6 +99,11 @@ function elements(id: string) {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+.party-strip small {
+  column-gap: 0.55em;
+  color: #cbfc8d;
+  font-variant-numeric: tabular-nums;
 }
 .party-strip svg {
   width: 1em;
@@ -126,13 +127,42 @@ function elements(id: string) {
   justify-content: safe center;
 }
 .compact button {
-  flex: 1 1 0;
+  flex: 1 0 5.15rem;
   min-width: 0;
   max-width: 13rem;
   flex-direction: column;
   justify-content: center;
   padding: 0.4rem 0.1rem;
-  background: linear-gradient(#244d70, #112e49);
+  position: relative;
+  background: var(--seer-sheen), #030e1d;
+  color: var(--seer-light);
+  border: 1px solid #297686;
+  border-radius: 6px;
+}
+.compact .lead {
+  border-color: #82f6ff;
+  box-shadow: inset 0 0 10px #28cdec66;
+}
+.compact .lead-tag {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  transform: rotate(9deg);
+  font: 14px var(--seer-title);
+  color: #ffdf31;
+  text-shadow:
+    1px 1px 1px #370c00,
+    -1px -1px 1px #370c00;
+  background: #311305d9;
+  padding: 1px 3px;
+}
+.compact .element-icon {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+.compact .element-icon + .element-icon {
+  top: 23px;
 }
 .compact .party-avatar {
   width: clamp(2rem, 12cqw, 4rem);
@@ -141,30 +171,38 @@ function elements(id: string) {
 .compact button > span:last-child {
   width: 94%;
 }
-.compact b,
-.compact small {
+.compact meter {
+  appearance: none;
+  border: 0;
+  background: #102837;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.compact meter::-webkit-meter-bar {
+  border: none;
+  background: #102837;
+}
+.compact meter::-webkit-meter-optimum-value {
+  background: linear-gradient(#b9ff57, #57bf00);
+}
+.compact meter::-moz-meter-bar {
+  background: #83e619;
+}
+.party-strip.compact small,
+.compact b {
   justify-content: center;
   flex-wrap: wrap;
   font-size: 0.8rem;
 }
-@container (width < 750px) {
-  .compact:has(button:nth-child(4)) button {
-    position: relative;
+
+@container (width < 390px) {
+  .party-strip.compact small {
+    font-size: 0.72rem;
   }
-  .compact:has(button:nth-child(4)) :is(b, small) {
-    font-size: 0;
-    height: 0;
-    gap: 0;
-  }
-  .compact:has(button:nth-child(4)) small > * {
-    display: none;
-  }
-  .compact:has(button:nth-child(4)) b svg {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 1rem;
-    color: #ffe371;
+  .compact .lead-tag {
+    font-size: 11px;
   }
 }
 </style>

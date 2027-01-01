@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import Tooltip from '../Tooltip.vue'
+import Tooltip from '../../SeerTooltip.vue'
 import { battleTooltipsDisabledKey } from '@/symbol/battleTooltip'
 
 vi.stubGlobal(

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowReactive, watch } from 'vue'
 import BattleLogEntry from './BattleLogEntry.vue'
-import BattleFrame from './BattleFrame.vue'
 import BattleGlyph from './BattleGlyph.vue'
 import { BattleMessageType as Message } from '@arcadia-eternity/const'
 import { useBattleLogFormatter, type FormattedBattleMessage } from '@/composition/useBattleLogFormatter'
@@ -94,7 +93,6 @@ watch(
     {{ latest || '等待战斗开始' }}
   </button>
   <section v-else data-testid="battle-log-panel" class="battle-log">
-    <BattleFrame />
     <header class="battle-log__header">
       <span><BattleGlyph name="log" />战斗记录</span>
       <span class="battle-log__count">{{ count }} 条</span>
@@ -108,7 +106,13 @@ watch(
         <BattleGlyph name="expand" />
       </button>
     </header>
-    <div data-testid="battle-log-list" ref="logContainerRef" class="battle-log__list" role="log" aria-label="战斗记录">
+    <div
+      data-testid="battle-log-list"
+      ref="logContainerRef"
+      class="battle-log__list seer-scroll-compact"
+      role="log"
+      aria-label="战斗记录"
+    >
       <p v-if="!count" class="battle-log__empty">等待战斗开始</p>
       <div v-for="(block, index) in blocks" :key="index" v-memo="[block, block.length]">
         <BattleLogEntry v-for="(msg, offset) in block" :key="offset" :message="msg" />
@@ -117,6 +121,23 @@ watch(
   </section>
 </template>
 <style scoped>
+.battle-summary {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e6fbff;
+  border-bottom: 1px solid #25778d;
+  font-size: 13px;
+}
+.battle-summary:before {
+  content: '›';
+  color: #6ff;
+  margin-right: 8px;
+}
 .battle-log {
   position: relative;
   height: 100%;
@@ -165,8 +186,7 @@ watch(
   min-height: 0;
   overflow: auto;
   padding: 0 12px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--battle-line) transparent;
+  --seer-scroll-thumb: var(--battle-line);
 }
 .battle-log__empty {
   color: var(--battle-muted);

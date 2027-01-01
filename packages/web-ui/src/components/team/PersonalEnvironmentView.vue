@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import { seerSelect } from '@/components/seerSelect'
 import { resolveEnvironmentMechanics } from '@arcadia-eternity/const'
 import { Refresh, Loading } from '@element-plus/icons-vue'
 import { createReusableTemplate } from '@vueuse/core'
@@ -390,6 +392,7 @@ function retrySelection() {
     <div class="environment-field" @dblclick.stop>
       <span class="text-xs text-(--el-text-color-regular)">对战环境</span>
       <el-select
+        v-bind="seerSelect"
         size="small"
         aria-label="对战环境"
         :model-value="groupId"
@@ -422,15 +425,15 @@ function retrySelection() {
             <el-text size="small" type="info">{{
               version && !busy && !problem ? '版本 ' + version.slice(0, 8) : ''
             }}</el-text>
-            <el-button text size="small" :icon="Refresh" :loading="discovering" @click="retrySelection"
-              >刷新环境</el-button
+            <SeerButton text size="small" :icon="Refresh" :loading="discovering" @click="retrySelection"
+              >刷新环境</SeerButton
             >
           </div>
         </template>
       </el-select>
       <el-icon v-if="busy" class="animate-spin" role="status" aria-label="正在切换环境"><Loading /></el-icon>
-      <el-button v-if="problem || (discoveryError && !selected)" link type="primary" @click="retrySelection"
-        >重试</el-button
+      <SeerButton v-if="problem || (discoveryError && !selected)" link type="primary" @click="retrySelection"
+        >重试</SeerButton
       >
     </div>
     <el-alert

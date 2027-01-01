@@ -162,8 +162,7 @@ test('two production clients play original SWFs through a real battle, refresh, 
       await expectOriginalPlayers(page)
     }
     const skill = (page: Page) => page.locator('button').filter({ hasText: '原作冲击' }).first()
-    const ended = (page: Page) =>
-      page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true }))
+    const ended = (page: Page) => page.locator('.battle-result').getByRole('img', { name: /^战斗(?:胜利|失败)$/ })
     let turns = 0
     const playTurn = async () => {
       turns++
@@ -205,8 +204,8 @@ test('two production clients play original SWFs through a real battle, refresh, 
     for (let turn = 0; turn < 8 && !(await ended(host).isVisible()); turn++) await playTurn()
     for (const page of pages) await expect(ended(page)).toBeVisible({ timeout: 30000 })
     const finalPlayback = await Promise.all(pages.map(playback))
-    const results = await Promise.all(pages.map(page => ended(page).textContent()))
-    expect(results.toSorted()).toEqual(['失败...', '胜利！'].toSorted())
+    const results = await Promise.all(pages.map(page => ended(page).getAttribute('alt')))
+    expect(results.toSorted()).toEqual(['战斗失败', '战斗胜利'].toSorted())
     for (const events of finalPlayback) expect(events.filter(event => event.type === 'error')).toEqual([])
     await host.screenshot({ path: testInfo.outputPath('original-swf-result.png'), fullPage: true })
     await host.getByRole('button', { name: '返回大厅', exact: true }).click()

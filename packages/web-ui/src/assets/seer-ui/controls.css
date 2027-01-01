@@ -1,0 +1,387 @@
+/* 02–05 • BtnPrimaryGoldGlass, BtnPrimaryAmber, BtnGlassReflective9S,
+ * BtnOutlineClear9S, BtnCloseGreen, TabTopWide, TabShopGold, TabShopCyanSub. */
+.seer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: calc(5px - var(--seer-button-border)) calc(15px - var(--seer-button-border));
+  min-height: 32px;
+  border: var(--seer-button-border) solid var(--seer-cyan);
+  border-radius: 6px;
+  color: var(--seer-cyan);
+  font: 16px/1.25 var(--seer-title);
+  background: #0009;
+  cursor: pointer;
+  text-shadow: 0 1px 1px #000;
+}
+.seer-btn--clear {
+  background: transparent;
+}
+.seer-btn--danger {
+  color: #ff9e9e;
+  border-color: #cd6372;
+  background: transparent;
+  --seer-button-hover: linear-gradient(#240c17, #81293c);
+  --seer-button-highlight: #ffc6ba;
+}
+.seer-btn--reflect {
+  background:
+    radial-gradient(ellipse 95% 60% at 50% var(--seer-reflect-y, 98%), transparent 98%, #ffffff12 100%, #ffffff66 174%),
+    #020814;
+  border-radius: 9px;
+}
+.seer-btn--gold {
+  color: var(--seer-gold);
+  border-color: currentColor;
+}
+.seer-btn--amber {
+  color: #fff18b;
+  border-color: var(--seer-gold);
+  padding: calc(7px - var(--seer-button-border)) calc(25px - var(--seer-button-border));
+  font-size: 19px;
+  text-shadow: 0 2px 1px #572000;
+  background: linear-gradient(#ffad21, #ff691c 43%, #f44502 45%, #ad1b02);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px #ffff975e,
+    inset 0 2px 1px #fff6;
+}
+/* BtnHeroRect / BtnHeroSlant */
+.seer-btn--hero {
+  min-height: 40px;
+  border-radius: 3px;
+  background: linear-gradient(158deg, #6eb9ce7a, transparent 50%), linear-gradient(#104158, #071623 50%, #112b39);
+  color: #affdff;
+  text-shadow: 0 2px #00597a;
+  font-size: 19px;
+}
+.seer-btn--hero::before,
+.seer-btn--hero::after {
+  content: '';
+  width: 8px;
+  height: 14px;
+  background: var(--seer-cyan);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.seer-btn--hero::after {
+  transform: scaleX(-1);
+}
+.seer-btn--round,
+.seer-btn--close {
+  border-width: 1px;
+}
+.seer-btn--round {
+  border-radius: 50%;
+  aspect-ratio: 1;
+  padding: 0;
+  width: 44px;
+}
+.seer-btn--close {
+  position: relative;
+  border-color: currentColor;
+  color: var(--seer-green);
+  border-radius: 4px;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  background: #030e17;
+  box-shadow:
+    inset 0 0 5px color-mix(in srgb, currentColor 64%, transparent),
+    0 0 2px currentColor;
+}
+.seer-btn--close::before,
+.seer-btn--close::after {
+  content: '';
+  position: absolute;
+  width: 68%;
+  height: 12%;
+  background: currentColor;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.seer-btn--close::after {
+  transform: rotate(-45deg);
+}
+.seer-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+label.seer-tab > input:is([type='radio'], [type='checkbox']) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.seer-tab:has(> input:disabled) {
+  cursor: default;
+  opacity: 0.55;
+}
+.seer-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 4px 12px;
+  min-height: 31px;
+  font: 15px/1.22 var(--seer-title);
+  cursor: pointer;
+  border: 1px solid #305c69;
+  border-radius: 5px;
+  background: linear-gradient(#ffffff17, transparent 42%), #030e1d;
+  color: var(--seer-sub);
+}
+.seer-tab:is([aria-pressed='true'], [aria-selected='true'], :has(:checked)) {
+  color: var(--seer-light);
+  border-color: var(--seer-cyan);
+  background: linear-gradient(90deg, #1164775c, transparent 42% 58%, #1164775c), #041726;
+  box-shadow: inset 0 0 7px #36ddfa24;
+}
+.seer-tab--gold:is([aria-pressed='true'], [aria-selected='true'], :has(:checked)) {
+  color: #ffe85f;
+  border-color: var(--seer-gold);
+  background: #26200c;
+  box-shadow: inset 0 -2px #fdcc33;
+}
+.seer-tab--check::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border: 1px solid currentColor;
+  background: #05111e;
+  box-shadow: inset 0 0 0 2px #05111e;
+}
+.seer-tab--check:is([aria-pressed='true'], :has(:checked))::before {
+  background: currentColor;
+}
+@media (hover: hover) {
+  .seer-btn:not(:where(.seer-btn--close, .seer-btn--reflect, .seer-btn--gold, .seer-btn--amber)):hover:not(:disabled),
+  .seer-tab:hover:not(
+      :disabled,
+      :has(> input:disabled),
+      :has(:checked),
+      [aria-pressed='true'],
+      [aria-selected='true']
+    ) {
+    color: var(--seer-button-highlight, var(--seer-light));
+    border-color: var(--seer-button-highlight, var(--seer-light));
+    background: var(--seer-button-hover, linear-gradient(#071626, #245e76));
+  }
+  .seer-btn--close:hover:enabled {
+    color: #ffbc32;
+    scale: 1.05;
+  }
+  .seer-btn--reflect:hover:enabled {
+    --seer-reflect-y: 2%;
+  }
+  .seer-btn--amber:hover:enabled {
+    border-color: #fff9aa;
+    color: #ffec84;
+    background: linear-gradient(#ffb02c, #ec5500 55%, #973819);
+  }
+}
+:is(.seer-btn, .seer-glass, .seer-tab, .seer-slot:where(button), .seer-geo):active:not(
+    :disabled,
+    :has(> input:disabled)
+  ) {
+  filter: brightness(0.82);
+  box-shadow: inset 0 2px 4px #0008;
+}
+:is(.seer-btn, .seer-glass, .seer-tab, .seer-slot, .seer-geo):disabled {
+  filter: grayscale(1);
+  opacity: 0.52;
+  cursor: default;
+}
+/* Keep disabled primary actions recognizably gold on both button implementations. */
+.seer-btn--gold:disabled,
+.seer-action.el-button--primary.is-disabled:not(.is-text, .is-link) {
+  filter: saturate(0.55);
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+:is(.seer-btn, .seer-glass, .seer-tab, .seer-slot, .seer-input, .seer-geo):focus-visible,
+.seer-tab:has(:focus-visible) {
+  outline: 2px solid var(--seer-light);
+  outline-offset: 2px;
+}
+.seer-glass {
+  border-width: var(--seer-button-border);
+  padding: calc(6px - var(--seer-button-border)) calc(15px - var(--seer-button-border));
+  font: 16px/1.3 var(--seer-title);
+  cursor: pointer;
+}
+
+.seer-slot {
+  display: grid;
+  place-items: center;
+  color: var(--seer-text);
+  border-radius: 6px;
+  border: 1px solid #305c69;
+  background: var(--seer-sheen), linear-gradient(145deg, #123343, #020d1a);
+  overflow: hidden;
+}
+button.seer-slot:enabled {
+  cursor: pointer;
+}
+.seer-slot:where(button):hover:enabled {
+  border-color: var(--seer-green);
+}
+.seer-slot:is([aria-pressed='true'], [aria-selected='true']) {
+  border-color: #41ffff;
+  box-shadow: inset 0 -3px #41ffff;
+}
+
+/* AvatarSlotFrame: keep the black plate underneath all states. */
+.seer-avatar {
+  border: 0;
+  background: none;
+}
+.seer-avatar-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    var(--seer-sheen) padding-box,
+    linear-gradient(#06111a, #010407) padding-box,
+    linear-gradient(#64faff, #1b4958) border-box;
+  box-shadow:
+    inset 0 0 0 2px #010711,
+    0 1px 1px #000;
+}
+.seer-avatar:hover .seer-avatar-frame {
+  border-color: var(--seer-green);
+}
+.seer-avatar[aria-pressed='true'] .seer-avatar-frame {
+  border-color: var(--seer-light);
+  box-shadow:
+    0 0 0 1px var(--seer-rim),
+    0 0 7px #1befffaa,
+    inset 0 0 10px #14deff87;
+}
+
+.seer-meter {
+  display: block;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 4px;
+  background: #1b3042;
+}
+.seer-meter::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--value, 100%);
+  background: linear-gradient(#c4ff56, #56cb0a 55%, #299900);
+}
+.seer-meter--orange::before {
+  background: linear-gradient(#ffaa18, #ff7900 55%, #bd2700);
+}
+.seer-pager {
+  border: 0;
+  background: transparent;
+  color: var(--seer-cyan);
+  font: 22px/1 var(--seer-title);
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.seer-pager:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.seer-pager:hover:not(:disabled) {
+  color: var(--seer-green);
+}
+
+/* Border grows inward. Sizes below include the rim. */
+:root {
+  --seer-button-border: 1px;
+}
+.seer-action.el-button:not(.is-link, .is-text, .is-circle, .is-round) {
+  --button-inline: 16px;
+  &.el-button--small {
+    --button-inline: 12px;
+  }
+  &.el-button--large {
+    --button-inline: 20px;
+  }
+  border-width: var(--seer-button-border);
+  padding-inline: calc(var(--button-inline) - var(--seer-button-border));
+}
+
+/* Game button tones live on the control, including in teleported dialogs. */
+.seer-action.el-button,
+.seer-action.el-button.is-plain {
+  --el-button-text-color: var(--seer-light);
+  --el-button-bg-color: var(--seer-ink);
+  --el-button-border-color: #28758a;
+  --el-button-hover-text-color: #e6fdff;
+  --el-button-hover-bg-color: #103746;
+  --el-button-hover-border-color: var(--seer-cyan);
+  --el-button-active-text-color: var(--seer-light);
+  --el-button-active-bg-color: #06111d;
+  --el-button-active-border-color: var(--seer-rim);
+  --el-button-disabled-text-color: #8099a6;
+  --el-button-disabled-bg-color: #06111d;
+  --el-button-disabled-border-color: #204052;
+}
+.seer-action.el-button:not(.is-link, .is-text, .is-circle) {
+  font-family: var(--seer-title);
+  background-image: var(--seer-sheen);
+}
+.el-button.seer-action.el-button--success {
+  --el-button-text-color: var(--seer-green);
+  --el-button-border-color: #519840;
+}
+.el-button.seer-action.el-button--warning {
+  --el-button-text-color: var(--seer-gold);
+  --el-button-border-color: #b58a35;
+}
+.el-button.seer-action.el-button--danger {
+  --el-button-disabled-text-color: #b97b84;
+  --el-button-disabled-bg-color: #190f1c;
+  --el-button-disabled-border-color: #653446;
+  --el-button-hover-text-color: #ffc6ba;
+  --el-button-hover-bg-color: #471727;
+  --el-button-hover-border-color: var(--seer-red);
+  --el-button-bg-color: #210e1a;
+  --el-button-text-color: #ff8897;
+  --el-button-border-color: #bf5265;
+}
+.seer-action.el-button.is-plain.is-disabled:not(.is-text, .is-link, .el-button--primary) {
+  color: var(--el-button-disabled-text-color);
+  background: var(--el-button-disabled-bg-color);
+  border-color: var(--el-button-disabled-border-color);
+}
+.seer-action.el-button.el-button--primary:not(.is-text, .is-link) {
+  color: var(--seer-gold);
+  background: var(--seer-sheen), #06101d;
+  border-color: currentColor;
+  font-family: var(--seer-title);
+}
+.seer-action.el-button--primary:hover:not(.is-text, .is-link, .is-disabled, :disabled) {
+  color: #fff7a5;
+  box-shadow: inset 0 0 8px #ffc33050;
+}
+
+.seer-btn[data-size='small'],
+.seer-glass[data-size='small'] {
+  min-height: 24px;
+  padding: calc(3px - var(--seer-button-border)) calc(12px - var(--seer-button-border));
+  font-size: 13px;
+}
+.seer-btn[data-size='large'],
+.seer-glass[data-size='large'] {
+  min-height: 40px;
+  padding-inline: calc(20px - var(--seer-button-border));
+  font-size: 19px;
+}

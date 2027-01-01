@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import './archive.css'
 import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
 import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
@@ -267,9 +268,11 @@ const tabs = computed(() => {
   // A doubles throw takes both actions. Only the first decision may offer it,
   // and only after the other wild opponent has fallen.
   const doubles = !!store.opponent?.activePets
-  if (doubles && !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)) return []
+  const disabled =
+    failed.value || !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)
+  if (doubles && disabled) return []
   const actionLabel = doubles && opponentPet.value ? '全队投掷 · ' + opponentPet.value.name : undefined
-  return [{ id: 'capture', label: '捕捉', icon: 'capsule', actionLabel }] as const
+  return [{ id: 'capture', label: '捕捉', icon: 'capsule', actionLabel, disabled }] as const
 })
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
@@ -469,7 +472,7 @@ onBeforeUnmount(() => {
       fullscreen
       interactive
     >
-      <button class="battle-control" @click="farewell = undefined">继续</button>
+      <button class="battle-control seer-glass-surface" @click="farewell = undefined">继续</button>
     </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
@@ -552,7 +555,7 @@ onBeforeUnmount(() => {
         <Teleport to="body">
           <dialog ref="chart" class="battle-theme field-book" aria-label="属性克制表" @close="chartOpen = false">
             <header>
-              <button @click="chart?.close()">返回战斗</button>
+              <SeerButton variant="glass" @click="chart?.close()">返回战斗</SeerButton>
               <h1>属性克制表</h1>
             </header>
             <ExpeditionTypeChart v-if="chartOpen" :initial="opponentPet?.element" />
@@ -560,8 +563,13 @@ onBeforeUnmount(() => {
         </Teleport>
       </div>
     </template>
-    <template #commands="{ tab, actions, submit, close }">
-      <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
+    <template #commands="{ tab, actions, submit, close, portrait }">
+      <ItemTray
+        :key="tab"
+        :portrait="portrait"
+        :items="items(actions)"
+        @use="submitThrow($event, actions, submit, close)"
+      />
     </template>
     <template #result><Outcome /></template>
   </BattlePage>
@@ -685,6 +693,22 @@ onBeforeUnmount(() => {
   font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.battle-portrait .expedition-progress progress {
+  display: none;
+}
+.battle-portrait .expedition-progress {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+.battle-portrait.battle-doubles .expedition-progress {
+  font-size: 12px;
+  gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .chart-open {
   pointer-events: auto;

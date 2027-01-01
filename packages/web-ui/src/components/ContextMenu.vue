@@ -45,6 +45,7 @@ function choose(index: number) {
     :virtual-ref="anchor"
     trigger="contextmenu"
     placement="bottom-start"
+    popper-class="seer-menu"
     :show-timeout="0"
     :hide-timeout="0"
     @command="choose"
@@ -73,7 +74,7 @@ function choose(index: number) {
           >
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="item.iconPath" />
           </svg>
-          <span :class="{ 'text-red-600': item.danger }">{{ item.label }}</span>
+          <span :class="{ 'text-(--seer-red)': item.danger }">{{ item.label }}</span>
         </ElDropdownItem>
       </ElDropdownMenu>
     </template>

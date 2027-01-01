@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { browserSandboxStartup } from '@arcadia-eternity/battle/sandbox'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { prepareShippedEnvironment } from '@arcadia-eternity/pack-loader/node'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { reactive, toRaw } from 'vue'
 import { createPinia } from 'pinia'
 import { useBattleStore } from '@/stores/battle'
@@ -44,11 +45,12 @@ import input from '../../../../battle/test/fixtures/official-switch.input.json'
 import { getBattleWorkers } from '../sandboxBattleWorkers'
 vi.mock('../sandboxBattleWorkers', async () => {
   const { createNodeBattleWorkerManager } = await import('@arcadia-eternity/battle/sandbox/node')
-  const { browserSandboxStartup } = await import('@arcadia-eternity/battle/sandbox')
-  const manager = createNodeBattleWorkerManager({ initializeMs: browserSandboxStartup.initializeMs })
+  const { parseBattleWorkerPolicy } = await import('@/config/battleWorkers')
+  const manager = createNodeBattleWorkerManager(parseBattleWorkerPolicy({}), 'browser-sandbox')
   return { getBattleWorkers: () => manager }
 })
 
+const coldWorkerTimeout = browserSandboxStartup.initializeMs + 30_000
 const root = new URL('../../../../../packs/base/', import.meta.url)
 const manifest = JSON.parse(readFileSync(new URL('pack.json', root), 'utf8')) as {
   paths?: { dataDir?: string }
@@ -63,11 +65,14 @@ const dictionary = (rows: { id: string }[]) => ({
   allIds: rows.map(row => row.id),
   byId: Object.fromEntries(rows.map(row => [row.id, row])),
 })
+// Parse the shipped YAML once. Each test still owns all mutable game records.
+const source = { marks: read('marks'), skills: read('skills'), species: read('species') }
 function fixture() {
+  const records = structuredClone(source)
   const data: NativeGameDataStoreLike = reactive({
-    marks: dictionary(read('marks')),
-    skills: dictionary(read('skills')),
-    species: dictionary(read('species')),
+    marks: dictionary(records.marks),
+    skills: dictionary(records.skills),
+    species: dictionary(records.species),
   })
   Object.defineProperty(data, 'effects', {
     get() {
@@ -146,6 +151,7 @@ beforeAll(async () => {
   environment = prepared.sandbox
   await prepared.dispose()
 }, 60_000)
+afterAll(() => getBattleWorkers().dispose())
 beforeEach(() => {
   baseline = AttributeSystem.getGlobalMemoryStats().totalInstances
 })
@@ -199,34 +205,38 @@ it('forwards cancellation separately from cloned battle options to the Worker qu
   }
 })
 
-it('maps opening pet references into the Worker without modifying the team or configuration', async () => {
-  const { players, data } = fixture()
-  const reserve = players[0].team[1]
-  const id = nanoid()
-  reserve.id = id
-  const opening = {
-    players: { [players[0].id]: { activePet: id } },
-    pets: { [id]: { hp: 17 } },
-  }
-  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
-    environment,
-    opening,
-    rngSeed: 201,
-    timerConfig: { enabled: false },
-  })
-  peers.push(system)
-  await system.ready()
-  const player = (await system.getState(undefined, true)).players[0]
-  expect(player.activePet).toBe(player.team![1].id)
-  expect(player.activePet).not.toBe(id)
-  expect(player.team![1].currentHp).toBe(17)
-  expect(opening.players[players[0].id].activePet).toBe(id)
-  expect(reserve.id).toBe(id)
-  players[0].team[0].id = id
-  await expect(createSandboxWebBattleSession(players[0], players[1], data, { opening, environment })).rejects.toThrow(
-    /ambiguous opening pet/,
-  )
-}, 30_000)
+it(
+  'maps opening pet references into the Worker without modifying the team or configuration',
+  async () => {
+    const { players, data } = fixture()
+    const reserve = players[0].team[1]
+    const id = nanoid()
+    reserve.id = id
+    const opening = {
+      players: { [players[0].id]: { activePet: id } },
+      pets: { [id]: { hp: 17 } },
+    }
+    const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+      environment,
+      opening,
+      rngSeed: 201,
+      timerConfig: { enabled: false },
+    })
+    peers.push(system)
+    await system.ready()
+    const player = (await system.getState(undefined, true)).players[0]
+    expect(player.activePet).toBe(player.team![1].id)
+    expect(player.activePet).not.toBe(id)
+    expect(player.team![1].currentHp).toBe(17)
+    expect(opening.players[players[0].id].activePet).toBe(id)
+    expect(reserve.id).toBe(id)
+    players[0].team[0].id = id
+    await expect(createSandboxWebBattleSession(players[0], players[1], data, { opening, environment })).rejects.toThrow(
+      /ambiguous opening pet/,
+    )
+  },
+  coldWorkerTimeout,
+)
 
 it('keeps startup events covered by a snapshot and saves a finished Worker battle for replay', async () => {
   const { players, data } = fixture()
@@ -1033,5 +1043,6 @@ it.each(['singles', 'doubles'] as const)(
       expect(side.team!.map(p => p.currentHp)).toEqual(team.map(p => p.level))
     })
   },
-  30_000,
+  // The fusion catalog has a distinct environment and needs a fresh Worker.
+  coldWorkerTimeout,
 )

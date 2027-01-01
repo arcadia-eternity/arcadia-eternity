@@ -1,99 +1,73 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// 定义属性
-interface Props {
+const props = defineProps<{
   value: number
   artwork: ReadonlyMap<string, HTMLImageElement>
-  type?: 'normal' | 'blue' | 'red'
-}
+  type: 'normal' | 'blue' | 'red'
+  crit?: boolean
+}>()
 
-const props = withDefaults(defineProps<Props>(), {
-  type: 'normal',
+const tip = computed(() => (props.crit ? 'crit' : props.type === 'normal' ? undefined : props.type))
+const labels = { crit: '暴击', red: '克制', blue: '微弱' }
+
+// HpDecreaseAnimation places each symbol by its registration point, not its visible bounds.
+const layout = computed(() => {
+  const keys = ['minus', ...String(props.value)]
+  const start = tip.value ? 1 : 0
+  const count = keys.length + start
+  const x = (100 - 30 * count) >> 1
+  const y = (100 - 38 - 2 * count) >> 1
+  const digits = keys.map((key, i) => {
+    const slot = i + start
+    return { key, x: x + 30 * slot, y: y + 2 * slot, src: props.artwork.get('digit:' + key)?.src }
+  })
+  return { digits, tipX: x - 10, tipY: y + 10 }
 })
-
-// 属性验证
-if (props.value <= 0) {
-  console.warn('DamageDisplay: value must be greater than 0')
-}
-
-// 计算背景图片路径
-const backgroundImage = computed(() => props.artwork.get('damage:' + props.type)?.src)
-const minus = computed(() => props.artwork.get('digit:minus')?.src)
-
-// 将数字转换为数字数组
-const digits = computed(() =>
-  Array.from(String(props.value), (digit, index) => ({
-    src: props.artwork.get('digit:' + digit)?.src,
-    alt: `digit ${digit}`,
-    class: ['battle-damage__digit object-contain', { 'battle-damage__digit--following': index > 0 }],
-  })),
-)
-
-// Fit long values within the fixed canvas-sized damage graphic.
-const contentStyle = computed(() => {
-  const length = digits.value.length
-  let scale = 1
-
-  if (length >= 6) scale = 0.7
-  else if (length >= 5) scale = 0.75
-  else if (length >= 4) scale = 0.8
-
-  return {
-    transform: `scale(${scale})`,
-    transformOrigin: 'center center',
-    display: 'inline-block',
-    width: 'auto',
-  }
-})
+const background = computed(() => props.artwork.get('damage:' + props.type)?.src)
 </script>
 
 <template>
-  <div class="battle-damage relative inline-block" :aria-label="`伤害 ${value}`">
-    <!-- Pixel sizes are canvas coordinates; the battle shell supplies the only viewport scale. -->
-    <img v-if="backgroundImage" :src="backgroundImage" alt="damage background" class="battle-damage__background" />
-
-    <!-- 外层容器 - 覆盖整个背景并居中内容 -->
-    <div
-      v-if="!minus || digits.some(image => !image.src)"
-      class="absolute inset-0 flex items-center justify-center text-6xl font-bold"
-    >
-      −{{ value }}
-    </div>
-    <div v-else class="absolute inset-0 flex items-center justify-center overflow-visible">
-      <!-- 内容容器 - 应用动态缩放 -->
-      <div :style="contentStyle" class="inline-block">
-        <!-- 将所有内容置于单一容器内，使用行内显示模式确保尺寸由内容决定 -->
-        <div class="flex items-center justify-center whitespace-nowrap">
-          <img :src="minus" alt="minus" class="battle-damage__minus object-contain" />
-
-          <!-- Keep the original digit artwork. -->
-          <img v-for="(image, index) in digits" :key="index" v-bind="image" />
-        </div>
-      </div>
-    </div>
+  <div class="battle-damage" :aria-label="`伤害 ${value}`">
+    <img v-if="background" :src="background" alt="" class="battle-damage__background" />
+    <svg width="100" height="100" overflow="visible" aria-hidden="true">
+      <use v-if="!background" :href="'#fp-damage-' + type" />
+      <template v-if="tip">
+        <title>{{ labels[tip] }}</title>
+        <use :href="'#fp-tip-' + tip" :x="layout.tipX" :y="layout.tipY" />
+      </template>
+      <template v-for="(glyph, i) in layout.digits" :key="i">
+        <use v-if="!glyph.src" :href="'#fp-digit-' + glyph.key" :x="glyph.x" :y="glyph.y" />
+      </template>
+    </svg>
+    <template v-for="(glyph, i) in layout.digits" :key="i">
+      <img v-if="glyph.src" :src="glyph.src" alt="" :style="{ left: glyph.x + 'px', top: glyph.y + 'px' }" />
+    </template>
   </div>
 </template>
 
 <style scoped>
 .battle-damage {
-  width: 540px;
-  height: 240px;
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  pointer-events: none;
+  z-index: 1002;
 }
-.battle-damage__background {
-  width: 100%;
-  height: 100%;
+.battle-damage svg {
+  overflow: visible;
+}
+.battle-damage img {
+  position: absolute;
+  max-width: none;
+  width: 35.8px;
+  height: 38px;
   object-fit: contain;
 }
-.battle-damage__minus {
-  height: 60px;
-  width: auto;
-}
-.battle-damage__digit {
-  height: 96px;
-  width: auto;
-}
-.battle-damage__digit--following {
-  margin-left: -12px;
+.battle-damage .battle-damage__background {
+  left: -14.6px;
+  top: -1px;
+  width: 150.6px;
+  height: 103.95px;
 }
 </style>

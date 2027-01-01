@@ -2,20 +2,18 @@
 import { type SkillMessage, type AttributeModifierInfo, Category } from '@arcadia-eternity/const'
 import BattleFrame from './BattleFrame.vue'
 import ElementIcon from './ElementIcon.vue'
-import Tooltip from './Tooltip.vue'
+import Tooltip from '../SeerTooltip.vue'
 import ModifiedValue from './ModifiedValue.vue'
 import BattleMarkInfo from './BattleMarkInfo.vue'
 import { Z_INDEX } from '@/constants/zIndex'
 import ContentDescription from '@/components/ContentDescription'
 import i18next from 'i18next'
 import { computed, ref } from 'vue'
-import { useBattleStore } from '@/stores/battle'
+import { climax, skillDescription, skillLabel, skillName, skillType } from './commandDock'
 import { useGameDataStore } from '@/stores/gameData'
 import { SkillMarkRelationService } from '@/services/skillMarkRelationService'
-import { getSkillTypeEffectiveness } from '@/utils/typeEffectiveness'
-import climaxEmblem from '@/assets/battle/climax-emblem.svg?inline'
+import climaxEmblem from '@/assets/battle/commands/climax-emblem.svg?inline'
 
-const battleStore = useBattleStore()
 const gameDataStore = useGameDataStore()
 
 const props = defineProps<{
@@ -25,96 +23,33 @@ const props = defineProps<{
   powerModifierInfo?: AttributeModifierInfo<number>
   accuracyModifierInfo?: AttributeModifierInfo<number>
   rageModifierInfo?: AttributeModifierInfo<number>
-  // 属性克制倍率（可选，如果不提供则自动计算）
   typeEffectiveness?: number
 }>()
 
-const showDetails = ref(false)
+const detailsRequested = ref(false)
 const emit = defineEmits<{
   (e: 'click', id: string): void
 }>()
 
 function selectSkill() {
-  showDetails.value = false
+  detailsRequested.value = false
   emit('click', props.skill.id)
 }
 
-const category = computed(() =>
-  i18next.t(`category.${props.skill.category}`, {
-    ns: 'battle',
-  }),
-)
-
-// 获取技能的原始类别，用于UI显示逻辑（避免回忆重现技能变身时的显示问题）
-const originalCategory = computed(() => {
-  // 如果技能有_originalCategory属性，使用它；否则使用当前category
-  return (props.skill as SkillMessage & { _originalCategory?: string })._originalCategory || props.skill.category
-})
-const isClimax = computed(() => originalCategory.value === Category.Climax)
-const name = computed(() =>
-  i18next.t(`${props.skill.baseId}.name`, {
-    ns: 'skill',
-  }),
-)
-const description = computed(() =>
-  i18next.t(`${props.skill.baseId}.description`, {
-    skill: props.skill,
-    ns: 'skill',
-  }),
-)
-
-// 计算属性相性效果（自动计算或使用传入值）
-const typeEffectivenessConfig = computed(() => {
-  // 如果传入了typeEffectiveness，直接使用
-  if (props.typeEffectiveness !== undefined) {
-    return {
-      multiplier: props.typeEffectiveness,
-      bgColor: props.typeEffectiveness > 1 ? 'bg-red-500/30' : props.typeEffectiveness < 1 ? 'bg-blue-900/30' : '',
-      type:
-        props.typeEffectiveness > 1 ? 'super-effective' : props.typeEffectiveness < 1 ? 'not-very-effective' : 'normal',
-    }
-  }
-
-  // 否则自动计算
-  const opponent = battleStore.opponent
-  if (!opponent) return { multiplier: 1, bgColor: '', type: 'normal' }
-
-  const opponentActivePet = battleStore.getPetById(opponent.activePet)
-  if (!opponentActivePet) return { multiplier: 1, bgColor: '', type: 'normal' }
-
-  const effectivenessConfig = getSkillTypeEffectiveness(
-    props.skill,
-    opponentActivePet,
-    gameDataStore.elementMultipliers,
-  )
-  return {
-    multiplier: effectivenessConfig.multiplier,
-    bgColor: effectivenessConfig.bgColor,
-    type: effectivenessConfig.type,
-  }
-})
-
-// 属性克制效果样式
+const category = computed(() => skillType(props.skill))
+const isClimax = computed(() => climax(props.skill))
+const name = computed(() => skillName(props.skill))
+const description = computed(() => skillDescription(props.skill))
 const typeEffectivenessContainerClass = computed(() => {
-  const effectiveness = typeEffectivenessConfig.value.multiplier
-
-  if (props.skill.category !== Category.Status) {
-    if (effectiveness > 1) {
-      // 效果拔群 - 蓝色边框
-      return 'battle-skill__element--strong'
-    } else if (effectiveness < 1) {
-      // 效果不佳 - 灰色边框
-      return 'battle-skill__element--weak'
-    }
-  }
-
-  // 普通效果 - 无特殊样式
+  if (props.skill.category === Category.Status) return ''
+  const multiplier = props.typeEffectiveness ?? 1
+  if (multiplier > 1) return 'battle-skill__element--strong'
+  if (multiplier < 1) return 'battle-skill__element--weak'
   return ''
 })
 
-// 属性相性文本和样式
 const typeEffectivenessInfo = computed(() => {
-  const effectiveness = typeEffectivenessConfig.value.multiplier
+  const effectiveness = props.typeEffectiveness ?? 1
 
   if (effectiveness > 1) {
     return {
@@ -157,17 +92,19 @@ const skillMarkRelations = computed(() => {
 </script>
 
 <template>
-  <div class="battle-skill-slot">
-    <Tooltip interactive portal position="top" v-model:show="showDetails">
+  <div class="battle-skill-slot" :class="{ 'battle-skill-slot--climax': isClimax }">
+    <Tooltip instant portal position="top" content-class="skill-description" v-model:show="detailsRequested">
       <template #trigger>
         <div class="battle-skill__trigger">
           <button
-            :class="['battle-skill', { 'battle-skill--climax': isClimax }, `z-[${Z_INDEX.SKILL_BUTTON}]`]"
+            class="battle-skill"
+            :class="{ 'battle-skill--climax': isClimax }"
+            :style="{ zIndex: Z_INDEX.SKILL_BUTTON }"
             data-testid="skill-button"
             :data-skill-id="skill.id"
             :data-skill-base-id="skill.baseId"
             :disabled="disabled"
-            :aria-label="`${name} · ${category} · 威力 ${skill.power} · 怒气 ${skill.rage} · 命中 ${skill.accuracy}`"
+            :aria-label="skillLabel(skill)"
             @click="selectSkill"
           >
             <BattleFrame variant="skill" />
@@ -204,8 +141,8 @@ const skillMarkRelations = computed(() => {
             class="battle-skill__info"
             type="button"
             :aria-label="`${name}详情`"
-            :aria-expanded="showDetails"
-            @click.stop="showDetails = !showDetails"
+            :aria-expanded="detailsRequested"
+            @click.stop="detailsRequested = !detailsRequested"
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="10" cy="10" r="7" />
@@ -214,7 +151,7 @@ const skillMarkRelations = computed(() => {
           </button>
         </div>
       </template>
-      <div class="prose prose-invert max-w-none">
+      <div class="skill-description__body">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-cyan-300 m-0">{{ name }}</h3>
           <div class="px-2 py-1 rounded text-xs" :class="typeEffectivenessInfo.bgClass">
@@ -226,7 +163,7 @@ const skillMarkRelations = computed(() => {
         <ContentDescription namespace="skill" :content-id="skill.baseId" :fallback="description" :context="{ skill }" />
 
         <!-- 技能属性详情 -->
-        <div class="mt-4 border-t border-gray-600 pt-3">
+        <div class="mt-3 border-t pt-2">
           <h4 class="text-yellow-300 text-sm font-medium mb-2">技能属性</h4>
           <div class="grid grid-cols-2 gap-2 text-sm">
             <div class="flex justify-between">
@@ -249,7 +186,7 @@ const skillMarkRelations = computed(() => {
         </div>
 
         <!-- 相关印记 -->
-        <div v-if="skillMarkRelations.length > 0" class="mt-4 border-t border-gray-600 pt-3">
+        <div v-if="skillMarkRelations.length > 0" class="mt-3 border-t pt-2">
           <div class="space-y-2">
             <BattleMarkInfo
               v-for="relation in skillMarkRelations"
@@ -337,6 +274,9 @@ const skillMarkRelations = computed(() => {
 }
 /* UI_FightSkillBrief positions mapped from the original 158 × 85 symbol. */
 .battle-skill__content {
+  container-type: size;
+  overflow: hidden;
+  border-radius: inherit;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -345,13 +285,23 @@ const skillMarkRelations = computed(() => {
 }
 .battle-skill__element {
   position: absolute;
-  left: 6.96%;
-  top: 15.29%;
-  width: 25.32%;
-  height: 47.06%;
+  /* The 40-unit medallion and radar share the original (32, 34) anchor. */
+  left: 20.253%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  width: min(32cqw, 47.06cqh);
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
   border-radius: 50%;
+}
+/* The radar spans three medallion diameters, independent of card width. */
+.battle-skill__element::before {
+  content: '';
+  position: absolute;
+  inset: -100%;
+  z-index: -1;
+  background: url('@/assets/battle/commands/skill-radar.svg?inline') center / contain no-repeat;
 }
 .battle-skill__element--strong {
   box-shadow:
@@ -371,7 +321,8 @@ const skillMarkRelations = computed(() => {
 }
 .battle-skill__category {
   position: absolute;
-  left: 5.06%;
+  left: 20.253%;
+  transform: translateX(-50%);
   top: 67.06%;
   width: 29.11%;
   font-size: 14px;
@@ -395,7 +346,7 @@ const skillMarkRelations = computed(() => {
   left: 39.87%;
   right: 7%;
   display: grid;
-  grid-template-columns: 41.6% minmax(0, 1fr);
+  grid-template-columns: max(2.35em, 41.6%) minmax(0, 1fr);
   align-items: center;
   font-size: 15px;
   line-height: 19px;

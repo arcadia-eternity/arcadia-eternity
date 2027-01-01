@@ -1,0 +1,33 @@
+/* ControlPanel #170: the reflections follow the face, not the one-pixel rim. */
+.seer-glass,
+.seer-glass-surface {
+  --glass-shine:
+    radial-gradient(ellipse 91% 111% at 91% 99%, transparent 98%, #a5d5ed20 100%, #d6f3ff55 135%),
+    radial-gradient(ellipse 101% 125% at -1% 0%, transparent 98%, #b0dcf41c 100%, #d6f3ff45 128%);
+
+  --glass-rim: linear-gradient(#70f5ff, #35b8cf 54%, #36798b);
+  color: #4ce8f7;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background:
+    var(--glass-shine),
+    linear-gradient(#0b1222, #050819 75%) padding-box,
+    var(--glass-rim) border-box;
+  box-shadow:
+    inset 0 0 1.5px 0.5px #70eaf88c,
+    0 0 1px #33defb55;
+
+  &[aria-pressed='true'] {
+    --glass-rim: linear-gradient(#9affff, #5ee7f3 54%, #55c9dc);
+  }
+
+  /* #174 is the roll-over frame, not the selected frame. */
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background:
+        linear-gradient(#070a1b, #28667f) padding-box,
+        #55ffff border-box;
+      box-shadow: inset 0 0 3px 1px #00d8f25c;
+    }
+  }
+}

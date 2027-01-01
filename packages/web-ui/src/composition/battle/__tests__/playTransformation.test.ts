@@ -1,9 +1,8 @@
 import gsap from 'gsap'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
-import type { useBattleStore } from '@/stores/battle'
 import { playTransformation } from '../playTransformation'
 
 function stage() {
@@ -11,13 +10,7 @@ function stage() {
   const pose = document.createElement('div')
   actor.append(pose)
   document.body.append(actor)
-  const effects = useBattleAnimations(
-    ref(actor),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-  )
+  const effects = useBattleAnimations(ref(actor))
   const timeline = () => gsap.getTweensOf(pose)[0].parent!
   return { actor, pose, effects, timeline }
 }

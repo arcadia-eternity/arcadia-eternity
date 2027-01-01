@@ -1,8 +1,7 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import gsap from 'gsap'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
-import type { useBattleStore } from '@/stores/battle'
 import { thunderAct } from '../thunderAct'
 
 function stage(blue: boolean, portrait = false) {
@@ -78,13 +77,7 @@ it('lands short of the opponent on a miss without playing a hit reaction', () =>
 it('restores the shell and removes the sky when fast playback is skipped mid-somersault', async () => {
   const { scene, actor, target, cast, direct } = stage(true)
   actor.style.transformOrigin = '30% 45%'
-  const effects = useBattleAnimations(
-    ref(scene),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-  )
+  const effects = useBattleAnimations(ref(scene))
   const playback = effects.playTimedSkill(true, direct(cast)!)
   const tl = gsap.getTweensOf(actor)[0].parent!
   expect(tl.timeScale()).toBe(2)

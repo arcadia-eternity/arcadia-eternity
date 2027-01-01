@@ -3,27 +3,22 @@
     role="link"
     tabindex="0"
     :aria-label="getItemName()"
-    class="group min-w-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-teal-600 focus-visible:outline-teal-700 sm:p-4"
+    class="dex-entry min-w-0 cursor-pointer"
+    :class="[type, { 'seer-bag-skill': skill, critical: skill?.category === Category.Climax, 'seer-inset': type === 'marks' }]"
     @keydown.enter.self="$emit('click', item)"
     @click="$emit('click', item)"
   >
     <!-- 精灵卡片 -->
     <div v-if="type === 'species'">
       <!-- 精灵图标 -->
-      <div class="relative mb-3 flex justify-center rounded-md bg-slate-100 py-5">
-        <span class="absolute left-2 top-1.5 font-mono text-xs text-slate-600">
-          #{{ String((item as SpeciesSchemaType).num).padStart(3, '0') }}
-        </span>
-        <PetIcon
-          :id="(item as SpeciesSchemaType).num"
-          :species="item as SpeciesSchemaType"
-          class="size-16 sm:size-20"
-        />
+      <div class="seer-avatar-frame relative mb-2 flex items-center justify-center">
+        <span class="dex-serial"> #{{ String((item as SpeciesSchemaType).num).padStart(3, '0') }} </span>
+        <PetIcon :id="(item as SpeciesSchemaType).num" :species="item as SpeciesSchemaType" class="size-[82%]" />
       </div>
 
       <!-- 精灵信息 -->
       <div class="flex items-center justify-between gap-2">
-        <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors text-sm sm:text-base">
+        <h3 class="dex-name text-sm sm:text-base">
           {{ getItemName() }}
         </h3>
         <div class="flex justify-center">
@@ -38,42 +33,24 @@
     </div>
 
     <!-- 技能卡片 -->
-    <div v-else-if="type === 'skills'" class="space-y-3">
-      <!-- 技能头部 -->
-      <div class="flex items-center justify-between">
-        <ElementIcon :element="(item as SkillSchemaType).element" class="w-6 h-6" />
-        <div class="text-xs text-gray-600 bg-gray-200 px-2 py-1 rounded text-[10px] sm:text-xs">
-          {{ getCategoryName() }}
-        </div>
+    <div v-else-if="skill" class="grid h-full grid-rows-[auto_1fr_auto] gap-2">
+      <div class="flex items-center gap-2">
+        <ElementIcon :element="skill.element" class="size-6 shrink-0" />
+        <h3 class="dex-name">{{ getItemName() }}</h3>
+        <span class="ml-auto shrink-0 text-xs text-(--seer-gold)">{{ getCategoryName() }}</span>
       </div>
-
-      <!-- 技能名称 -->
-      <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors text-sm sm:text-base">
-        {{ getItemName() }}
-      </h3>
-
-      <!-- 技能描述 -->
       <ContentDescription
-        v-if="getSkillDescription()"
-        class="text-xs text-gray-600 line-clamp-2 leading-relaxed text-[11px] sm:text-xs"
+        class="text-xs leading-relaxed text-(--seer-text)"
         namespace="skill"
-        :content-id="item.id"
+        :content-id="skill.id"
         :fallback="getSkillDescription()"
-        :context="{ skill: item }"
+        :context="{ skill }"
       />
-
-      <!-- 技能属性 -->
-      <div class="grid grid-cols-2 gap-1 sm:gap-2 text-[10px] sm:text-xs">
-        <div class="text-gray-600">
-          <span class="text-gray-500">威力:</span> {{ (item as SkillSchemaType).power || '-' }}
-        </div>
-        <div class="text-gray-600">
-          <span class="text-gray-500">命中:</span> {{ (item as SkillSchemaType).accuracy }}%
-        </div>
-        <div class="text-gray-600"><span class="text-gray-400">怒气:</span> {{ (item as SkillSchemaType).rage }}</div>
-        <div class="text-gray-600">
-          <span class="text-gray-500">优先:</span> {{ (item as SkillSchemaType).priority || 0 }}
-        </div>
+      <div class="seer-move-metrics seer-move-metrics--four">
+        <span>威力 <b>{{ skill.power || '—' }}</b></span>
+        <span>命中 <b>{{ skill.accuracy }}%</b></span>
+        <span>怒气 <b>{{ skill.rage }}</b></span>
+        <span>优先 <b>{{ skill.priority ?? 0 }}</b></span>
       </div>
     </div>
 
@@ -81,7 +58,7 @@
     <div v-else-if="type === 'marks'" class="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
       <!-- 印记图像 -->
       <div class="row-span-2">
-        <div class="size-12 flex items-center justify-center bg-slate-100 rounded-md overflow-hidden">
+        <div class="size-12 flex items-center justify-center seer-inset rounded-md overflow-hidden">
           <ResourceImage
             v-if="markImageUrl"
             :src="markImageUrl"
@@ -95,46 +72,47 @@
 
       <!-- 印记头部 -->
       <div class="flex items-center justify-between">
-        <div class="text-xs text-purple-700 font-medium">印记</div>
+        <div class="text-xs text-purple-300 font-medium">印记</div>
         <div
           v-if="(item as MarkSchemaType).config?.maxStacks && (item as MarkSchemaType).config!.maxStacks > 1"
-          class="text-xs text-gray-600 bg-gray-200 px-2 py-1 rounded"
+          class="text-xs text-(--seer-text) seer-inset px-2 py-1 rounded"
         >
           最大{{ (item as MarkSchemaType).config!.maxStacks }}层
         </div>
       </div>
 
       <!-- 印记名称 -->
-      <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
+      <h3 class="dex-name">
         {{ getItemName() }}
       </h3>
 
       <!-- 印记描述 -->
       <ContentDescription
         v-if="getMarkDescription()"
-        class="text-xs text-gray-600 col-span-2 line-clamp-2 leading-relaxed"
+        class="text-xs text-(--seer-text) col-span-2 line-clamp-2 leading-relaxed"
         namespace="mark"
         :content-id="item.id"
         :fallback="getMarkDescription()"
-        :context="{ mark: item }"
+        :context="{ mark: item, stack: 'N' }"
       />
 
       <!-- 印记属性 -->
       <div class="col-span-2 space-y-1 text-xs">
-        <div v-if="markConfig?.duration !== undefined" class="text-gray-700">
-          <span class="text-gray-500">持续:</span>
+        <div v-if="getMarkDescription().includes('{stack}')" class="text-(--seer-sub)">N 为印记层数</div>
+        <div v-if="markConfig?.duration !== undefined" class="text-(--seer-text)">
+          <span class="text-(--seer-sub)">持续:</span>
           {{ formatMarkDuration(markConfig.duration, markConfig.durationClock, markConfig.persistent) ?? '永久' }}
-          <div v-if="durationRule" class="mt-0.5 text-gray-600">{{ durationRule }}</div>
+          <div v-if="durationRule" class="mt-0.5 text-(--seer-text)">{{ durationRule }}</div>
         </div>
-        <div v-if="(item as MarkSchemaType).config?.stackable" class="text-green-700">可叠加</div>
-        <div v-if="(item as MarkSchemaType).config?.isShield" class="text-blue-700">护盾类型</div>
+        <div v-if="(item as MarkSchemaType).config?.stackable" class="text-(--seer-green)">可叠加</div>
+        <div v-if="(item as MarkSchemaType).config?.isShield" class="text-(--seer-light)">护盾类型</div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { effectiveElements } from '@arcadia-eternity/const'
+import { Category, effectiveElements } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
 import ResourceImage from '@/components/ResourceImage.vue'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'
@@ -152,12 +130,12 @@ const { i18next } = useTranslation()
 const data = useGameDataStore()
 const resourceStore = useResourceStore()
 
-// 创建markdown实例
 
 const props = defineProps<{
   item: SpeciesSchemaType | SkillSchemaType | MarkSchemaType
   type: 'species' | 'skills' | 'marks'
 }>()
+const skill = computed(() => props.type === 'skills' ? props.item as SkillSchemaType : undefined)
 const markConfig = computed(() => (props.type === 'marks' ? (props.item as MarkSchemaType).config : undefined))
 const durationRule = computed(() => {
   const config = markConfig.value
@@ -251,5 +229,41 @@ function onImageError() {
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+</style>
+
+<style scoped>
+.dex-entry {
+  color: var(--seer-text);
+  outline-offset: 2px;
+}
+.skills .dex-name {
+  color: var(--edge);
+}
+.marks {
+  padding: 12px;
+}
+.dex-entry:is(:hover, :focus-visible):not(.species),
+.species:is(:hover, :focus-visible) .seer-avatar-frame {
+  border-color: var(--seer-green);
+}
+.dex-name {
+  font: 17px/1.3 var(--seer-title);
+  color: var(--seer-light);
+  overflow-wrap: anywhere;
+}
+.species .dex-name {
+  color: #fff281;
+}
+.dex-serial {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  left: 5px;
+  padding: 1px 5px;
+  font: 14px/1.25 var(--seer-number);
+  color: var(--seer-light);
+  background: #020c1e;
+  border-radius: 3px;
 }
 </style>

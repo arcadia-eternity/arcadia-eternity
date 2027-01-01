@@ -58,7 +58,7 @@ async function enterBattle(page: Page) {
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
   await expect(page).toHaveURL(/#\/battle\?/)
   const team = page.getByRole('heading', { name: '完整队伍', exact: true }).locator('..')
-  await team.getByText('休罗斯', { exact: true }).click()
+  await team.getByRole('button', { name: /休罗斯/ }).click()
   await page.getByRole('button', { name: '确认', exact: true }).click()
   await expect(page.getByTestId('battle-command-dock')).toBeVisible()
   await expect(page.getByText('对战开始！', { exact: true })).toBeVisible()
@@ -83,7 +83,7 @@ async function attackUntilResult(page: Page) {
     await expect(page.locator(`[data-skill-base-id="${id}"]`)).toBeDisabled()
   }
   await expect(result).toBeVisible()
-  await expect(result.getByRole('heading')).toHaveText(/胜利！|失败\.\.\.|平局/)
+  await expect(result.getByRole('heading')).toHaveAccessibleName(/^(战斗胜利|战斗失败|平局)$/)
   expect(turns).toBeGreaterThan(0)
   return turns
 }
@@ -204,11 +204,11 @@ test('environment team selection opens before battle and keeps the starter selec
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
   const team = page.getByRole('heading', { name: '完整队伍', exact: true }).locator('..')
   await expect(team).toBeVisible()
-  const rosterPet = page.locator('.battle-roster--left').getByRole('button', { name: '休罗斯', exact: true })
+  const rosterPet = page.locator('.battle-roster--left button[aria-label^="休罗斯"]')
   // Model an enter event queued while the loading/team overlay was taking control.
   await rosterPet.locator('..').dispatchEvent('pointerenter', { pointerType: 'mouse' })
   await expect(page.getByRole('tooltip')).toHaveCount(0)
-  await team.getByText('休罗斯', { exact: true }).click()
+  await team.getByRole('button', { name: /休罗斯/ }).click()
   await page.getByRole('button', { name: '确认', exact: true }).click()
   await expect(page.getByTestId('battle-command-dock')).toBeVisible()
   await rosterPet.hover()
@@ -266,8 +266,7 @@ test('a smaller published slot limit keeps overflow equipped until the player re
   await expect(page.getByRole('combobox', { name: '普通技能 2', exact: true })).toBeVisible()
   await expect(page.getByText('超出槽位', { exact: true })).toBeVisible()
   const extra = page.getByTestId('normal-skill-1')
-  await extra.hover()
-  await extra.locator('.el-select__clear').click()
+  await page.getByRole('button', { name: '移除普通技能 2', exact: true }).click()
   await expect(extra).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: /^普通技能 \d+$/ })).toHaveCount(1)
   await expect(page.getByTestId('normal-skill-0')).toContainText('气力')
@@ -294,10 +293,12 @@ test('shipped random battles start offline without a team submission or roster s
   await page.getByPlaceholder('留空使用随机种子').fill('274')
   await start.click()
   const own = page.locator('.battle-loading__fighter--left')
-  await expect(own.locator('.pet-icon:not([aria-label="Pet icon 0"])')).toHaveCount(6)
+  await expect(own.locator('.pet-icon:not([aria-label="Pet icon 999"])')).toHaveCount(6)
   await expect(own.locator('.battle-loading__reserves li')).toHaveCount(5)
   await expect(
-    page.locator('.battle-loading__fighter--right .battle-loading__reserves [aria-label="Pet icon 0"]'),
+    page.locator(
+      '.battle-loading__fighter--right .battle-loading__reserves .seer-unknown-pet[aria-label="Pet icon 999"]',
+    ),
   ).toHaveCount(5)
   await expect(page.getByTestId('battle-command-dock')).toBeVisible()
   await expect(page.getByRole('heading', { name: '完整队伍' })).toHaveCount(0)

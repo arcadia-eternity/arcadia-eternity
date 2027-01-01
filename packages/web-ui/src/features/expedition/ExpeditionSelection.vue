@@ -11,88 +11,76 @@ onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" class="selection" :aria-label="title" @cancel.prevent="emit('close')">
+  <dialog
+    ref="dialog"
+    class="selection seer-window seer-window--metal seer-ui"
+    :aria-label="title"
+    @cancel.prevent="emit('close')"
+  >
     <header>
-      <button type="button" @click="emit('close')">‹ 返回</button>
-      <h2>{{ title }}</h2>
+      <span class="seer-pet-icon" aria-hidden="true"></span>
+      <h2 class="seer-title">{{ title }}</h2>
+      <button type="button" class="seer-btn seer-btn--close" aria-label="返回" @click="emit('close')"></button>
     </header>
-    <div class="selection-body"><slot /></div>
+    <div class="selection-body seer-scroll"><slot /></div>
     <footer v-if="$slots.actions"><slot name="actions" /></footer>
   </dialog>
 </template>
 
 <style scoped>
-.selection {
-  width: 100%;
-  height: 100%;
+dialog.selection {
+  width: min(94rem, 100%);
+  height: min(60rem, 100%);
   max-width: none;
   max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: #0c1b2d;
-  color: #eef6ff;
+  margin: auto;
+  --seer-surface: #040d1a;
+  background: var(--seer-wash), repeating-linear-gradient(transparent 0 9px, #30dafa12 9px 10px), var(--seer-surface);
+  font: clamp(14px, 1.28vw, 17px)/1.5 var(--seer-body);
+}
+.selection::backdrop {
+  background: #010718b8;
 }
 .selection[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.selection header,
-.selection footer {
-  display: flex;
+.selection > header {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem clamp(1rem, 5vw, 4rem);
-  background: #142a43;
+  gap: 8px;
+  padding: 8px clamp(10px, 2vw, 32px);
 }
-.selection h2 {
-  margin: 0;
-  font-size: 1.25rem;
+.selection > header h2 {
+  font: clamp(19px, 2.1vw, 29px)/1.25 var(--seer-title);
+  justify-self: center;
+  width: min(100%, 40rem);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
-.selection footer {
+.selection > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  padding: 8px 2%;
+  gap: 12px;
+  border-top: 1px solid var(--seer-rule);
 }
 .selection-body {
+  min-height: 0;
   overflow: auto;
-  padding: 1rem clamp(1rem, 5vw, 4rem);
-}
-.selection :deep(.party-strip) {
-  position: sticky;
-  top: -1rem;
-  z-index: 1;
-  background: #0c1b2d;
-}
-.selection :deep(button) {
-  border: 1px solid #566f8b;
-  border-radius: 0.5rem;
-  background: #1c3856;
-  color: inherit;
-  padding: 0.5rem 0.75rem;
-}
-.selection :deep(button[aria-pressed='true']) {
-  border-color: #99d4ff;
-  background: #294f75;
+  padding: 2px clamp(6px, 1.5vw, 22px) 6px;
 }
 .selection :deep(button:disabled) {
   opacity: 0.5;
 }
-.selection :deep(.selection-grid) {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-}
-.selection :deep(.selection-options) {
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
-}
 @media (pointer: coarse) {
   .selection-body :deep([data-description-kind][tabindex='0']) {
     min-height: 2rem;
-    padding-inline: 0.35rem;
-    border-radius: 0.4rem;
-    background: rgb(255 255 255 / 9%);
-    box-shadow: inset 0 -1px currentColor;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
   }
 }
 </style>

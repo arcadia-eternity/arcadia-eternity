@@ -3,7 +3,7 @@ import { inject, computed, ref, nextTick, onMounted, onUnmounted, watch, type Re
 import { useRoute } from 'vue-router'
 import type { BattleStage } from './useBattleStage'
 import type { useBattleTimeline } from './useBattleTimeline'
-import type { useBattleCommands } from './useBattleCommands'
+import type { useTeamSelection } from './useTeamSelection'
 import { BattleStatus as BattleStatusEnum, type BattleState } from '@arcadia-eternity/const'
 import { traceError } from '@/services/diagnostics'
 import { useBattlePreparation, withDeadline } from '@/composition/useBattlePreparation'
@@ -32,13 +32,12 @@ export function useBattleStartup({
   battleEntered: Ref<boolean>
   initAdaptiveScaling: () => void
   setupDisconnectHandlers: () => void
-  snapshotSelection: ReturnType<typeof useBattleCommands>['snapshotSelection']
+  snapshotSelection: ReturnType<typeof useTeamSelection>['snapshotSelection']
 }) {
   const route = useRoute()
   const { setupMessageSubscription } = timeline
   const {
-    leftPetRef,
-    rightPetRef,
+    petSprites,
     initialPetEntryAnimation,
     climaxEffectRef,
     koBannerRef,
@@ -91,15 +90,15 @@ export function useBattleStartup({
   async function checkPetSpritesReady(revealedOnly = false): Promise<void> {
     await nextTick()
     const sides = [
-      { player: currentPlayer.value, sprite: leftPetRef.value },
-      { player: opponentPlayer.value, sprite: rightPetRef.value },
+      { player: currentPlayer.value, sprite: petSprites.value.left },
+      { player: opponentPlayer.value, sprite: petSprites.value.right },
     ]
     for (const { player, sprite } of sides) {
       const activePet = player?.team?.find(pet => pet.id === player.activePet)
       // Hidden opponents are revealed after the player-ready handshake.
       if (activePet && !activePet.isUnknown && !sprite) throw new Error('首发精灵资源尚未初始化')
     }
-    const sprites = currentPlayer.value?.activePets ? [...stage.fighters.values()] : sides.map(({ sprite }) => sprite)
+    const sprites = [...stage.fighters.values()]
     const starters = sprites.flatMap(sprite => {
       if (!sprite || (revealedOnly && preparedStarters.has(sprite.ready))) return []
       preparedStarters.add(sprite.ready)

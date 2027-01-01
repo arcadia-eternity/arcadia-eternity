@@ -1,123 +1,130 @@
 <template>
-  <div class="max-w-4xl w-full mx-auto p-6 min-h-[calc(100vh-60px)] flex flex-col justify-start gap-6">
-    <h1 class="text-3xl font-bold text-center text-gray-800">本地对战</h1>
+  <div class="local-stage seer-sky">
+    <div class="local-setup seer-ui seer-controls seer-window seer-window--metal">
+      <h1 class="seer-title">本地对战</h1>
 
-    <div class="bg-gray-50 rounded-lg p-6 shadow-lg border border-gray-200">
-      <div class="mb-6 p-4 bg-white rounded-md border border-gray-200 flex flex-col gap-3">
-        <div v-if="showEnvironmentPicker" class="flex flex-wrap items-center gap-3">
-          <label class="grid gap-1 flex-1 min-w-48">
-            对战环境
+      <div class="setup-grid" :class="{ paired: !environmentTimer && !environmentSelection }">
+        <div class="seer-inset seer-scan p-4 flex flex-col gap-3">
+          <div v-if="showEnvironmentPicker" class="flex flex-wrap items-center gap-3">
+            <label class="grid gap-1 flex-1 min-w-48">
+              对战环境
+              <el-select
+                v-bind="seerSelect"
+                v-model="selectedEnvironmentId"
+                aria-label="对战环境"
+                placeholder="选择对战环境"
+                :clearable="!desktop && !bundledWeb"
+                :disabled="discovering || loadingPhase === 'battle'"
+                @change="changeEnvironment"
+              >
+                <el-option
+                  v-for="choice in environmentChoices"
+                  :key="choice.id"
+                  :label="choice.name"
+                  :value="choice.id"
+                  :disabled="!choice.available"
+                />
+              </el-select>
+            </label>
+            <router-link to="/environments" class="text-(--seer-light) self-end py-1">查看环境</router-link>
+          </div>
+          <label v-if="selectedEnvironmentId" class="grid gap-1">
+            临时附加包
             <el-select
-              v-model="selectedEnvironmentId"
-              aria-label="对战环境"
-              placeholder="选择对战环境"
-              :clearable="!desktop && !bundledWeb"
-              :disabled="discovering || loadingPhase === 'battle'"
-              @change="changeEnvironment"
+              v-bind="seerSelect"
+              v-model="attachedPackages"
+              multiple
+              clearable
+              filterable
+              aria-label="临时附加包"
+              placeholder="选择内容包"
+              :disabled="discovering || launching"
+              @change="prepareConfiguration()"
             >
               <el-option
-                v-for="choice in environmentChoices"
-                :key="choice.id"
-                :label="choice.name"
-                :value="choice.id"
-                :disabled="!choice.available"
+                :value="trainingKitId"
+                label="训练工具包"
+                :disabled="
+                  (!environment && !attachedPackages.includes(trainingKitId)) || randomTeams || format === 'doubles'
+                "
               />
+              <el-option v-for="pkg in packageChoices" :key="pkg.id" :value="pkg.id" :label="pkg.label" />
             </el-select>
           </label>
-          <router-link to="/environments" class="text-blue-600 self-end py-1">查看环境</router-link>
-        </div>
-        <label v-if="selectedEnvironmentId" class="grid gap-1">
-          临时附加包
-          <el-select
-            v-model="attachedPackages"
-            multiple
-            clearable
-            filterable
-            aria-label="临时附加包"
-            placeholder="选择内容包"
-            :disabled="discovering || launching"
-            @change="prepareConfiguration()"
+          <p v-if="packageError" role="alert" class="text-red-600">{{ packageError }}</p>
+          <p
+            v-if="environment?.gameplayRevision"
+            class="text-sm text-(--seer-sub)"
+            :title="environment.gameplayRevision"
           >
-            <el-option
-              :value="trainingKitId"
-              label="训练工具包"
-              :disabled="
-                (!environment && !attachedPackages.includes(trainingKitId)) || randomTeams || format === 'doubles'
-              "
+            {{ usingPreviousVersion ? '上次应用版本' : '环境版本' }} {{ environment.gameplayRevision.slice(0, 8) }}
+          </p>
+          <div v-if="configurationError" class="flex flex-wrap items-center gap-2">
+            <p role="alert" class="text-(--seer-red)">{{ configurationError }}</p>
+            <SeerButton link type="primary" @click="prepareConfiguration({ discover: true })">重试</SeerButton>
+          </div>
+          <p v-if="poolIssue" role="status">{{ poolIssue }}</p>
+          <template v-if="!randomTeams">
+            <TeamLibrarySelect
+              :delegate="teamSelectors[0]!"
+              label="玩家1队伍"
+              :disabled="!teamsInitialized || launching"
             />
-            <el-option v-for="pkg in packageChoices" :key="pkg.id" :value="pkg.id" :label="pkg.label" />
-          </el-select>
-        </label>
-        <p v-if="packageError" role="alert" class="text-red-600">{{ packageError }}</p>
-        <p v-if="environment?.gameplayRevision" class="text-sm text-gray-600" :title="environment.gameplayRevision">
-          {{ usingPreviousVersion ? '上次应用版本' : '环境版本' }} {{ environment.gameplayRevision.slice(0, 8) }}
-        </p>
-        <div v-if="configurationError" class="flex flex-wrap items-center gap-2">
-          <p role="alert" class="text-red-600">{{ configurationError }}</p>
-          <el-button link type="primary" @click="prepareConfiguration({ discover: true })">重试</el-button>
+            <label v-if="attachedPackages.includes(trainingKitId)" class="seer-tab seer-tab--check">
+              <input
+                v-model="useDummy"
+                type="checkbox"
+                :disabled="!configurationReady || !!environment?.dummyIssue || launching"
+              />
+              对手使用训练沙包
+            </label>
+            <p v-if="environment?.dummyIssue" role="status">{{ environment.dummyIssue }}</p>
+            <TeamLibrarySelect
+              v-if="!useDummy"
+              :delegate="teamSelectors[1]!"
+              label="玩家2队伍（AI）"
+              :disabled="!teamsInitialized || launching"
+            />
+            <router-link to="/team-builder" class="text-(--seer-light)">管理个人编队</router-link>
+          </template>
         </div>
-        <p v-if="poolIssue" role="status">{{ poolIssue }}</p>
-        <template v-if="!randomTeams">
-          <TeamLibrarySelect
-            :delegate="teamSelectors[0]!"
-            label="玩家1队伍"
-            :disabled="!teamsInitialized || launching"
-          />
-          <el-checkbox
-            v-if="attachedPackages.includes(trainingKitId)"
-            v-model="useDummy"
-            :disabled="!configurationReady || !!environment?.dummyIssue || launching"
+
+        <BattleOptionsEditor
+          v-if="configurationReady"
+          v-model:battle-config="battleConfig"
+          v-model:timer-config="timerConfig"
+          :environment-timer="environmentTimer"
+          :environment-selection="environmentSelection || useDummy || format === 'doubles'"
+        />
+
+        <div v-if="configurationReady && (!environmentTimer || !environmentSelection)" class="preset-strip">
+          <button class="seer-tab" @click="loadPreset('default')">默认配置</button>
+          <button class="seer-tab" @click="loadPreset('fast')">快速对战</button>
+          <button class="seer-tab" @click="loadPreset('competitive')">竞技模式</button>
+          <button
+            class="seer-tab"
+            v-if="!environmentSelection && !useDummy && format === 'singles'"
+            @click="loadPreset('teamSelection')"
           >
-            对手使用训练沙包
-          </el-checkbox>
-          <p v-if="environment?.dummyIssue" role="status">{{ environment.dummyIssue }}</p>
-          <TeamLibrarySelect
-            v-if="!useDummy"
-            :delegate="teamSelectors[1]!"
-            label="玩家2队伍（AI）"
-            :disabled="!teamsInitialized || launching"
-          />
-          <router-link to="/team-builder" class="text-blue-600">管理个人编队</router-link>
-        </template>
+            团队选择测试
+          </button>
+        </div>
       </div>
 
-      <BattleOptionsEditor
-        v-if="configurationReady"
-        v-model:battle-config="battleConfig"
-        v-model:timer-config="timerConfig"
-        :environment-timer="environmentTimer"
-        :environment-selection="environmentSelection || useDummy || format === 'doubles'"
-      />
-
-      <div
-        v-if="configurationReady && (!environmentTimer || !environmentSelection)"
-        class="flex flex-wrap gap-2 justify-center mt-6 pt-6 border-t border-gray-200"
-      >
-        <el-button @click="loadPreset('default')">默认配置</el-button>
-        <el-button @click="loadPreset('fast')">快速对战</el-button>
-        <el-button @click="loadPreset('competitive')">竞技模式</el-button>
-        <el-button
-          v-if="!environmentSelection && !useDummy && format === 'singles'"
-          @click="loadPreset('teamSelection')"
-          >团队选择测试</el-button
+      <!-- 对战控制区域 -->
+      <div class="seer-command-deck">
+        <button
+          class="seer-btn seer-btn--hero"
+          :aria-busy="loadingPhase !== null"
+          @click="startLocalBattle"
+          :disabled="!canStart"
         >
-      </div>
-    </div>
+          {{ startLabel }}
+        </button>
 
-    <!-- 对战控制区域 -->
-    <div class="text-center">
-      <el-button
-        type="primary"
-        size="large"
-        :loading="loadingPhase !== null"
-        @click="startLocalBattle"
-        :disabled="!canStart"
-        >{{ startLabel }}</el-button
-      >
-
-      <!-- 错误提示 -->
-      <div v-if="errorMessage" role="alert" class="mt-4 p-3 text-red-600 border border-red-400 rounded-md bg-red-50">
-        {{ errorMessage }}
+        <div v-if="errorMessage" role="alert" class="mt-4 p-3 text-(--seer-red)">
+          {{ errorMessage }}
+        </div>
       </div>
     </div>
     <SupportButton v-if="isStaticMode" />
@@ -125,6 +132,8 @@
 </template>
 
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
+import { seerSelect } from '@/components/seerSelect'
 import BattleOptionsEditor from '@/components/battle/BattleOptionsEditor.vue'
 import SupportButton from '@/features/support/SupportButton.vue'
 import TeamLibrarySelect from '@/components/team/TeamLibrarySelect.vue'
@@ -535,3 +544,49 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+.local-stage {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-block: 16px;
+}
+.local-stage::before {
+  mask-image: linear-gradient(#0002, #0004 58%, #0002);
+}
+.local-setup {
+  width: min(96%, 920px);
+  margin-inline: auto;
+}
+.seer-title {
+  padding: 20px 12px;
+}
+.setup-grid {
+  display: grid;
+  gap: 14px;
+  margin-inline: clamp(8px, 2vw, 24px);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.setup-grid > :first-child,
+.preset-strip {
+  grid-column: 1 / -1;
+}
+.preset-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.seer-command-deck .seer-btn {
+  min-width: 200px;
+}
+@media (min-width: 780px) {
+  .setup-grid.paired {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .setup-grid :deep(.basic-options) {
+    grid-column: 1 / -1;
+  }
+}
+</style>

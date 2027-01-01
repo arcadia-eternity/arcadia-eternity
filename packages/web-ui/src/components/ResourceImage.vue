@@ -8,4 +8,17 @@ watch(error, value => {
   if (value) emit('error', value)
 })
 </script>
-<template><img v-if="src" :src="url || undefined" @error="emit('error', new Error('图片解码失败'))" /></template>
+<template>
+  <img
+    v-if="src"
+    :src="url || undefined"
+    :class="{ 'media-pending': !url && !error }"
+    @error="emit('error', new Error('图片解码失败'))"
+  />
+</template>
+
+<style scoped>
+.media-pending {
+  visibility: hidden;
+}
+</style>

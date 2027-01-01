@@ -33,15 +33,21 @@ const tables = computed(() => {
 })
 </script>
 <template>
-  <section v-if="selected" class="chart" aria-label="属性克制表">
+  <section v-if="selected" class="chart seer-scroll" aria-label="属性克制表">
     <div class="choices" role="group" aria-label="选择属性">
-      <button v-for="e in elements" :key="e.id" :aria-pressed="selected.id === e.id" @click="choice = e.id">
+      <button
+        class="seer-tab"
+        v-for="e in elements"
+        :key="e.id"
+        :aria-pressed="selected.id === e.id"
+        @click="choice = e.id"
+      >
         <ElementIcon :element="e.id" aria-hidden="true" />{{ e.name }}
       </button>
     </div>
     <div class="tables">
-      <section v-for="{ direction, rows } in tables" :key="direction">
-        <h2>{{ selected.name }} · {{ direction }}</h2>
+      <section class="seer-inset seer-scan" v-for="{ direction, rows } in tables" :key="direction">
+        <h2 class="seer-section-title">{{ selected.name }} · {{ direction }}</h2>
         <div v-for="[rate, targets] in rows" :key="rate" class="rate">
           <strong :class="{ high: rate > 1, low: rate < 1 }">{{ rate }}×</strong>
           <div class="targets">
@@ -73,16 +79,10 @@ const tables = computed(() => {
   gap: 1em;
   margin-top: 1em;
 }
-.tables section {
-  background: #0a2135;
-  border: 1px solid #416782;
-  border-radius: 12px;
-  overflow: hidden;
-}
-h2 {
-  background: #174766;
-  padding: 0.6em 1em;
-  font-weight: 700;
+.tables h2 {
+  margin: 0;
+  padding: 0.7em;
+  font-size: 1.15em;
 }
 .rate {
   display: flex;
@@ -92,7 +92,8 @@ h2 {
 }
 strong {
   flex: none;
-  width: 4.4em;
+  width: 3.6em;
+  font: 1.2em var(--seer-number);
   color: #b7cbd9;
 }
 .high {

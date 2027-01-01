@@ -19,7 +19,7 @@ it('shows partial progress after a catch without leveling and hides the meter at
     experience: experienceAt(8) + 93,
   } as Member
   const wrapper = mount(ExpeditionMemberHeader, { props: { member } })
-  expect(wrapper.get('.name').text()).toContain('雄性')
+  expect(wrapper.get('.name img.seer-gender-icon').attributes('alt')).toBe('雄性')
   const progress = wrapper.get('progress').element
   expect(progress.value).toBe(93)
   expect(progress.max).toBe(experienceAt(9) - experienceAt(8))

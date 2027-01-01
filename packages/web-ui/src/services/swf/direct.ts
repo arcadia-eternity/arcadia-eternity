@@ -100,7 +100,7 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
       if (!trusted.has(sha256Hex(new Uint8Array(data)))) return loadIsolated(bytes)
       if (sha256Hex(new Uint8Array(container)) !== __SWF_CONTAINER_SHA256__[timeline ? 'timeline' : 'movie'])
         throw Error('SWF container does not match this client build')
-      const placement = typeof timeline === 'object' ? timeline : undefined
+      const placement = typeof timeline === 'object' ? timeline : bytes.moviePlacement
       if (placement && ![placement.x, placement.y, placement.scale].every(Number.isFinite))
         throw Error('Invalid timeline placement')
       await Promise.all([validateSwfFile(data), validateSwfFile(container)])
@@ -138,7 +138,7 @@ function createPlayer(layer: HTMLElement, emit: SwfEventHandler, trusted: Readon
             scaleY: String(placement?.scale ?? 1.1),
             preview: typeof timeline === 'string' ? timeline : '',
           },
-          ...(canvas && { preferredRenderer: 'canvas' }),
+          preferredRenderer: canvas ? 'canvas' : 'webgl',
           allowScriptAccess: true,
           autoplay: 'on',
           unmuteOverlay: 'hidden',

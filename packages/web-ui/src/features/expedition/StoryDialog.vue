@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { CircleCheck, Close, Compass, Lock, Switch } from '@element-plus/icons-vue'
+import { CircleCheck, Lock, Switch } from '@element-plus/icons-vue'
 import { selectableStories, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -26,17 +26,22 @@ function confirm() {
 }
 </script>
 <template>
-  <dialog ref="dialog" aria-label="选择终章首领" @close="emit('close')">
+  <dialog
+    class="seer-window seer-window--metal seer-scan"
+    ref="dialog"
+    aria-label="选择终章首领"
+    @close="emit('close')"
+  >
     <header>
-      <Compass />
-      <h2>选择终章首领</h2>
-      <button aria-label="关闭" @click="dialog?.close()"><Close /></button>
+      <h2 class="seer-art">选择终章首领</h2>
+      <button class="seer-btn seer-btn--close" aria-label="关闭" @click="dialog?.close()"></button>
     </header>
-    <div class="choices">
+    <div class="choices seer-scroll">
       <button
         v-for="s in world.spec.stories"
         :key="s.id"
-        class="boss"
+        class="boss seer-cut"
+        :class="{ 'seer-cut--gold': draft === s.id }"
         :disabled="!available.has(s.id)"
         :aria-pressed="draft === s.id"
         @click="draft = s.id"
@@ -58,210 +63,135 @@ function confirm() {
     </div>
     <p>已拥有对应首领时，该剧本也会自动解锁。</p>
     <footer>
-      <button :aria-pressed="!draft" @click="draft = ''"><Switch />随机剧本</button>
-      <button class="confirm" :disabled="!!draft && !available.has(draft)" @click="confirm">确认选择</button>
+      <button class="seer-btn seer-btn--reflect" :aria-pressed="!draft" @click="draft = ''"><Switch />随机剧本</button>
+      <button
+        class="confirm seer-btn seer-btn--reflect seer-btn--gold"
+        :disabled="!!draft && !available.has(draft)"
+        @click="confirm"
+      >
+        确认选择
+      </button>
     </footer>
   </dialog>
 </template>
 <style scoped>
 dialog {
   margin: auto;
-  padding: 0;
-  width: min(740px, 96vw);
+  width: min(700px, 96vw);
   max-width: none;
-  max-height: 95dvh;
-  overflow: auto;
-  background: linear-gradient(150deg, #163756, #091e34 55%);
-  color: #ecf8ff;
-  border: 1px solid #6699b8;
-  border-radius: 20px;
-  box-shadow:
-    0 24px 70px #0009,
-    inset 0 1px #bbf4ff55;
-  font-size: 16px;
+  max-height: 94dvh;
+  font: 16px/1.4 var(--seer-body);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 dialog::backdrop {
-  background: #020b1ac9;
-  backdrop-filter: blur(5px);
+  background: #010916bb;
 }
 header,
 footer,
-button,
 small {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-button {
-  cursor: pointer;
-  color: inherit;
-  background: linear-gradient(#244966, #112741);
-  border: 1px solid #527393;
-  border-radius: 10px;
-  font: inherit;
-  font-weight: 700;
-  padding: 11px 19px;
-  justify-content: center;
-}
-button:enabled:hover,
-button[aria-pressed='true'] {
-  border-color: #78f7ff;
-  color: #78f7ff;
-}
-button:disabled {
-  cursor: default;
-}
-svg {
-  width: 1.2em;
-  height: 1.2em;
+  gap: 6px;
 }
 header {
-  padding: 18px 24px;
-  border-bottom: 1px solid #42607e;
-  background: linear-gradient(110deg, #205173, #122944);
+  position: relative;
+  justify-content: center;
+  padding: 10px 36px;
+  border-bottom: 1px solid var(--seer-rim);
 }
 h2 {
-  font-size: 24px;
-  letter-spacing: 2px;
   margin: 0;
+  font-size: clamp(20px, 4vw, 28px);
 }
-header > svg {
-  color: #7cf4ff;
-  width: 32px;
-  height: 32px;
-}
-header button {
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  padding: 0;
+.seer-btn--close {
+  position: absolute;
+  right: 6px;
 }
 .choices {
-  padding: 20px 24px 0;
   display: grid;
-  gap: 12px;
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  gap: 10px;
+  margin: 14px 8px 0 16px;
+  padding-right: 14px;
 }
 .boss {
   display: grid;
-  grid-template-columns: 94px 1fr auto;
-  gap: 18px;
-  padding: 12px 18px 12px 12px;
+  grid-template-columns: clamp(52px, 12vw, 84px) 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
   text-align: left;
-  background: linear-gradient(110deg, #183a58, #102940);
-  border-color: #395a76;
-  border-radius: 14px;
+  background: #030e19;
+  color: var(--seer-cyan);
+  cursor: pointer;
 }
 .boss:disabled {
-  background: #0c2036;
-  border-color: #314b65;
+  --seer-edge: #387288;
+  cursor: default;
 }
-.boss[aria-pressed='true'] {
-  color: white;
-  background: linear-gradient(105deg, #145269, #103047);
-  box-shadow:
-    inset 0 0 0 1px #69f5ff,
-    0 0 16px #42e4fe18;
+.boss:enabled:hover {
+  background: #092838;
+}
+.boss[aria-pressed='true'] b,
+.title {
+  color: var(--seer-gold);
 }
 .pet-icon {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 2px #dfedff50;
-  background-color: #071a2e;
+  border: 1px solid var(--seer-edge);
+  border-radius: 5px;
 }
 b {
-  font-size: 22px;
+  font: 21px var(--seer-title);
 }
 .title {
-  font-size: 14px;
-  font-weight: 500;
-  color: #b8d9ee;
   display: inline-block;
-  margin-left: 12px;
+  margin-left: 10px;
 }
 .condition {
   display: block;
-  margin-top: 7px;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.6;
-  color: #bdd3e5;
+  color: var(--seer-text);
+  margin-top: 4px;
 }
 small {
-  color: #acbfd0;
-  font-size: 14px;
-  gap: 6px;
   white-space: nowrap;
+  color: #afff64;
 }
-.boss:enabled small {
-  color: #7af7ff;
+.boss:disabled small,
+p {
+  color: #accbd9;
+}
+svg {
+  width: 1em;
+  height: 1em;
 }
 p {
   font-size: 14px;
-  color: #9dbcd3;
-  margin: 14px 24px 18px;
+  margin: 10px 18px;
 }
 footer {
-  border-top: 1px solid #375570;
-  background: #06182d;
-  padding: 16px 24px;
-  position: sticky;
-  bottom: 0;
+  justify-content: space-between;
+  border-top: 1px solid var(--seer-rim);
+  padding: 10px 16px;
 }
-button.confirm {
-  margin-left: auto;
-  color: #40280b;
-  background: linear-gradient(#ffe995, #ffb43c);
-  border-color: #fff1a7;
-  padding-inline: 34px;
-}
-button.confirm:enabled:hover {
-  color: #40280b;
-  filter: brightness(1.1);
-}
-@media (max-width: 610px) {
-  header,
-  footer {
-    padding: 12px;
-  }
-  .choices {
-    padding: 12px 10px 0;
-  }
+@media (max-width: 500px) {
   .boss {
-    grid-template-columns: 64px 1fr;
+    grid-template-columns: 56px 1fr;
     gap: 4px 10px;
+    font-size: 14px;
     padding: 10px;
-    position: relative;
   }
-  .pet-icon {
-    align-self: start;
+  small {
+    grid-column: 2;
   }
   .title {
     display: block;
-    margin: 3px 0;
-  }
-  b {
-    font-size: 18px;
-    display: block;
-    padding-right: 68px;
-  }
-  small {
-    position: absolute;
-    right: 9px;
-    top: 13px;
-    font-size: 12px;
-  }
-  .condition {
-    font-size: 14px;
-  }
-  p {
-    margin: 12px;
-  }
-  button.confirm {
-    padding-inline: 16px;
-  }
-  h2 {
-    font-size: 20px;
+    margin: 0;
   }
 }
 </style>

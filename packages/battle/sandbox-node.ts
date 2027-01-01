@@ -5,7 +5,7 @@ import { BattleWorkerManager, type BattleWorkerPolicy } from './src/sandbox/work
 /** Static application Worker only. Guest modules arrive as artifact text, never Worker URLs. */
 export function createNodeBattleWorkerManager(
   policy?: Partial<BattleWorkerPolicy>,
-  effectRuntime: 'sandbox' | 'native' = 'sandbox',
+  effectRuntime: 'sandbox' | 'browser-sandbox' | 'native' = 'sandbox',
 ): BattleWorkerManager {
   return new BattleWorkerManager(() => {
     const worker = new Worker(new URL('./sandbox-node-worker.js', import.meta.url), { workerData: { effectRuntime } })

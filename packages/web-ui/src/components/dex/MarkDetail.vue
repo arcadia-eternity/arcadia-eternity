@@ -1,11 +1,11 @@
 <template>
-  <div class="min-h-full bg-slate-50 px-3 py-5 sm:px-6 sm:py-8">
+  <div class="seer-catalog seer-scan min-h-full px-3 py-5 sm:px-6 sm:py-8">
     <div class="max-w-6xl mx-auto">
       <DexBackLink tab="marks" />
 
       <!-- 加载状态 -->
       <div v-if="loading" class="text-center py-16">
-        <div class="text-gray-800 text-lg">加载中...</div>
+        <div class="text-(--seer-text) text-lg">加载中...</div>
       </div>
 
       <!-- 错误状态 -->
@@ -16,12 +16,10 @@
       <!-- 印记详情 -->
       <div v-else-if="mark" class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <!-- 印记头部信息 -->
-        <div class="rounded-lg border border-teal-200 bg-teal-50 p-5 lg:sticky lg:top-4">
+        <div class="seer-window seer-window--metal dex-profile p-5 lg:sticky lg:top-4">
           <div class="flex flex-col items-center gap-4">
             <!-- 印记图标区域 -->
-            <div
-              class="flex-shrink-0 flex items-center justify-center w-32 h-32 bg-gray-100 border border-gray-200 rounded-lg overflow-hidden"
-            >
+            <div class="flex-shrink-0 flex items-center justify-center w-32 h-32 seer-slot overflow-hidden">
               <ResourceImage
                 v-if="markImageUrl"
                 :src="markImageUrl"
@@ -34,33 +32,24 @@
 
             <!-- 基本信息 -->
             <div class="min-w-0 text-center">
-              <h1 class="text-3xl font-bold text-gray-800 mb-2">
+              <h1 class="text-3xl font-bold text-(--seer-text) mb-2">
                 {{ getMarkName() }}
               </h1>
               <ContentDescription
-                class="text-gray-600 mb-4"
+                class="text-(--seer-sub) mb-4"
                 namespace="mark"
                 :content-id="mark.id"
                 :fallback="getMarkDescription()"
                 :context="{ mark }"
               />
               <div class="flex items-center justify-center md:justify-start space-x-2">
-                <span
-                  v-if="mark.config?.isShield"
-                  class="bg-blue-100 border border-blue-200 text-blue-700 px-2 py-1 rounded text-sm"
-                >
+                <span v-if="mark.config?.isShield" class="seer-inset text-blue-300 px-2 py-1 rounded text-sm">
                   护盾类型
                 </span>
-                <span
-                  v-if="mark.config?.stackable"
-                  class="bg-green-100 border border-green-200 text-green-700 px-2 py-1 rounded text-sm"
-                >
+                <span v-if="mark.config?.stackable" class="seer-inset text-green-300 px-2 py-1 rounded text-sm">
                   可叠加
                 </span>
-                <span
-                  v-if="mark.config?.persistent"
-                  class="bg-purple-100 border border-purple-200 text-purple-700 px-2 py-1 rounded text-sm"
-                >
+                <span v-if="mark.config?.persistent" class="seer-inset text-purple-300 px-2 py-1 rounded text-sm">
                   持久化
                 </span>
               </div>
@@ -70,41 +59,45 @@
 
         <div class="min-w-0 space-y-4">
           <!-- 印记配置 -->
-          <div v-if="mark.config" class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">
+          <div v-if="mark.config" class="seer-inset p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-(--seer-text) mb-4">
               {{ i18next.t('dex.markDetail.config', { ns: 'webui' }) }}
             </h2>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <!-- 持续时间 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.duration', { ns: 'webui' }) }}</div>
-                <div class="text-gray-800 font-bold">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm">{{ i18next.t('dex.markDetail.duration', { ns: 'webui' }) }}</div>
+                <div class="text-(--seer-text) font-bold">
                   {{
                     formatMarkDuration(mark.config.duration, mark.config.durationClock, mark.config.persistent) ??
                     i18next.t('dex.markDetail.unlimited', { ns: 'webui' })
                   }}
                 </div>
-                <div v-if="durationRule" class="mt-1 text-xs text-gray-600">{{ durationRule }}</div>
+                <div v-if="durationRule" class="mt-1 text-xs text-(--seer-sub)">{{ durationRule }}</div>
               </div>
 
               <!-- 最大层数 -->
-              <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.maxStacks', { ns: 'webui' }) }}</div>
-                <div class="text-gray-800 font-bold">{{ mark.config.maxStacks }}</div>
+              <div v-if="mark.config.stackable" class="seer-inset p-3">
+                <div class="text-(--seer-sub) text-sm">
+                  {{ i18next.t('dex.markDetail.maxStacks', { ns: 'webui' }) }}
+                </div>
+                <div class="text-(--seer-text) font-bold">{{ mark.config.maxStacks }}</div>
               </div>
 
               <!-- 叠加策略 -->
-              <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">
+              <div v-if="mark.config.stackable" class="seer-inset p-3">
+                <div class="text-(--seer-sub) text-sm">
                   {{ i18next.t('dex.markDetail.stackStrategy', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800 font-bold">{{ mark.config.stackStrategy }}</div>
+                <div class="text-(--seer-text) font-bold">{{ mark.config.stackStrategy }}</div>
               </div>
 
               <!-- 持久化 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.persistent', { ns: 'webui' }) }}</div>
-                <div class="text-gray-800 font-bold">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm">
+                  {{ i18next.t('dex.markDetail.persistent', { ns: 'webui' }) }}
+                </div>
+                <div class="text-(--seer-text) font-bold">
                   {{
                     mark.config.persistent
                       ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
@@ -114,9 +107,11 @@
               </div>
 
               <!-- 可销毁 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.destroyable', { ns: 'webui' }) }}</div>
-                <div class="text-gray-800 font-bold">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm">
+                  {{ i18next.t('dex.markDetail.destroyable', { ns: 'webui' }) }}
+                </div>
+                <div class="text-(--seer-text) font-bold">
                   {{
                     mark.config.destroyable
                       ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
@@ -126,11 +121,11 @@
               </div>
 
               <!-- 下场保留 -->
-              <div class="bg-white border border-gray-200 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">
+              <div class="seer-tile p-3">
+                <div class="text-(--seer-sub) text-sm">
                   {{ i18next.t('dex.markDetail.keepOnSwitchOut', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800 font-bold">
+                <div class="text-(--seer-text) font-bold">
                   {{
                     mark.config.keepOnSwitchOut
                       ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
@@ -140,11 +135,11 @@
               </div>
 
               <!-- 切换转移 -->
-              <div v-if="mark.config.transferOnSwitch" class="bg-slate-700/30 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">
+              <div v-if="mark.config.transferOnSwitch" class="seer-inset p-3">
+                <div class="text-(--seer-sub) text-sm">
                   {{ i18next.t('dex.markDetail.transferOnSwitch', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800 font-bold">
+                <div class="text-(--seer-text) font-bold">
                   {{
                     mark.config.transferOnSwitch
                       ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
@@ -154,11 +149,11 @@
               </div>
 
               <!-- 倒下继承 -->
-              <div v-if="mark.config.inheritOnFaint" class="bg-slate-700/30 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">
+              <div v-if="mark.config.inheritOnFaint" class="seer-inset p-3">
+                <div class="text-(--seer-sub) text-sm">
                   {{ i18next.t('dex.markDetail.inheritOnFaint', { ns: 'webui' }) }}
                 </div>
-                <div class="text-gray-800 font-bold">
+                <div class="text-(--seer-text) font-bold">
                   {{
                     mark.config.inheritOnFaint
                       ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
@@ -168,44 +163,35 @@
               </div>
 
               <!-- 互斥组 -->
-              <div v-if="mark.config.mutexGroup" class="bg-slate-700/30 rounded-lg p-3">
-                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.mutexGroup', { ns: 'webui' }) }}</div>
-                <div class="text-gray-800 font-bold">{{ mark.config.mutexGroup }}</div>
+              <div v-if="mark.config.mutexGroup" class="seer-inset p-3">
+                <div class="text-(--seer-sub) text-sm">
+                  {{ i18next.t('dex.markDetail.mutexGroup', { ns: 'webui' }) }}
+                </div>
+                <div class="text-(--seer-text) font-bold">{{ mark.config.mutexGroup }}</div>
               </div>
             </div>
           </div>
 
           <!-- 标签 -->
-          <div v-if="mark.tags && mark.tags.length > 0" class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">
+          <div v-if="mark.tags && mark.tags.length > 0" class="seer-inset p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-(--seer-text) mb-4">
               {{ i18next.t('dex.markDetail.tags', { ns: 'webui' }) }}
             </h2>
             <div class="flex flex-wrap gap-2">
-              <span
-                v-for="tag in mark.tags"
-                :key="tag"
-                class="bg-blue-100 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-sm"
-              >
+              <span v-for="tag in mark.tags" :key="tag" class="seer-inset text-blue-300 px-3 py-1 rounded-full text-sm">
                 {{ tag }}
               </span>
             </div>
           </div>
 
           <!-- 效果 -->
-          <div
-            v-if="mark.effect && mark.effect.length > 0"
-            class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6"
-          >
-            <h2 class="text-xl font-bold text-gray-800 mb-4">
+          <div v-if="mark.effect && mark.effect.length > 0" class="seer-inset p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-(--seer-text) mb-4">
               {{ i18next.t('dex.markDetail.effects', { ns: 'webui' }) }}
             </h2>
             <div class="space-y-2">
-              <div
-                v-for="effectId in mark.effect"
-                :key="effectId"
-                class="bg-white border border-gray-200 rounded-lg p-3"
-              >
-                <div class="text-gray-800">{{ effectId }}</div>
+              <div v-for="effectId in mark.effect" :key="effectId" class="seer-tile p-3">
+                <div class="text-(--seer-text)">{{ effectId }}</div>
               </div>
             </div>
           </div>

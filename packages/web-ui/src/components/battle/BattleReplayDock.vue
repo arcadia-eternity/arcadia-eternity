@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
+import SeerRange from '@/components/SeerRange.vue'
+import SeerSelect from '@/components/SeerSelect.vue'
+import { computed, shallowRef, watch, ref, onBeforeUnmount } from 'vue'
 import { DArrowLeft, DArrowRight, Film, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -25,10 +27,6 @@ function seek(turn: number) {
   if (!canSeek.value) return
   emit('seek')
   store.setReplayTurn(turn)
-}
-
-function seekReplay(event: Event) {
-  seek((event.currentTarget as HTMLInputElement).valueAsNumber)
 }
 
 function stopPlayback() {
@@ -95,27 +93,27 @@ function exitReplay() {
       <span>回合 {{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}</span>
       <label class="battle-motion">
         <span class="sr-only">精灵表现</span>
-        <select v-model="gameSettingStore.battleRenderer">
+        <SeerSelect v-model="gameSettingStore.battleRenderer">
           <option value="swf">动态模型</option>
           <option value="image">纯图片战斗</option>
-        </select>
+        </SeerSelect>
       </label>
     </div>
     <div class="battle-dock__commands flex items-center gap-3">
       <button
-        class="battle-control battle-control--icon"
+        class="battle-control seer-glass-surface battle-control--icon"
         title="上一回合"
         :disabled="currentReplayTurn <= 0 || !canSeek"
         @click="seek(currentReplayTurn - 1)"
       >
         <el-icon><DArrowLeft /></el-icon>
       </button>
-      <button class="battle-control" :disabled="!canSeek && !isPlaying" @click="togglePlayback">
+      <button class="battle-control seer-glass-surface" :disabled="!canSeek && !isPlaying" @click="togglePlayback">
         <el-icon><VideoPause v-if="isPlaying" /><VideoPlay v-else /></el-icon>
         {{ isPlaying ? (pendingPause ? '暂停中…' : '暂停') : '播放' }}
       </button>
       <button
-        class="battle-control battle-control--icon"
+        class="battle-control seer-glass-surface battle-control--icon"
         :disabled="!canSeek"
         title="播放当前回合动画并推进到下一个快照"
         @click="playCurrentTurn(true)"
@@ -123,27 +121,26 @@ function exitReplay() {
         <el-icon><Film /></el-icon>
       </button>
       <button
-        class="battle-control battle-control--icon"
+        class="battle-control seer-glass-surface battle-control--icon"
         title="下一回合"
         :disabled="currentReplayTurn >= totalReplayTurns || !canSeek"
         @click="seek(currentReplayTurn + 1)"
       >
         <el-icon><DArrowRight /></el-icon>
       </button>
-      <input
-        type="range"
-        class="min-w-0 flex-1 h-11 accent-[var(--battle-cyan)]"
+      <SeerRange
+        class="min-w-0 flex-1"
+        style="height: 44px"
         aria-label="回放进度"
         :aria-valuetext="`回合 ${currentReplayTurnNumber} / ${totalReplayTurnNumber}`"
-        min="0"
         :max="totalReplayTurns"
-        :value="currentReplayTurn"
+        :model-value="currentReplayTurn"
         :disabled="!totalReplayTurns || !canSeek"
-        @input="seekReplay"
+        @update:model-value="seek"
       />
     </div>
     <div class="battle-dock__actions">
-      <button class="battle-control" @click="exitReplay">返回本地战报</button>
+      <button class="battle-control seer-glass-surface" @click="exitReplay">返回本地战报</button>
     </div>
   </section>
 </template>

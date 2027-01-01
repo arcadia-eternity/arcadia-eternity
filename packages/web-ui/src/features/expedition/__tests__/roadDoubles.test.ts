@@ -42,7 +42,10 @@ it('previews both wild opponents and both living openers without leaking opponen
   const team = ['一', '二', '三', '四'].map((id, i) => ({ id, name: id, gender: Gender.Male, hp: i === 1 ? 0 : 1 }))
   const current = { run: { serial: 1, wins: 10, team, modifiers: { relics: {} } } } as unknown as Journey
   const content = { world: { name: (id: string) => id } } as ExpeditionContent
-  const view = shallowMount(RoadDock, { props: { content, current }, global: { stubs: { ExpeditionParty: false } } })
+  const view = shallowMount(RoadDock, {
+    props: { content, current },
+    global: { stubs: { ExpeditionParty: false, RoutePreview: false } },
+  })
   const [pair, trainer] = view.findAll('.route-cards button')
   const leads = () => view.findAll('.party-strip button').map(button => button.text().includes('首发'))
   expect(pair.text()).toContain('双打')
@@ -73,7 +76,7 @@ it('keeps the required opener in front while choosing its doubles partner', asyn
       lineup: { fixedLead: '伊鲁达', starters: 2, limit: 2 },
       backLabel: '返回',
     },
-    global: { stubs: { PartyPosition: false } },
+    global: { stubs: { PartyPosition: false, SeerSelect: false } },
   })
   const rows = view.findAll('li')
   expect(rows[0].text()).toMatch(/伊鲁达.*固定首发/)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { clone } from 'jsondiffpatch'
 import { canonical } from '@arcadia-eternity/local-profile'
@@ -171,9 +172,9 @@ function saveCopy() {
 
 <template>
   <nav class="flex flex-wrap items-center gap-y-2 p-3">
-    <el-button :tag="RouterLink" :to="roomPath">返回房间</el-button>
-    <el-button v-if="ready && canUndoImport" @click="undoImport">撤销本场导入</el-button>
-    <el-button v-if="draft" :disabled="!storage.canEdit" @click="saveCopy">另存为个人队伍</el-button>
+    <SeerButton :tag="RouterLink" :to="roomPath">返回房间</SeerButton>
+    <SeerButton v-if="ready && canUndoImport" @click="undoImport">撤销本场导入</SeerButton>
+    <SeerButton v-if="draft" :disabled="!storage.canEdit" @click="saveCopy">另存为个人队伍</SeerButton>
   </nav>
   <TeamEditor v-if="ready" :delegate="delegate" />
   <el-card v-else class="m-4" shadow="never" :aria-busy="!error">
@@ -186,7 +187,7 @@ function saveCopy() {
       aria-label="正在核对房间环境"
     />
     <el-alert v-else title="等待服务器连接" type="info" show-icon :closable="false" />
-    <el-button v-if="error" class="mt-3" @click="attempt++">重新核对</el-button>
+    <SeerButton v-if="error" class="mt-3" @click="attempt++">重新核对</SeerButton>
     <ul v-if="draft && error" class="mt-3">
       <li v-for="pet in draft.pets" :key="pet.id">{{ pet.name }} · {{ pet.species }}</li>
     </ul>

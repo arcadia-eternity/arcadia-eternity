@@ -27,45 +27,43 @@ test('offers fullscreen in portrait and keeps battle details visible in fullscre
   await page.getByRole('button', { name: '进入全屏', exact: true }).tap()
   await expect(page.locator('.battle-viewport:fullscreen')).toBeVisible()
   await page.getByRole('button', { name: '气力详情' }).tap()
-  await expect(page.locator(':fullscreen [role="tooltip"]')).toBeVisible()
+  const sheet = page.locator(':fullscreen').getByRole('dialog', { name: '技能详情' })
+  await expect(sheet).toBeInViewport()
+  await expect(sheet.getByRole('heading', { name: /气力/ })).toBeVisible()
 })
 
-test('skill details follow battle scale and stay above the command dock', async ({ page }) => {
-  await expect(page.locator('.battle-portrait')).toBeVisible()
-  await page.getByRole('button', { name: '战斗', exact: true }).tap()
+test('skill details use a bottom sheet in portrait and a scaled tooltip above the landscape dock', async ({ page }) => {
   const info = page.getByRole('button', { name: '烈焰绝袭击详情' })
+  await info.tap()
+  const sheet = page.getByRole('dialog', { name: '技能详情' })
+  await expect(sheet).toBeInViewport({ ratio: 0.999999 })
+  await expect(sheet.getByRole('heading', { name: /烈焰绝袭击/ })).toBeVisible()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.locator('.battle-shell')).not.toHaveClass(/battle-portrait/)
+  await expect(sheet).toHaveCount(0)
   await info.tap()
   const tooltip = page.getByRole('tooltip').filter({ has: page.getByRole('heading', { name: '技能属性' }) })
   await expect(tooltip).toBeVisible()
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
-  ]) {
-    await page.setViewportSize(viewport)
-    // Before the resize observer runs, the shell and detail still agree on the previous scale.
-    const portrait = viewport.height > viewport.width
-    await expect(page.locator('.battle-shell')).toHaveClass(portrait ? /battle-portrait/ : /^(?!.*battle-portrait)/)
-    await expect
-      .poll(() =>
-        tooltip.evaluate(el => {
-          const shell = document.querySelector<HTMLElement>('.battle-shell')!
-          const scale = shell.getBoundingClientRect().width / shell.offsetWidth
-          return Math.abs(el.getBoundingClientRect().width - (el as HTMLElement).offsetWidth * scale)
-        }),
-      )
-      .toBeLessThan(1)
-    await expect(tooltip).toHaveCSS('pointer-events', 'none')
-    const panel = (await tooltip.boundingBox())!
-    const dock = (await page.getByTestId('battle-command-dock').boundingBox())!
-    expect(panel.y + panel.height).toBeLessThan(dock.y)
-  }
+  await expect
+    .poll(() =>
+      tooltip.evaluate(el => {
+        const shell = document.querySelector<HTMLElement>('.battle-shell')!
+        const scale = shell.getBoundingClientRect().width / shell.offsetWidth
+        return Math.abs(el.getBoundingClientRect().width - (el as HTMLElement).offsetWidth * scale)
+      }),
+    )
+    .toBeLessThan(1)
+  await expect(tooltip).toHaveCSS('pointer-events', 'none')
+  const panel = (await tooltip.boundingBox())!
+  const dock = (await page.getByTestId('battle-command-dock').boundingBox())!
+  expect(panel.y + panel.height).toBeLessThan(dock.y)
   const switchTab = page.getByRole('button', { name: '换宠', exact: true })
   await switchTab.tap()
   await expect(switchTab).toHaveAttribute('aria-pressed', 'true')
   await expect(tooltip).toHaveCount(0)
 })
 
-test('touch details replace each other and expire without another tap', async ({ page }) => {
+test('touch marks replace each other and yield to opponent details', async ({ page }) => {
   const marks = page.locator('[data-battle-status="left"] .battle-mark__trigger')
   const detail = page.locator('[role="tooltip"]:not([inert])')
   await marks.first().tap()
@@ -76,40 +74,23 @@ test('touch details replace each other and expire without another tap', async ({
   await expect(marks.nth(1)).toHaveAttribute('aria-expanded', 'true')
   await expect(detail).toHaveCount(1)
   await page.getByRole('button', { name: '对方精灵' }).tap()
-  const opponent = (await page.locator('.battle-dock__pets button').first().boundingBox())!
-  await page.touchscreen.tap(opponent.x + opponent.width / 2, opponent.y + opponent.height / 2)
-  await expect(detail).toContainText('休罗斯')
-  await expect(detail).toHaveCSS('pointer-events', 'none')
-  await expectControlsClear(detail)
-  await page.getByRole('button', { name: '战斗', exact: true }).tap()
-  const info = page.getByRole('button', { name: '烈焰绝袭击详情' })
-  await info.tap()
-  await expect(detail).toContainText('技能属性')
-  await expect(info).toHaveAttribute('aria-expanded', 'true')
-  await expect(detail).toHaveCount(0, { timeout: 5500 })
-  await expect(info).toHaveAttribute('aria-expanded', 'false')
+  await page.locator('.command-page:not([inert]) .team-member').first().tap()
+  const sheet = page.getByRole('dialog', { name: '精灵详情' })
+  await expect(sheet).toContainText('休罗斯')
+  await expect(detail).toHaveCount(0)
+  await sheet.getByRole('button', { name: '关闭详情' }).tap()
+  await expect(sheet).toBeHidden()
 })
 
-test('holding a skill previews it without submitting the action on release', async ({ page }) => {
+test('the portrait info button previews a skill without submitting it', async ({ page }) => {
   await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
   const skill = page.getByRole('button', { name: /^气力 ·/ })
-  await expect(skill).toBeEnabled()
-  const box = (await skill.boundingBox())!
-  const session = await page.context().newCDPSession(page)
-  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  const detail = page.getByRole('tooltip')
-  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] })
-  await session.send('Input.dispatchTouchEvent', {
-    type: 'touchMove',
-    touchPoints: [{ ...center, x: center.x + 16 }],
-  })
-  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect(skill).toBeEnabled()
+  await page.getByRole('button', { name: '气力详情' }).tap()
+  const detail = page.getByRole('dialog', { name: '技能详情' })
+  await expect(detail.getByRole('heading', { name: /气力/ })).toBeVisible()
+  await expect(detail).toContainText('怒气')
+  await detail.getByRole('button', { name: '关闭详情' }).tap()
   await expect(detail).toHaveCount(0)
-  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] })
-  await expect(detail).toContainText('技能属性', { timeout: 2000 })
-  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect(detail).toHaveCount(0, { timeout: 2500 })
   await expect(skill).toBeEnabled()
   await expect(page.locator('.battle-hud__round')).toContainText('1')
   await skill.tap()
@@ -127,20 +108,27 @@ test('active pet stats open toward the battlefield and stay clear of the side ro
     for (const side of ['right', 'left'] as const) {
       const portrait = page.locator(`[data-battle-status="${side}"] .battle-status__portrait`)
       const control = page.locator(`[data-battle-status="${side}"]`).getByRole('button', { name: / 属性$/ })
+      const name = (await control.getAttribute('aria-label'))!.replace(/ 属性$/, '')
       await control.tap()
+      if (viewport.height > viewport.width) {
+        await expect(page.locator('.battle-roster--left')).toBeHidden()
+        const sheet = page.getByRole('dialog', { name: '精灵属性' })
+        await expect(sheet).toContainText(name)
+        await expect(sheet).toBeInViewport({ ratio: 0.999999 })
+        await sheet.getByRole('button', { name: '关闭详情' }).tap()
+        await expect(sheet).toHaveCount(0)
+        continue
+      }
       await expect(control).toHaveAttribute('aria-expanded', 'true')
       const detail = page.locator('[role="tooltip"]:not([inert])')
-      await expect(detail).toContainText((await control.getAttribute('aria-label'))!)
+      await expect(detail).toContainText(name)
+      await expect(detail.getByRole('heading', { name: '属性' })).toBeVisible()
       await expectControlsClear(detail)
       const anchor = (await portrait.boundingBox())!
       const roster = (await page.locator(`.battle-roster--${side}`).boundingBox())!
       const panel = (await detail.boundingBox())!
       const host = (await page.locator('.battle-viewport').boundingBox())!
-      if (viewport.height > viewport.width) {
-        await expect(page.locator('.battle-roster--left')).toBeHidden()
-        if (side === 'right') expect(panel.y).toBeGreaterThan(anchor.y + anchor.height)
-        else expect(panel.y + panel.height).toBeLessThan(anchor.y)
-      } else if (side === 'right') {
+      if (side === 'right') {
         expect(panel.x + panel.width).toBeLessThanOrEqual(Math.min(anchor.x, roster.x))
       } else {
         expect(panel.x).toBeGreaterThanOrEqual(Math.max(anchor.x + anchor.width, roster.x + roster.width))
@@ -160,7 +148,7 @@ test('keeps both sprites mounted while rotating during a turn, then opens the fu
   const pets = page.locator('.battle-scenery .battle-pet-fallback')
   await expect(pets).toHaveCount(2)
   const original = await pets.elementHandles()
-  const commands = page.locator('.battle-dock__commands')
+  const commands = page.locator('.portrait-dock .command-page:not([aria-hidden="true"])')
   expect(await commands.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
   const attack = page.getByTestId('skill-button').filter({ hasText: '奋力突破' })
   await attack.tap()
@@ -179,7 +167,7 @@ test('keeps both sprites mounted while rotating during a turn, then opens the fu
       widths: Array.from(el.querySelectorAll('.battle-pet-fallback'), pet => pet.getBoundingClientRect().width),
     }))
     expect(field.width / field.height).toBeCloseTo(1600 / 900, 3)
-    expect(backdrop.height / field.height).toBeCloseTo(1, 3)
+    expect(backdrop.height / field.height).toBeCloseTo(880 / 900, 3)
     expect(backdrop.x + backdrop.width / 2).toBeCloseTo(field.x + field.width / 2, 1)
     for (const [i, node] of original.entries()) {
       expect(widths[i] / field.width).toBeCloseTo(310 / 1600, 3)
@@ -222,26 +210,26 @@ test('portrait shows multiple field marks and spaces all five commands', async (
     ]
   })
   const marks = page.locator('.battle-hud__marks button')
-  await expect(marks).toHaveText(['雨天', '星移'])
+  await expect(marks).toHaveCount(2)
   const rain = marks.first()
-  await expect(rain).toContainText('雨天')
+  await expect(rain).toHaveAccessibleName('雨天印记详情')
+  await expect(marks.last()).toHaveAccessibleName('星移印记详情')
   await expect(rain).toHaveAccessibleDescription(/永久/)
   const field = (await rain.boundingBox())!
   const status = (await page.locator('.battle-status--right').boundingBox())!
-  expect(field.y).toBeGreaterThanOrEqual(status.y + status.height)
+  expect(field.x + field.width <= status.x || field.y >= status.y + status.height).toBe(true)
   const rects = await page
     .getByTestId('skill-button')
     .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
   expect(rects).toHaveLength(5)
-  expect(rects[1].left - rects[0].right).toBeGreaterThanOrEqual(16)
+  expect(rects[1].left - rects[0].right).toBeGreaterThanOrEqual(12)
   expect(rects[2].top - rects[0].bottom).toBeGreaterThanOrEqual(8)
   expect(rects[4].top - rects[2].bottom).toBeGreaterThanOrEqual(8)
   const wait = (await page.getByTestId('do-nothing-button').boundingBox())!
   const flee = (await page.getByTestId('surrender-button').boundingBox())!
-  expect(wait.x + wait.width).toBeLessThanOrEqual(rects[4].left)
-  expect(flee.x).toBeGreaterThanOrEqual(rects[4].right)
-  expect(wait.y).toBeGreaterThan(rects[2].bottom)
-  expect(flee.y).toBeGreaterThan(rects[2].bottom)
+  expect(wait.x + wait.width).toBeLessThanOrEqual(flee.x)
+  expect(wait.y).toBeGreaterThan(rects[4].bottom)
+  expect(flee.y).toBeGreaterThan(rects[4].bottom)
   await rain.tap()
   await expect(page.getByRole('tooltip')).toContainText('水系技能')
 })
@@ -288,13 +276,13 @@ test('four skills form two rows above a separate command row', async ({ page }) 
     expect(boxes[1].left).toBe(boxes[3].left)
     expect(boxes[2].top).toBe(boxes[3].top)
     const actions = await page
-      .locator('.command-actions button,.battle-dock__tools :is(.gear,.dock-log)')
+      .locator('.portrait-dock footer > button')
       .evaluateAll(nodes => nodes.filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().top))
     expect(actions).toHaveLength(4)
     expect(new Set(actions).size).toBe(1)
     expect(Math.min(...actions)).toBeGreaterThan(boxes[3].bottom)
     expect(
-      await page.locator('.battle-dock__commands').evaluate(el => el.scrollHeight - el.clientHeight),
+      await page.locator('.portrait-dock .skills').evaluate(el => el.scrollHeight - el.clientHeight),
     ).toBeLessThanOrEqual(1)
   }
 })

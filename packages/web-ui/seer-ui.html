@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="./favicon.png" />
+    <title>约瑟传说 · 界面样式库</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(ellipse at 50% 0, #0d3951, transparent 74%), #030b19;
+        padding: clamp(8px, 4vw, 60px) 2vw;
+      }
+      main {
+        margin: auto;
+        max-width: 1120px;
+        position: relative;
+        isolation: isolate;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .demo-level {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        width: 86%;
+      }
+      .demo-level output {
+        color: var(--seer-light);
+      }
+      .demo-level input {
+        grid-column: 1/-1;
+      }
+      .controls .seer-ticket {
+        min-width: 96px;
+      }
+      .controls .seer-progress {
+        width: 80%;
+      }
+      .controls .seer-cradle {
+        width: 98px;
+      }
+      .preview-frame {
+        grid-column: 1/-1;
+      }
+      .preview-frame .seer-window {
+        width: min(460px, 100%);
+        position: relative;
+      }
+      .preview-frame .seer-field {
+        padding: 12px 22px;
+      }
+      h1.seer-title {
+        margin: 18px auto;
+        max-width: 760px;
+        font-size: 22px;
+      }
+      h1 .seer-art {
+        font-size: 32px;
+      }
+      main > nav,
+      main > section,
+      main > footer {
+        margin: 14px 24px;
+      }
+      .preview-tools {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        align-items: center;
+        margin: 0 24px;
+        color: var(--seer-sub);
+        font: 14px var(--seer-body);
+      }
+      .preview-tools b {
+        margin-left: 6px;
+        color: var(--seer-gold);
+      }
+      main.is-narrow { max-width: 390px; }
+      main.is-narrow > section { grid-template-columns: minmax(0, 1fr); }
+      main.is-narrow > nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+      main.is-narrow > nav label { font-size: 13px; padding-inline: 1px; }
+      main.is-narrow > :is(nav, section, .preview-tools) { margin: 12px; }
+      main.is-narrow h1.seer-title { font-size: 17px; }
+      main.is-narrow h1 .seer-art { font-size: 24px; }
+      figure > div.state-example {
+        flex-direction: column;
+        align-content: center;
+        width: 100%;
+      }
+      .state-example > * { max-width: 100%; }
+      .state-example .sample-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .sample-row .seer-action { margin: 0; }
+      .state-example output { color: var(--seer-green); font: 15px var(--seer-body); }
+      .state-example .seer-range { width: 94%; }
+      .meter-samples {
+        width: 100%;
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+      }
+      .effect-surface {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 82px;
+        padding: 10px 16px;
+        overflow: hidden;
+        border-radius: 10px;
+        border: 1px solid var(--seer-cyan);
+        background: #041325;
+        color: var(--seer-light);
+        font: 15px var(--seer-body);
+      }
+      .effect-surface > :not(canvas) { position: relative; text-shadow: 1px 1px 2px #000; }
+      .effect-surface strong { font: 20px var(--seer-title); color: var(--seer-gold); }
+      button.effect-surface { cursor: pointer; }
+      .effect-surface .subdued { opacity: 0.35; }
+      .sample-roster { padding-right: 5px; text-align: center; }
+      .sample-roster [aria-current="true"] {
+        color: var(--seer-gold);
+        box-shadow: inset 0 0 0 1px currentColor;
+        border-radius: 4px;
+      }
+      main > nav {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 12px;
+      }
+      main > nav label {
+        min-height: 40px;
+        font-size: 17px;
+      }
+      main > section {
+        display: none;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      main:has(#buttons:checked) .buttons,
+      main:has(#windows:checked) .windows,
+      main:has(#battle:checked) .battle,
+      main:has(#controls:checked) .controls,
+      main:has(#bag:checked) .bag,
+      main:has(#voyage:checked) .voyage,
+      main:has(#rich:checked) .rich,
+      main:has(#type:checked) .type {
+        display: grid;
+      }
+      main > section > h2 {
+        grid-column: 1/-1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 17px var(--seer-title);
+        color: var(--seer-cyan);
+        margin: 8px 0 0;
+      }
+      main > section > h2::after {
+        content: '';
+        height: 1px;
+        flex: 1;
+        background: linear-gradient(90deg, #207289, transparent);
+      }
+      figure {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+        gap: 12px;
+        margin: 0;
+        background: #071626;
+        border: 1px solid #153f56;
+        border-radius: 5px;
+        padding: 14px 10px 10px;
+      }
+      figure > div:first-child {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        min-height: 45px;
+      }
+      .preview-tools { gap: 8px; }
+      .catalog-search { flex: 1 1 220px; min-width: 0; max-width: 440px; }
+      .catalog-matches {
+        margin: 10px 20px;
+        max-height: 32vh;
+        overflow: auto;
+        display: grid;
+        gap: 4px;
+        color: var(--seer-gold);
+      }
+      .catalog-matches button, .sample-code {
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        border: 0;
+        font: inherit;
+        overflow-wrap: anywhere;
+      }
+      .catalog-matches button { text-align: left; color: var(--seer-light); padding: 6px; }
+      .sample-code::after { content: ' ‹/›'; color: var(--seer-cyan); }
+      .sample-code:hover, .catalog-matches button:hover { color: var(--seer-gold); }
+      figure:has(.sample-code:focus) { border-color: var(--seer-cyan); }
+      .catalog-source {
+        background: #020a14;
+        padding: 12px;
+        overflow: auto;
+        max-height: 50vh;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: var(--seer-light);
+        user-select: text;
+      }
+      figcaption {
+        text-align: center;
+        color: #8db4cc;
+        font:
+          12px/1.4 Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .sample {
+        display: grid;
+        place-items: center;
+        width: min(240px, 100%);
+        min-height: 74px;
+        font-size: 15px;
+        color: var(--seer-text);
+      }
+      .pattern {
+        width: 90px;
+        height: 72px;
+      }
+      .windows .seer-arena .seer-tab {
+        flex: 1;
+        white-space: nowrap;
+        min-height: 6cqw;
+        font-size: 2.5cqw;
+        padding: 0;
+      }
+      .windows .seer-arena span {
+        font: 2.3cqw var(--seer-number);
+      }
+      .windows .seer-radar {
+        width: 84px;
+      }
+      .battle .seer-meter {
+        width: 80%;
+        height: 10px;
+      }
+      .battle .seer-slot {
+        width: 66px;
+        height: 66px;
+        font: 22px var(--seer-number);
+      }
+      .type .palette {
+        grid-column: 1/-1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .palette span {
+        flex: 1 0 100px;
+        display: grid;
+        text-align: center;
+        border: 1px solid #1d485f;
+        border-radius: 5px;
+        overflow: hidden;
+        color: var(--seer-sub);
+        font:
+          13px/2 Consolas,
+          monospace;
+      }
+      .palette span:before {
+        content: '';
+        height: 32px;
+        background: var(--swatch);
+      }
+      main > footer {
+        border-top: 1px solid #1d526b;
+        padding-top: 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        color: var(--seer-sub);
+        font-size: 13px;
+      }
+      code {
+        color: var(--seer-gold);
+      }
+      .bag .seer-avatar {
+        width: 68px;
+        padding: 0;
+      }
+      .bag .seer-avatar-frame {
+        display: grid;
+        place-items: center;
+      }
+      .bag .book-case {
+        width: min(100%, 260px);
+      }
+      .bag .seer-scroll-compact {
+        text-align: left;
+        padding: 0 12px;
+        --seer-scroll-thumb: var(--battle-line);
+      }
+      .bag .seer-socket {
+        width: 54px;
+      }
+      .bag :is(.sample-roster, .seer-scroll-compact) {
+        height: 108px;
+        width: min(220px, 100%);
+        overflow-y: auto;
+        color: var(--seer-light);
+        line-height: 2.25;
+        overscroll-behavior: contain;
+      }
+      .bag .seer-skill,
+      .bag .seer-bag-skill {
+        width: min(255px, 100%);
+        font: 15px var(--seer-body);
+        padding: 9px 14px;
+      }
+      .voyage div > .seer-inventory-slot {
+        width: 54px;
+      }
+      .voyage .seer-map-preview {
+        width: min(100%, 610px);
+      }
+      .voyage .demo-side {
+        flex-direction: column;
+        gap: 4px;
+      }
+      .voyage .seer-stage-banner {
+        margin: 0 auto;
+        width: fit-content;
+        font: 18px var(--seer-title);
+      }
+      .voyage .seer-side-tab {
+        width: 106px;
+      }
+      .bag button,
+      .voyage button {
+        cursor: pointer;
+      }
+      @media (max-width: 900px) {
+        main > section {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        main > nav,
+        main > section,
+        main > footer {
+          margin: 12px;
+        }
+        main > nav {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 6px;
+        }
+      }
+      @media (max-width: 540px) {
+        main > section {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        h1.seer-title {
+          font-size: 17px;
+        }
+        h1 .seer-art {
+          font-size: 24px;
+        }
+        main > nav .seer-tab {
+          font-size: clamp(12px, 3.5vw, 15px);
+          padding-inline: 1px;
+        }
+      }
+      .seer-ui [role="tooltip"].fixed {
+        position: fixed;
+        width: max-content;
+        max-width: min(320px, 90vw);
+      }
+    </style>
+  </head>
+  <body class="seer-ui">
+    <div id="catalog">请通过项目的 Vite 开发服务打开 /seer-ui.html。</div>
+    <script type="module">
+      import { createApp } from 'vue'
+      import { createPinia } from 'pinia'
+      import I18NextVue from 'i18next-vue'
+      import i18next from 'i18next'
+      import { initI18n } from './src/i18n/i18n'
+      import { useGameDataStore } from './src/stores/gameData'
+      import { useResourceStore } from './src/stores/resource'
+      import { loadExpeditionArt } from './src/features/expedition/expeditionArt'
+      import { loadSkins } from './src/services/skins'
+      import SeerUiPreview from './src/SeerUiPreview.vue'
+
+      import source from './src/SeerUiPreview.vue?raw'
+      const app = createApp(SeerUiPreview, { source })
+      app.use(createPinia())
+      app.use(I18NextVue, { i18next })
+      await initI18n()
+      await Promise.all([useGameDataStore().initialize(), useResourceStore().initialize()])
+      await Promise.all([loadSkins(), loadExpeditionArt()])
+      app.mount('#catalog')
+    </script>
+  </body>
+</html>

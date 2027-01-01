@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, provide, ref, shallowRef, watch } from 'vue'
 import type { ContentPackageSummary } from '@arcadia-eternity/protocol'
 import { useRoute } from 'vue-router'
@@ -174,7 +175,7 @@ provide(dexEnvironmentKey, { environments, packages, loading, error, retry })
     <p v-if="loading" role="status">{{ i18next.t('dex.loading', { ns: 'webui' }) }}</p>
     <template v-else>
       <p role="alert" class="mb-3 text-red-800">{{ error }}</p>
-      <el-button @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</el-button>
+      <SeerButton @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</SeerButton>
       <RouterLink :to="{ name: 'Dex' }" class="ml-3 text-teal-800 hover:underline">
         {{ i18next.t('dex.backToDex', { ns: 'webui' }) }}
       </RouterLink>

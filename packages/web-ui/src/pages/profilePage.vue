@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerButton from '@/components/SeerButton.vue'
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { parseBackup, rawProfileBytes } from '@arcadia-eternity/local-profile'
@@ -221,32 +222,32 @@ async function retry(prefer?: 'player' | 'player-data') {
     <p role="status" aria-label="个人资料状态">{{ status }}</p>
     <p v-if="error || profileFailure" role="alert">{{ error || profileFailure }}</p>
     <div class="flex flex-wrap gap-3">
-      <el-button
+      <SeerButton
         :disabled="busy"
         @click="perform(async () => download(await exportProfileBytes(), 'backup.arcadia-profile.json'))"
-        >导出资料</el-button
+        >导出资料</SeerButton
       >
       <label v-if="!remote"
         >导入资料<input type="file" accept=".json" :disabled="busy || profileSwitching || stale" @change="load"
       /></label>
-      <el-button v-if="!remote" :disabled="busy || stale" @click="recover">恢复上一份</el-button>
-      <el-button v-if="remote" :disabled="busy" @click="perform(saveRemoteProfile)">保存到个人资料</el-button>
-      <el-button v-if="profileStatus === 'unsaved'" @click="perform(retryProfileSave)">重试保存</el-button>
-      <el-button v-if="!client.isConnected" @click="perform(() => client.connect())">重新连接</el-button>
+      <SeerButton v-if="!remote" :disabled="busy || stale" @click="recover">恢复上一份</SeerButton>
+      <SeerButton v-if="remote" :disabled="busy" @click="perform(saveRemoteProfile)">保存到个人资料</SeerButton>
+      <SeerButton v-if="profileStatus === 'unsaved'" @click="perform(retryProfileSave)">重试保存</SeerButton>
+      <SeerButton v-if="!client.isConnected" @click="perform(() => client.connect())">重新连接</SeerButton>
     </div>
     <p v-if="profileMigrationNotice" role="alert">{{ profileMigrationNotice }}</p>
-    <el-button
+    <SeerButton
       v-if="!remote && !occupied && (profileStatus === 'blocked' || profileMigrationNotice)"
       @click="perform(async () => download(JSON.stringify(rawLegacyProfileData(), null, 2), 'profile-legacy-raw.json'))"
-      >导出旧原始数据</el-button
+      >导出旧原始数据</SeerButton
     >
     <div v-if="profileStatus === 'blocked'" class="flex flex-wrap gap-3">
-      <el-button :loading="busy" @click="retry()">重新读取</el-button>
-      <el-button v-if="profileFailure.includes('身份不一致')" @click="retry('player')">使用 player 资料</el-button>
-      <el-button v-if="profileFailure.includes('身份不一致')" @click="retry('player-data')"
-        >使用 player-data 资料</el-button
+      <SeerButton :loading="busy" @click="retry()">重新读取</SeerButton>
+      <SeerButton v-if="profileFailure.includes('身份不一致')" @click="retry('player')">使用 player 资料</SeerButton>
+      <SeerButton v-if="profileFailure.includes('身份不一致')" @click="retry('player-data')"
+        >使用 player-data 资料</SeerButton
       >
-      <el-button @click="useTemporaryProfile()">临时使用</el-button>
+      <SeerButton @click="useTemporaryProfile()">临时使用</SeerButton>
     </div>
     <template v-if="preview">
       <h2 class="text-xl">恢复预览</h2>
@@ -263,8 +264,8 @@ async function retry(prefer?: 'player' | 'player-data') {
       <p v-if="!catalog.loaded">内容未检查</p>
       <p v-if="missing.length">缺失内容：{{ missing.join('、') }}</p>
       <p>规则集将在选择环境后校验</p>
-      <el-button :disabled="busy || stale" @click="restore">恢复此资料</el-button>
-      <el-button @click="preview = null">取消</el-button>
+      <SeerButton :disabled="busy || stale" @click="restore">恢复此资料</SeerButton>
+      <SeerButton @click="preview = null">取消</SeerButton>
     </template>
   </section>
 </template>

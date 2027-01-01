@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" height="85.0px" width="158.0px" viewBox="0 0 158 85" preserveAspectRatio="none">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 1.0, 1.0)">
+    <use height="84.0" transform="matrix(1.0, 0.0, 0.0, 1.0, -0.5, -0.5)" width="157.0" xlink:href="#sprite0" />
+    <use height="83.0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" width="137.8" xlink:href="#sprite1" />
+    <use height="84.0" transform="matrix(1.0, 0.0, 0.0, 1.0, -0.5, -0.5)" width="157.0" xlink:href="#shape2" />
+  </g>
+  <defs>
+    <g id="sprite0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.5, 0.5)">
+      <use height="84.0" transform="matrix(1.0, 0.0, 0.0, 1.0, -0.5, -0.5)" width="157.0" xlink:href="#shape0" />
+    </g>
+    <g id="shape0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.5, 0.5)">
+      <rect x="-2" y="-2" width="162" height="89" fill="#0e1525" />
+    </g>
+    <g id="sprite1" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+      <use height="83.0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" width="137.8" xlink:href="#shape1" />
+    </g>
+    <g id="shape1" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+      <path d="M10.45 0.0 L137.8 0.0 125.35 2.55 Q103.35 7.55 85.55 14.05 44.7 28.85 25.5 51.9 18.65 60.15 14.5 69.45 11.5 75.9 10.0 83.0 0.0 82.7 0.0 72.5 L0.0 10.5 Q-0.05 0.05 10.45 0.0" fill="url(#gradient0)" fill-rule="evenodd" stroke="none" />
+    </g>
+    <linearGradient gradientTransform="matrix(0.0264, 0.0377, -0.0785, 0.0549, 51.85, 14.0)" gradientUnits="userSpaceOnUse" id="gradient0" spreadMethod="pad" x1="-819.2" x2="819.2">
+      <stop offset="0.0" stop-color="#ccffff" stop-opacity="0.2" />
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="0.0" />
+    </linearGradient>
+    <g id="shape2" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.5, 0.5)">
+      <path d="M58.0 51.5 L148.0 51.5 M58.0 30.0 L148.0 30.0" fill="none" stroke="url(#gradient1)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.0" />
+      <path d="M31.0 0.0 L31.0 33.0 156.0 33.0 M0.0 33.0 L31.0 33.0 31.0 83.0" fill="none" stroke="#b9ebeb" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.14901961" stroke-width="1.0" />
+    </g>
+    <linearGradient gradientTransform="matrix(0.0562, 0.0, 0.0, 0.0143, 102.95, 40.75)" gradientUnits="userSpaceOnUse" id="gradient1" spreadMethod="pad" x1="-819.2" x2="819.2">
+      <stop offset="0.011764705882352941" stop-color="#00ebf5" stop-opacity="0.0" />
+      <stop offset="0.5098039215686274" stop-color="#00ebf5" />
+      <stop offset="1.0" stop-color="#00ebf5" stop-opacity="0.0" />
+    </linearGradient>
+  </defs>
+</svg>

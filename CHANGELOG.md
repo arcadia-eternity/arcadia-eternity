@@ -1,5 +1,20 @@
 # Changelog
 
+## [7.21.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.3...arcadia-eternity-v7.21.4) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** 统一浏览器沙箱的目录初始化预算并在 Worker 测试中复用浏览器配置 ([924c6f7](https://github.com/arcadia-eternity/arcadia-eternity/commit/924c6f7f849e0bf0c4e276f0b259c26669cc66dc))
+* **expedition:** 修复触屏换招取消选择后技能卡仍高亮的问题 ([0f1600c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f1600cc24434012be0c977fb7dc9c25391e66cf))
+* **web:** 检测长按振动支持并修复界面预览入口与 Toy 竖屏验收 ([1e0e336](https://github.com/arcadia-eternity/arcadia-eternity/commit/1e0e336beb506b9f39e004458b25b90dd5429e5c))
+* **web:** 编码内嵌 SVG 图案引用，避免 Toy 误判资源缺失 ([5dd5481](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dd5481be760c4229dca4d1f880559ede82e5b5e))
+
+
+### ⚡ Performance Improvements
+
+* **web:** 隔离与直连播放器优先使用 WebGL，保留 SwiftShader 的 Canvas 回退 ([8d7a9ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d7a9adeb912ce4bc73f99f9de2c3bc0498b38eb))
+
 ## [7.21.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.2...arcadia-eternity-v7.21.3) (2027-01-01)
 
 

@@ -144,6 +144,7 @@ test('a real npm environment reuses verified image bytes and renders reactive bi
       `<!doctype html><html><body><div id="app"></div><script type="module">
       import { createApp, h, ref } from 'vue';
       import '/src/styles.css';
+      import '/src/features/authoring/author-workspace.css';
       import { createPinia } from 'pinia';
       import i18next from 'i18next';
       import I18NextVue from 'i18next-vue';
@@ -191,6 +192,13 @@ test('a real npm environment reuses verified image bytes and renders reactive bi
     const ordinary = page.locator('#official-skill-description [data-description-kind="markName"]')
     const status = page.locator('#official-status-description [data-description-kind="status"]')
     await expect(status).toHaveText('烧伤')
+    const gameColors = () =>
+      Promise.all([ordinary, status].map(node => node.evaluate(el => getComputedStyle(el).color)))
+    await page.emulateMedia({ colorScheme: 'light' })
+    const colors = await gameColors()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    expect(await gameColors()).toEqual(colors)
+    await page.locator('body').evaluate(el => el.classList.add('author-page'))
     await page.emulateMedia({ colorScheme: 'light' })
     const ordinaryLight = await ordinary.evaluate(element => getComputedStyle(element).color)
     const statusLight = await status.evaluate(element => getComputedStyle(element).color)

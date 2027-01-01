@@ -1,7 +1,6 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import gsap from 'gsap'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { useBattleStore } from '@/stores/battle'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
 import bounce from '../bounce.mp3'
 import kick from '../trainee-kick.mp3'
@@ -83,13 +82,7 @@ it.each([false, true])('plays the shoulder cue once on the trainee side, blue = 
 
 it('turns away before the shoulder check and restores both fighters if skipped during the feint', async () => {
   const { scene, actor, target, direct, cast, play } = stage()
-  const effects = useBattleAnimations(
-    ref(scene),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-  )
+  const effects = useBattleAnimations(ref(scene))
   const action = direct({ ...cast, skill: 'skill_quanlichongzhuang' })!
   const playback = effects.playTimedSkill(true, action)
   const tl = gsap.getTweensOf(actor)[0].parent!
