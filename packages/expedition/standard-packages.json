@@ -19,10 +19,10 @@
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
-      "version": "0.1.12",
-      "integrity": "sha512-luK/MisNBZc0q9E0BzNYwaLEWdsvu5nC/qw4PHvI/c9TtOzwvNUb2QCLvZOaXUgKeutaa7LB1vTaU2NUHpBSOA==",
+      "version": "0.1.13",
+      "integrity": "sha512-PcLLQUq9KipagKMGX/+mYnF37pKCERnqRJZizUogHTn8ad+8eGK4Yh1/GlzeMYih2ncvhOEvjwMun4ic52uf4A==",
       "namespace": "seven-purgatories-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.12.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.13.tgz"
     },
     {
       "name": "@arcadia-eternity/southern-soul-beasts-community",
@@ -33,17 +33,17 @@
     },
     {
       "name": "@arcadia-eternity/phantom-knights-community",
-      "version": "0.1.1",
-      "integrity": "sha512-v+rutrsqJtaA1zM/AyatIjYXd+DH8tbTF7HpyVeZQ3q0fy3CLWpXIv0VWcT20pob0iS+uszpHXwN0jshfJ/KhA==",
+      "version": "0.1.2",
+      "integrity": "sha512-SDa686WgnVaPDLY72AUlNtlbu7D3ij7LwfStge4UvtAxDye2zl1LQuDc2Ndy4oshVnVAsKT0z8uQW39Pn+5L9A==",
       "namespace": "phantom-knights-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/phantom-knights-community/-/phantom-knights-community-0.1.1.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/phantom-knights-community/-/phantom-knights-community-0.1.2.tgz"
     },
     {
       "name": "@arcadia-eternity/shadow-phantom-community",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "namespace": "expedition-phantom",
-      "integrity": "sha512-PoRdJmOsnfXnP6vAMmiNz/vUJTj7licfUO1PM2xbULbvIpkcsu0Y6W5A5PPJqhqv81zhkBNTCImcaZoylS6b/w==",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/shadow-phantom-community/-/shadow-phantom-community-0.1.0.tgz"
+      "integrity": "sha512-edDSTC1N0OfLHK99F3bn0JS1Suthi+1OwY7KZ5oEi0iCkeXcwpEo8d6QMMiDRbzsuBnhbM7yqGR5UoYjF/tjjQ==",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/shadow-phantom-community/-/shadow-phantom-community-0.1.1.tgz"
     },
     {
       "name": "@arcadia-eternity/star-shadow-community",

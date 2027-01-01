@@ -8,8 +8,7 @@ describe('standard departure costs', () => {
     const costs = readDepartureCosts(source)
     const prefix = 'star-shadow-community:pet_'
     expect(source.split('\n').filter(line => line.startsWith(prefix))).toHaveLength(7)
-    expect(costs.take(prefix + 'xingzhiquying')).toBe(9)
-    for (const part of ['shou', 'bi', 'zu', 'bei', 'xin'])
+    for (const part of ['shou', 'qu', 'bi', 'zu', 'bei', 'xin'])
       expect(costs.take(prefix + 'xingzhi' + part + 'ying')).toBe(8)
     expect(costs.take(prefix + 'guanxingzhe')).toBe(10)
   })

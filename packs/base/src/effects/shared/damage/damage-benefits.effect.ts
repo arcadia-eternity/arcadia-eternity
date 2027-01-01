@@ -45,7 +45,7 @@ export const officialDamageBenefitEffects = defineEffects({
     triggers: [EffectTrigger.OnDamage],
     when: conditions.all(
       conditions.selfUsesSkill,
-      contexts.damageResult.condition((_ctx, events) => events.some(event => event.hpLoss > 100)),
+      contexts.damageResult.condition((_ctx, events) => events.some(event => event.dealtDamage > 100)),
     ),
     apply: targets.ownerPet.apply(ops.addRage(25)),
   },

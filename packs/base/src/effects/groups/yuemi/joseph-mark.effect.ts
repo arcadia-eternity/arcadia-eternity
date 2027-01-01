@@ -100,7 +100,7 @@ export class JosephMarkEffects {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.damageResult.condition((_, hits) => hits.some(hit => hit.hpLoss > 100)),
+          contexts.damageResult.condition((_, hits) => hits.some(hit => hit.dealtDamage > 100)),
         ),
         apply: targets.ownerPet.apply(ops.addRage(30)),
       },

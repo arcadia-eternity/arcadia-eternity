@@ -65,11 +65,11 @@ export class EclipseEffects {
             const self = ctx.read(owner.first())
             const opponent = ctx.read(targets.opponentActive.first())
             if (!self || !opponent) return
-            const lost = damage.result?.hpLoss ?? 0
+            const dealt = damage.result?.dealtDamage ?? 0
             if (damage.origin.petId === self.id && damage.target === opponent) {
-              ctx.ops.setEffectState(damageBalance, balance + lost)
+              ctx.ops.setEffectState(damageBalance, balance + dealt)
             } else if (damage.origin.petId === opponent.id && damage.target === self) {
-              ctx.ops.setEffectState(damageBalance, balance - lost)
+              ctx.ops.setEffectState(damageBalance, balance - dealt)
             }
             return
           }

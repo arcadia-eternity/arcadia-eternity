@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.21.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.0...arcadia-eternity-v7.21.1) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **content:** 官方环境和远征同步伤害判定修复版社区包 ([5f50633](https://github.com/arcadia-eternity/arcadia-eternity/commit/5f506337f61e20cba045d5c37f087a96578ad69b))
+* **expedition:** 将星之躯影出发费用下调至 8 费 ([9d4fe0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9d4fe0d854933b183ead68a23e634fc7c2599ef0))
+
+
+### 📚 Documentation
+
+* 说明伤害门槛与吸血的结算差异 ([c47baa0](https://github.com/arcadia-eternity/arcadia-eternity/commit/c47baa01adb22502821251ac6879c24ca2228cc5))
+
 ## [7.21.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.20.0...arcadia-eternity-v7.21.0) (2026-12-31)
 
 

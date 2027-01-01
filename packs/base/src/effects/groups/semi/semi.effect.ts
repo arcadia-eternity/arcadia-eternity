@@ -23,10 +23,10 @@ import { skillCategory } from '../../shared/skills/skill-queries'
 import { combatStats as stats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const damageBelow100 = contexts.damageResult.condition((_, hits) =>
-  hits.some(hit => hit.origin.trigger === 'skill' && hit.hpLoss > 0 && hit.hpLoss < 100),
+  hits.some(hit => hit.origin.trigger === 'skill' && hit.dealtDamage > 0 && hit.dealtDamage < 100),
 )
 const damageOver100 = contexts.damageResult.condition((_, hits) =>
-  hits.some(hit => hit.origin.trigger === 'skill' && hit.hpLoss > 100),
+  hits.some(hit => hit.origin.trigger === 'skill' && hit.dealtDamage > 100),
 )
 const projectedDamage = contexts.damage.select(hit => hit.damageResult).first()
 const projectedOver100 = conditions.all(

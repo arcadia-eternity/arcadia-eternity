@@ -22,7 +22,7 @@ const spa = ownerPetValues.statWithoutStages('spa')
 const below100 = conditions.all(
   conditions.selfUsesSkill,
   nonEffectStrikeDamage,
-  contexts.damageResult.condition((_, hits) => hits.some(hit => hit.hpLoss < 100)),
+  contexts.damageResult.condition((_, hits) => hits.some(hit => hit.dealtDamage < 100)),
 )
 const nextSkill = {
   triggers: [EffectTrigger.AfterUseSkillCheck] as const,
@@ -73,7 +73,7 @@ export class MothStrikes {
         when: conditions.all(
           conditions.selfUsesSkill,
           nonEffectStrikeDamage,
-          contexts.damageResult.condition((_, hits) => hits.some(hit => hit.hpLoss > 100)),
+          contexts.damageResult.condition((_, hits) => hits.some(hit => hit.dealtDamage > 100)),
         ),
         apply: owner.apply(ops.addMark(mark('mark_eqiming'))),
       },

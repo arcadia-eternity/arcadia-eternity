@@ -8,7 +8,7 @@ import {
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
 import { below } from '../../attributes/number-conditions'
-import { damageHpLoss } from '../../damage/damage-result'
+import { damageDealt } from '../../damage/damage-result'
 import { onSkillHit } from '../../skills/skill-events'
 import { afterOpponentSkill } from '../../skills/skill-queries'
 import { chanceToMarkOnHit, markOnHit } from '../apply-mark'
@@ -41,7 +41,7 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
         triggers: [EffectTrigger.OnDamage] as const,
         priority: 0,
         parameters,
-        when: conditions.all(conditions.selfUsesSkill, below(damageHpLoss, parameters.condition_1_value)),
+        when: conditions.all(conditions.selfUsesSkill, below(damageDealt, parameters.condition_1_value)),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_shuangpozhuiji')!)),
       }
     })(),
@@ -51,7 +51,7 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
         triggers: [EffectTrigger.OnDamage] as const,
         priority: 0,
         parameters,
-        when: conditions.all(conditions.selfUsesSkill, below(damageHpLoss, parameters.condition_1_value)),
+        when: conditions.all(conditions.selfUsesSkill, below(damageDealt, parameters.condition_1_value)),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_shuangrenzhuiji')!)),
       }
     })(),

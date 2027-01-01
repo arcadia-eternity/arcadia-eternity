@@ -47,3 +47,10 @@ it('月翼袭对火系必中且威力翻倍 爆发之鸣只作用一次', () => 
   expect(use('skill_yueyixi', undefined, null)).toMatchObject({ power: 220, hitResult: true, crit: true })
   expect(use('skill_yueyixi', undefined, null).crit).toBe(false)
 })
+
+it('蛾凄鸣溢出击倒仍获得下一招免怒效果', () => {
+  const { battle, owner, opponent, use } = petBattle('pet_temiti', ['skill_eqiming', 'skill_yuhua'])
+  opponent.activePet.currentHp = 30
+  expect(strike(battle, owner.activePet, opponent.activePet, 101)).toMatchObject({ dealtDamage: 101, hpLoss: 30 })
+  expect(use('skill_yuhua').rage).toBe(0)
+})

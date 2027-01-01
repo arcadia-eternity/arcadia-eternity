@@ -1,5 +1,10 @@
+import { DamageType } from '@arcadia-eternity/const'
 import {
   BattleMessageType,
+  DamageContext,
+  dealDamage,
+  EffectTrigger,
+  UseSkillContext,
   executeTurnOperation,
   SwitchPetContext,
   SwitchPetPhase,
@@ -69,7 +74,7 @@ it('快照保留异能和自勉 换下后停止积累且不沿用旧回合伤害
   }
 })
 
-it.each([149, 150, 151])('上回合用其他技能打掉 %i 点体力，严格区分自勉与胜势', loss => {
+it.each([149, 150, 151])('上回合结算伤害 %i 点且溢出，严格区分自勉与胜势', damage => {
   const { battle, owner, opponent, use } = petBattle(
     'pet_chaoyite',
     [pursuit, impact, bind],
@@ -79,14 +84,19 @@ it.each([149, 150, 151])('上回合用其他技能打掉 %i 点体力，严格�
     Array.from({ length: 2 }, () => ({ species: 'pet_dilan', skills: ['skill_paida'] })),
   )
   vi.spyOn(battle, 'random').mockReturnValue(0.6)
-  opponent.activePet.currentHp = loss
-  opponent.activePet.attributeSystem.updateBaseValue('spd', 50)
-  expect(use(bind).damageSummary?.totalHpLoss).toBe(loss)
+  opponent.activePet.currentHp = 50
+  const skill = owner.activePet.skills.find(s => s.baseId === bind)!
+  const cast = new UseSkillContext(new TurnContext(battle), owner, owner.activePet, skill.target, skill)
+  const hit = new DamageContext(cast, skill, opponent.activePet, damage, DamageType.Special)
+  dealDamage(hit)
+  expect(hit.result).toMatchObject({ hpLoss: 50, dealtDamage: damage })
+  cast.damageSummary = { hits: [hit.result!], totalHpLoss: hit.result!.hpLoss }
+  battle.applyEffects(cast, EffectTrigger.SkillUseEnd)
   const change = new SwitchPetContext(new TurnContext(battle), opponent, opponent.team[1]!)
   expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
   waitTurn(battle)
-  expect(strike(battle, owner.activePet, opponent.activePet, 100).hpLoss).toBe(loss > 150 ? 155 : 105)
-  expect(use(impact).crit).toBe(loss < 150)
+  expect(strike(battle, owner.activePet, opponent.activePet, 100).hpLoss).toBe(damage > 150 ? 155 : 105)
+  expect(use(impact).crit).toBe(damage < 150)
 })
 
 it('异能在场每回合附伤增加5点，最多25点，超能纹章额外提高超能伤害', () => {

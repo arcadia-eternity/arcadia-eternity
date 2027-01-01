@@ -18,7 +18,7 @@ function sturdy(pet: Pet) {
   pet.currentHp = pet.stat.maxHp
 }
 
-it('resolves healing and 思念 from actual HP loss after shield absorption and excludes exactly 100', () => {
+it('resolves healing and 思念 from damage after shield absorption and excludes exactly 100', () => {
   const { battle, owner, opponent } = petBattle('pet_semi', ['skill_zhiyuzhiyuan'])
   const pet = owner.activePet
   const target = opponent.activePet
@@ -33,6 +33,16 @@ it('resolves healing and 思念 from actual HP loss after shield absorption and 
   expect(strike(battle, pet, target, 120).hpLoss).toBe(99)
   expect(pet.currentHp).toBe(1 + Math.floor(pet.stat.maxHp / 4))
   expect(mark(pet, 'stat_stage_def_up')?.stack).toBe(1)
+})
+
+it('溢出伤害不会误触发治愈之愿和思念的低伤奖励', () => {
+  const { battle, owner, opponent } = petBattle('pet_semi', ['skill_zhiyuzhiyuan'])
+  vi.spyOn(battle, 'random').mockReturnValue(0)
+  owner.activePet.currentHp = 1
+  opponent.activePet.currentHp = 50
+  expect(strike(battle, owner.activePet, opponent.activePet, 120)).toMatchObject({ dealtDamage: 120, hpLoss: 50 })
+  expect(owner.activePet.currentHp).toBe(1)
+  expect(mark(owner.activePet, 'stat_stage_def_up')).toBeUndefined()
 })
 
 it.each([
