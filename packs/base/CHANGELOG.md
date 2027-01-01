@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.6.0...data-pack-base-v7.6.1) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **base:** 技能伤害门槛和回合伤害比较计入溢出伤害 ([8c067ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c067ec670cc099825881fe9f276126ad03df35f))
+
 ## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.5.0...data-pack-base-v7.6.0) (2026-12-29)
 
 
