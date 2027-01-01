@@ -44,7 +44,8 @@ export class TurnDamage {
         apply: ctx => {
           const total = ctx.getEffectState(turnDamage)
           if (ctx.trigger === EffectTrigger.SkillUseEnd) {
-            ctx.ops.setEffectState(turnDamage, total + (ctx.parent.damageSummary?.totalHpLoss ?? 0))
+            const damage = ctx.parent.damageSummary?.hits.reduce((sum, hit) => sum + hit.dealtDamage, 0) ?? 0
+            ctx.ops.setEffectState(turnDamage, total + damage)
           } else {
             ctx.ops.setEffectState(previousDamage, conditions.ownerIsActive(ctx) ? total : -1)
             ctx.ops.setEffectState(turnDamage, 0)

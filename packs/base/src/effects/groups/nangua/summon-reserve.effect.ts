@@ -142,7 +142,7 @@ export class SummonReserveEffects {
         when: conditions.all(
           conditions.selfUsesSkill,
           nonEffectStrikeDamage,
-          contexts.damageResult.condition((_, results) => results.some(result => result.hpLoss < 70)),
+          contexts.damageResult.condition((_, results) => results.some(result => result.dealtDamage < 70)),
         ),
         apply: contexts.damage.flatMap(event => [event.target]).apply(ops.dealDamage(70)),
       },

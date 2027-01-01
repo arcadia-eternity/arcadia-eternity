@@ -83,7 +83,7 @@ export class ZhanmusiEffects {
           nonEffectStrikeDamage,
           ctx => ctx.read(targets.damageOriginPet.first()) === ctx.read(targets.ownerPet.first()),
           conditions.damageTargetBelongsToOtherPlayer,
-          contexts.damageResult.condition((_, results) => results.some(result => result.hpLoss > 99)),
+          contexts.damageResult.condition((_, results) => results.some(result => result.dealtDamage > 99)),
         ),
         apply: actions.sequence(
           targets.ownerPet.apply(ops.addMark(villain)),

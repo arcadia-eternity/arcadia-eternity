@@ -19,4 +19,5 @@ export function reflectedHalfHpLoss(cap: number) {
   return contexts.damageResult.select(result => Math.min(cap, Math.floor(result.hpLoss / 2))).first()
 }
 
+export const damageDealt = contexts.damageResult.select(event => event.dealtDamage).first()
 export const damageHpLoss = contexts.damageResult.select(event => event.hpLoss).first()

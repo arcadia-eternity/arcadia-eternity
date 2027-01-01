@@ -10,6 +10,7 @@ import {
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { above, below } from '../../shared/attributes/number-conditions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
@@ -26,15 +27,12 @@ const receivedAttackDamage = conditions.all(
   ),
 )
 const skillHpLoss = contexts.skillUse.select(cast => cast.damageSummary?.totalHpLoss ?? 0).first()
-const primalHealing = contexts.skillUse.condition((_, casts) =>
-  casts.some(cast => {
-    const loss = cast.damageSummary?.totalHpLoss ?? 0
-    return loss > 0 && loss < 100
-  }),
-)
-const restorativeHealing = contexts.skillUse.condition((_, casts) =>
-  casts.some(cast => (cast.damageSummary?.totalHpLoss ?? 0) > 100),
-)
+// Use the full strike total for eligibility, but cap recovery by actual HP lost.
+const skillDamage = contexts.skillUse
+  .select(cast => cast.damageSummary?.hits.reduce((sum, hit) => sum + hit.dealtDamage, 0) ?? 0)
+  .first()
+const primalHealing = conditions.all(above(skillDamage, 0), below(skillDamage, 100))
+const restorativeHealing = above(skillDamage, 100)
 
 @effectGroup({ id: 'xiangpishenjun' })
 export class XiangpishenjunEffects {

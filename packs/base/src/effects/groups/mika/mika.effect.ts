@@ -63,7 +63,7 @@ export class MikaEffects {
         priority: 0,
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.damageResult.condition((_, results) => results.some(result => result.hpLoss < 100)),
+          contexts.damageResult.condition((_, results) => results.some(result => result.dealtDamage < 100)),
         ),
         apply: rageUp,
       },
@@ -91,7 +91,7 @@ export class MikaEffects {
         priority: 0,
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.damageResult.condition((_, results) => results.some(result => result.hpLoss < 100)),
+          contexts.damageResult.condition((_, results) => results.some(result => result.dealtDamage < 100)),
         ),
         apply: spaUp,
       },
