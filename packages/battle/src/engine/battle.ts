@@ -97,6 +97,7 @@ export class Battle extends Context {
   public readonly multiplicativeDamageBonuses: boolean
   public readonly selfStatusUsesOpponentEvasion: boolean
   public readonly baseEvasion: number
+  public readonly scaleStatPenaltiesByLevel: boolean
   public readonly dualElements: boolean
   public readonly combineMultihitPower: boolean
   public simultaneousSwitchSkills: boolean
@@ -193,6 +194,7 @@ export class Battle extends Context {
       multiplicativeDamageBonuses?: boolean
       selfStatusUsesOpponentEvasion?: boolean
       baseEvasion?: number
+      scaleStatPenaltiesByLevel?: boolean
       dualElements?: boolean
       combineMultihitPower?: boolean
       simultaneousSwitchSkills?: boolean
@@ -223,6 +225,7 @@ export class Battle extends Context {
     this.baseEvasion = options?.baseEvasion ?? 0
     if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
       throw new RangeError('Base evasion must be between 0 and 100')
+    this.scaleStatPenaltiesByLevel = options?.scaleStatPenaltiesByLevel === true
     this.dualElements = options?.dualElements === true
     this.combineMultihitPower = options?.combineMultihitPower === true
     this.simultaneousSwitchSkills = options?.format !== 'doubles' && (options?.simultaneousSwitchSkills ?? false)

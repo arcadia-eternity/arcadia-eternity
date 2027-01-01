@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
-import { createContentCatalog } from '@arcadia-eternity/battle/engine'
+import { createContentCatalog, DurationType, Modifier, Signal } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import {
   liberation,
@@ -48,6 +48,42 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
+it('scales live flat stat losses by recipient level in expedition, including after restore', async () => {
+  const campaign = setup()
+  campaign.run.team[0].level = 5
+  const input = journeyBattleInput(content, campaign)
+  const battle = createHostBattle(catalog, input)
+  async function check(current: typeof battle) {
+    try {
+      const pet = current.playerA.activePet
+      const enemy = current.playerB.activePet
+      const loss = new Signal(-50)
+      for (const key of ['atk', 'def', 'spa', 'spd', 'spe'] as const) {
+        const base = pet.stat[key]
+        const remove = pet.attributeSystem.addModifier(key, new Modifier(DurationType.binding, key, loss, 'delta', 0))
+        expect(pet.stat[key]).toBe(base - 2)
+        loss.next(0)
+        expect(pet.stat[key]).toBe(base)
+        loss.next(-100)
+        expect(pet.stat[key]).toBe(base - 5)
+        loss.next(30)
+        expect(pet.stat[key]).toBe(base + 30)
+        loss.next(-50)
+        remove()
+        expect(pet.stat[key]).toBe(base)
+      }
+      const speed = enemy.stat.spe
+      enemy.attributeSystem.addModifier('spe', new Modifier(DurationType.binding, 'speed', loss, 'delta', 0))
+      expect(enemy.stat.spe).toBe(speed - 50)
+    } finally {
+      await current.cleanup()
+    }
+  }
+  const saved = JSON.parse(JSON.stringify(catalog.snapshot(battle)))
+  await check(battle)
+  await check(catalog.restore(saved))
+})
+
 it('applies finale rules only to the matching story encounter and keeps ordinary leaders at two segments', () => {
   const c = setup()
   if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')

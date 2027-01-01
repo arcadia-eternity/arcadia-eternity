@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.21.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.1...arcadia-eternity-v7.21.2) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 按受影响精灵等级缩放星移等五项能力固定减值 ([9ae4da0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ae4da0fc0c4fe8f57ad681d9a337bb987850177))
+
+
+### 📚 Documentation
+
+* 说明远征星移及固定能力减值的等级缩放规则 ([1dc4a98](https://github.com/arcadia-eternity/arcadia-eternity/commit/1dc4a98c94458d95f3db20c8e87d987e481f2fce))
+
 ## [7.21.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.0...arcadia-eternity-v7.21.1) (2027-01-01)
 
 

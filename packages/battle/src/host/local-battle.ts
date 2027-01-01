@@ -339,6 +339,7 @@ export class LocalBattleSystem implements IBattleSystem {
       ...(battle.multiplicativeDamageBonuses && { multiplicativeDamageBonuses: true }),
       ...(battle.selfStatusUsesOpponentEvasion && { selfStatusUsesOpponentEvasion: true }),
       ...(battle.baseEvasion && { baseEvasion: battle.baseEvasion }),
+      ...(battle.scaleStatPenaltiesByLevel && { scaleStatPenaltiesByLevel: true }),
       ...(battle.dualElements && { dualElements: true }),
       ...(battle.combineMultihitPower && { combineMultihitPower: true }),
       ...(battle.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),

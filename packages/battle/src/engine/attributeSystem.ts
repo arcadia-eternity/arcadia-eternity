@@ -441,7 +441,13 @@ export class AttributeSystem<T extends AttributeData> extends AttributeStore<T, 
     return resolveAttributeValue(key, value, this.numericPolicy, effective)
   }
 
+  protected scaledPenalty(_key: string, _modifier: Modifier): number | undefined {
+    return undefined
+  }
+
   protected apply(modifier: Modifier, value: AttributeValue, key: string): AttributeValue {
+    const penalty = this.scaledPenalty(key, modifier)
+    if (penalty !== undefined && typeof value === 'number') return value + penalty
     return modifier.apply(value, key, this.numericPolicy)
   }
 
@@ -767,7 +773,7 @@ export class AttributeSystem<T extends AttributeData> extends AttributeStore<T, 
         return {
           id: modifier.id,
           type: modifier.type,
-          value: modifier.getCurrentValue(),
+          value: this.scaledPenalty(String(key), modifier) ?? modifier.getCurrentValue(),
           priority: modifier.priority,
           sourceType,
           sourceId: modifier.source?.id,
@@ -820,7 +826,21 @@ function stageFilter(strategy: IgnoreStageStrategy): ModifierFilter | undefined 
 }
 
 // Pet-specific AttributeSystem with strongly typed interface
+const combatStats = new Set(['atk', 'def', 'spa', 'spd', 'spe'])
+
 export class PetAttributeSystem extends AttributeSystem<PetAttributeSet> {
+  statPenaltyLevel?: number
+
+  // Read live bindings on each evaluation so weather suppression and immunity still work.
+  protected override scaledPenalty(key: string, modifier: Modifier): number | undefined {
+    const level = this.statPenaltyLevel
+    if (level === undefined || level >= 100 || modifier.type !== 'delta' || !combatStats.has(key)) return
+    const delta = modifier.getCurrentValue()
+    if (typeof delta !== 'number' || delta >= 0) return
+    requireAttributeNumber(key, delta, 'integer')
+    return -Math.max(1, Math.floor((-delta * level) / 100))
+  }
+
   constructor(petId?: string, battleId?: string) {
     super(petId ? `Pet_${petId}` : undefined)
     if (battleId) {

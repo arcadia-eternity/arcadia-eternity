@@ -314,6 +314,7 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
     controllers: { [arenaRed]: policyId(red.style), [arenaBlue]: policyId(blue.style) },
     options: {
       timerConfig: { enabled: false },
+      scaleStatPenaltiesByLevel: true,
       dualElements: true,
       rngSeed: seed,
       opening: {

@@ -122,6 +122,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       ...(autonomous && { alliedPet: ally.id }),
       controllers: { [opponent]: rules.policy },
       options: {
+        scaleStatPenaltiesByLevel: true,
         rngSeed: identity(key, 'friendly'),
         timerConfig: { enabled: false },
         ...(doubles && {
@@ -189,6 +190,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     ],
     controllers: { [opponent]: rules.policy },
     options: {
+      scaleStatPenaltiesByLevel: true,
       ...(content?.index.dualElements && { dualElements: true }),
       ...(rules.history && { history: rules.history }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),

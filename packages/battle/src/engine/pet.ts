@@ -262,6 +262,7 @@ export class Pet implements OwnedEntity, Instance {
     // Set battleId for attribute system if player has a battle
     if (player.battle) {
       this.attributeSystem.setBattleId(player.battle.id)
+      this.attributeSystem.statPenaltyLevel = player.battle.scaleStatPenaltiesByLevel ? this.level : undefined
     }
 
     // 只在第一次设置owner时初始化技能

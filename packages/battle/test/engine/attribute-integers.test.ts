@@ -238,3 +238,12 @@ it('samples discrete skill values and balances and keeps turn order stable on a 
     turn.appledContexts.filter(context => context instanceof UseSkillContext).map(context => context.origin),
   ).toEqual([a, b])
 })
+
+it('keeps full flat penalties in ordinary low-level battles', () => {
+  const { a } = fixture()
+  const pet = a.activePet
+  expect(pet.level).toBe(50)
+  pet.attributeSystem.updateBaseValue('atk', 100)
+  pet.attributeSystem.addModifier('atk', new Modifier(DurationType.binding, 'loss', -50, 'delta', 0))
+  expect(pet.stat.atk).toBe(50)
+})
