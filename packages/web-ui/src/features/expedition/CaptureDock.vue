@@ -199,14 +199,36 @@ h2 {
     overflow: auto;
   }
 }
-.battle-portrait .expedition-capture.recruiting {
+.battle-shell.battle-portrait .expedition-capture {
   display: flex;
   flex-direction: column;
+  overflow: auto;
+  padding-block: 4px;
+  background: linear-gradient(#21364a, #081421);
+}
+.battle-portrait .expedition-capture:not(.recruiting) .target {
+  font-size: 20px;
+}
+.battle-portrait .expedition-capture:not(.recruiting) .portrait {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.battle-portrait .expedition-capture:not(.recruiting) .target small {
+  font-size: 15px;
+}
+.battle-portrait .expedition-capture .battle-dock__commands {
+  /* The portrait tray sizes its three rows from this size container. */
+  flex: 1 0 162px;
+}
+.battle-portrait .expedition-capture > .battle-control {
+  flex: none;
+  white-space: nowrap;
+}
+.battle-shell.battle-portrait .expedition-capture.recruiting {
   justify-content: safe center;
   gap: 24px;
   padding: 16px;
-  overflow: auto;
-  background: linear-gradient(#21364a, #081421);
 }
 .battle-portrait .recruiting h2 {
   order: -1;

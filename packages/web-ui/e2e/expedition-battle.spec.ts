@@ -145,6 +145,19 @@ test('shows recruitment without a KO banner after a successful battle throw', as
 test.describe('touch commands', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+  test('can throw a capsule after a knockout in portrait mode', async ({ page }) => {
+    const { read, errors } = await setupExpeditionBattle(page)
+    await page.locator('[data-skill-base-id="skill_shuipao"]').tap()
+    const dock = page.locator('.battle-portrait .expedition-capture')
+    const ball = dock.getByRole('button', { name: '普通精灵胶囊 × 5' })
+    await expect(dock.getByRole('button', { name: '放弃捕捉' })).toBeInViewport()
+    await expect(ball).toBeInViewport({ ratio: 0.95 })
+    await ball.tap()
+    await expect(dock.getByRole('button', { name: '加入队伍' })).toBeEnabled()
+    expect(await read.evaluate(fn => fn())).toMatchObject({ phase: 'recruit', stock: 4, caught: 1 })
+    expect(errors).toEqual([])
+  })
+
   test('keeps the capsule tray across rotation and returns to skills without spending', async ({ page }) => {
     const { read, errors } = await setupExpeditionBattle(page)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
