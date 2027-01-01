@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, expect, it } from 'vitest'
 import nodeEndpoint from 'comlink/dist/esm/node-adapter.mjs'
 import { loadBasePrototypeData } from './base-metadata'
-import { BattleWorkerManager } from '../../sandbox'
+import { BattleWorkerManager, browserSandboxStartup } from '../../sandbox'
 import officialEffectArtifact from '@arcadia-eternity/data-pack-base/effects?effect-module'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import input from '../fixtures/official-switch.input.json'
@@ -45,6 +45,18 @@ function manager(
   managers.push(result)
   return result
 }
+// Compare the full official catalog in the browser sandbox with the bundled and
+// native Node implementations. Keep the default Node policy for small guest modules.
+function officialSandbox() {
+  const host = createNodeBattleWorkerManager(
+    { initializeMs: browserSandboxStartup.initializeMs, cleanupMs: 5000 },
+    'browser-sandbox',
+  )
+  managers.push(host)
+  return host
+}
+const officialTimeout = browserSandboxStartup.initializeMs + 30_000
+
 function fixture(): SandboxBattleInput {
   expect(officialEffectArtifact).toMatchObject({
     format: 'arcadia.effect-module',
@@ -61,34 +73,38 @@ function fixture(): SandboxBattleInput {
     options: { rngSeed: input.seed, showHidden: true, allowFaintSwitch: true, timerConfig: { enabled: false } },
   }
 }
-it('stacks 顺流 on consecutive physical hits in the official sandbox', async () => {
-  const players = input.teams.map(team => ({
-    ...team,
-    team: [
-      {
-        ...team.team[0],
-        species: 'pet_naiputulong',
-        ability: 'mark_ability_liuzhuan',
-        skills: ['skill_paida'],
-        maxHp: 2000,
-      },
-    ],
-  }))
-  const battle = await manager({ cleanupMs: 5000 }).create({ ...fixture(), players })
-  await battle.ready()
-  let pending = await battle.waitForPendingDecision()
-  for (const stacks of [1, 2]) {
-    for (const choices of pending.selections) {
-      await battle.submitAction(choices.find(action => action.type === 'use-skill')!)
+it(
+  'stacks 顺流 on consecutive physical hits in the official sandbox',
+  async () => {
+    const players = input.teams.map(team => ({
+      ...team,
+      team: [
+        {
+          ...team.team[0],
+          species: 'pet_naiputulong',
+          ability: 'mark_ability_liuzhuan',
+          skills: ['skill_paida'],
+          maxHp: 2000,
+        },
+      ],
+    }))
+    const battle = await officialSandbox().create({ ...fixture(), players })
+    await battle.ready()
+    let pending = await battle.waitForPendingDecision()
+    for (const stacks of [1, 2]) {
+      for (const choices of pending.selections) {
+        await battle.submitAction(choices.find(action => action.type === 'use-skill')!)
+      }
+      pending = await battle.waitForPendingDecision()
+      const state = await battle.getState(undefined, true)
+      for (const player of state.players) {
+        expect(player.team![0].marks.find(mark => mark.baseId === 'mark_shunliu')?.stack).toBe(stacks)
+      }
     }
-    pending = await battle.waitForPendingDecision()
-    const state = await battle.getState(undefined, true)
-    for (const player of state.players) {
-      expect(player.team![0].marks.find(mark => mark.baseId === 'mark_shunliu')?.stack).toBe(stacks)
-    }
-  }
-  await battle.cleanup()
-}, 30_000)
+    await battle.cleanup()
+  },
+  officialTimeout,
+)
 
 async function drive(battle: BattleHost) {
   const cursors = [0, 0],
@@ -135,71 +151,79 @@ async function drive(battle: BattleHost) {
   }
   throw Error('Official battle did not finish')
 }
-it('runs the complete official catalog inside a dedicated Worker with Arena and forwards native events', async () => {
-  const host = manager({ cleanupMs: 5000 }),
-    spec = fixture(),
-    battle = await host.create(spec)
-  expect((await battle.getState(undefined, true)).status).toBe(BattleStatus.Unstarted)
-  const events: string[] = []
-  battle.BattleEvent(
-    message => {
-      events.push(message.type)
-    },
-    { showHidden: true },
-  )
-  await battle.ready()
-  const pending = await battle.waitForPendingDecision()
-  expect(pending.selections[0].length).toBeGreaterThan(0)
-  expect(events).toContain(BattleMessageType.TurnAction)
-  const actual = await drive(battle)
-  const content = createContentCatalog(spec.environment.data, spec.environment.revision, createCatalog, context => ({
-    nativeExports: createEffects({ sdk: authoringSdk, marks: context.marks, id: local => local }),
-  }))
-  const [a, b] = content.parsePlayers(spec.players)
-  const reference = new LocalBattleSystem(content.createBattle(a, b, spec.options), content)
-  try {
-    await reference.ready()
-    expect(actual).toEqual(await drive(reference))
-  } finally {
-    await reference.cleanup()
-  }
-  expect((await battle.getState(undefined, true)).status).toBe(BattleStatus.Ended)
-  await battle.cleanup()
-  expect(host.status().at(-1)?.state).toBe('disposed')
-  expect(host.status().at(-1)?.cleanup, host.status().at(-1)?.cleanupFault).toBe('graceful')
-  await expect(battle.getState()).rejects.toThrow(/disposed/)
-}, 30_000)
-
-it('reuses the built-in catalog across fresh battles and matches the isolated official trace', async () => {
-  const spec = fixture()
-  const { environment } = spec
-  const bundle = {
-    environmentSha256: environmentDigest(environment),
-    factories: new Map([[officialEffectArtifact.packageId, { createCatalog, createEffects }]]),
-  }
-  const prepared = await prepareSandboxContent(environment, { bundle })
-  try {
-    expect(prepared.vmCount).toBe(0)
-    const isolated = await manager({ cleanupMs: 5000 }).create(spec)
-    await isolated.ready()
-    const expected = await drive(isolated)
-    await isolated.cleanup()
-    for (let i = 0; i < 2; i++) {
-      prepared.beginSession()
-      const system = new LocalBattleSystem(createHostBattle(prepared.content, spec), prepared.content)
-      try {
-        await system.ready()
-        expect(await drive(system)).toEqual(expected)
-      } finally {
-        await system.cleanup()
-        prepared.endSession()
-      }
+it(
+  'runs the complete official catalog inside a dedicated Worker with Arena and forwards native events',
+  async () => {
+    const host = officialSandbox(),
+      spec = fixture(),
+      battle = await host.create(spec)
+    expect((await battle.getState(undefined, true)).status).toBe(BattleStatus.Unstarted)
+    const events: string[] = []
+    battle.BattleEvent(
+      message => {
+        events.push(message.type)
+      },
+      { showHidden: true },
+    )
+    await battle.ready()
+    const pending = await battle.waitForPendingDecision()
+    expect(pending.selections[0].length).toBeGreaterThan(0)
+    expect(events).toContain(BattleMessageType.TurnAction)
+    const actual = await drive(battle)
+    const content = createContentCatalog(spec.environment.data, spec.environment.revision, createCatalog, context => ({
+      nativeExports: createEffects({ sdk: authoringSdk, marks: context.marks, id: local => local }),
+    }))
+    const [a, b] = content.parsePlayers(spec.players)
+    const reference = new LocalBattleSystem(content.createBattle(a, b, spec.options), content)
+    try {
+      await reference.ready()
+      expect(actual).toEqual(await drive(reference))
+    } finally {
+      await reference.cleanup()
     }
-  } finally {
-    prepared.dispose()
-  }
-  expect(() => prepared.beginSession()).toThrow(/disposed/)
-}, 30_000)
+    expect((await battle.getState(undefined, true)).status).toBe(BattleStatus.Ended)
+    await battle.cleanup()
+    expect(host.status().at(-1)?.state).toBe('disposed')
+    expect(host.status().at(-1)?.cleanup, host.status().at(-1)?.cleanupFault).toBe('graceful')
+    await expect(battle.getState()).rejects.toThrow(/disposed/)
+  },
+  officialTimeout,
+)
+
+it(
+  'reuses the built-in catalog across fresh battles and matches the isolated official trace',
+  async () => {
+    const spec = fixture()
+    const { environment } = spec
+    const bundle = {
+      environmentSha256: environmentDigest(environment),
+      factories: new Map([[officialEffectArtifact.packageId, { createCatalog, createEffects }]]),
+    }
+    const prepared = await prepareSandboxContent(environment, { bundle })
+    try {
+      expect(prepared.vmCount).toBe(0)
+      const isolated = await officialSandbox().create(spec)
+      await isolated.ready()
+      const expected = await drive(isolated)
+      await isolated.cleanup()
+      for (let i = 0; i < 2; i++) {
+        prepared.beginSession()
+        const system = new LocalBattleSystem(createHostBattle(prepared.content, spec), prepared.content)
+        try {
+          await system.ready()
+          expect(await drive(system)).toEqual(expected)
+        } finally {
+          await system.cleanup()
+          prepared.endSession()
+        }
+      }
+    } finally {
+      prepared.dispose()
+    }
+    expect(() => prepared.beginSession()).toThrow(/disposed/)
+  },
+  officialTimeout,
+)
 
 it('checks all pinned material before calling any built-in factory and never evaluates supplied code', async () => {
   const { environment } = small("throw Error('dynamic evaluation')")
@@ -245,19 +269,23 @@ it('checks all pinned material before calling any built-in factory and never eva
   await expect(prepareSandboxContent(pinned)).rejects.toThrow()
 })
 
-it('matches the official Arena turn trace in a native Node worker', async () => {
-  const host = createNodeBattleWorkerManager({ reuseWorkers: true, vmGrouping: 'environment' }, 'native')
-  managers.push(host)
-  const spec = fixture()
-  const sandbox = await manager({ cleanupMs: 5000 }).create(spec)
-  await sandbox.ready()
-  const expected = await drive(sandbox)
-  await sandbox.cleanup()
-  const battle = await host.create(spec)
-  await battle.ready()
-  expect(await drive(battle)).toEqual(expected)
-  await battle.cleanup()
-}, 30_000)
+it(
+  'matches the official Arena turn trace in a native Node worker',
+  async () => {
+    const host = createNodeBattleWorkerManager({ reuseWorkers: true, vmGrouping: 'environment' }, 'native')
+    managers.push(host)
+    const spec = fixture()
+    const sandbox = await officialSandbox().create(spec)
+    await sandbox.ready()
+    const expected = await drive(sandbox)
+    await sandbox.cleanup()
+    const battle = await host.create(spec)
+    await battle.ready()
+    expect(await drive(battle)).toEqual(expected)
+    await battle.cleanup()
+  },
+  officialTimeout,
+)
 
 function small(source = 'export function createEffects(){return []}'): SandboxBattleInput {
   const skill = { id: 'strike', element: 'Normal', category: 'Physical', power: 20, rage: 0, accuracy: 100 }
@@ -510,23 +538,27 @@ it('terminates a stuck startup and preserves another active battle', async () =>
   await healthy.ready()
   expect((await healthy.waitForPendingDecision()).selections[0].length).toBeGreaterThan(0)
 }, 20_000)
-it('reconstructs an official waiting checkpoint in a fresh Worker and continues identically', async () => {
-  const host = manager({ cleanupMs: 5000 }),
-    spec = fixture(),
-    original = await host.create(spec)
-  await original.ready()
-  await original.waitForPendingDecision()
-  const saved = await original.createRuntimeSnapshot(),
-    before = await original.getState(undefined, true)
-  const restored = await host.create(spec)
-  await restored.restoreRuntimeSnapshot(saved)
-  await restored.ready()
-  expect(await restored.getState(undefined, true)).toEqual(before)
-  expect(await drive(restored)).toEqual(await drive(original))
-  await restored.cleanup()
-  await original.cleanup()
-  expect(host.status().every(value => value.cleanup === 'graceful')).toBe(true)
-}, 45_000)
+it(
+  'reconstructs an official waiting checkpoint in a fresh Worker and continues identically',
+  async () => {
+    const host = officialSandbox(),
+      spec = fixture(),
+      original = await host.create(spec)
+    await original.ready()
+    await original.waitForPendingDecision()
+    const saved = await original.createRuntimeSnapshot(),
+      before = await original.getState(undefined, true)
+    const restored = await host.create(spec)
+    await restored.restoreRuntimeSnapshot(saved)
+    await restored.ready()
+    expect(await restored.getState(undefined, true)).toEqual(before)
+    expect(await drive(restored)).toEqual(await drive(original))
+    await restored.cleanup()
+    await original.cleanup()
+    expect(host.status().every(value => value.cleanup === 'graceful')).toBe(true)
+  },
+  2 * officialTimeout,
+)
 it('restores a UGC initial checkpoint in a new Worker without a package-specific opt-in', async () => {
   const host = manager(),
     spec = small(),

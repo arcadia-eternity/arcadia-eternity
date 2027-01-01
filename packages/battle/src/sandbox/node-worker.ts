@@ -1,3 +1,4 @@
+import { browserWorkerOptions } from './contracts'
 import { parentPort, workerData } from 'node:worker_threads'
 import { expose } from 'comlink'
 import nodeEndpoint from 'comlink/dist/esm/node-adapter.mjs'
@@ -23,4 +24,9 @@ const native = workerData?.effectRuntime === 'native'
 // The closed artifact's import shim reads globalThis.sdk. This global exists only in
 // the trusted Worker, never on the server thread or in a community Worker.
 if (native) Object.defineProperty(globalThis, 'sdk', { value: sdk })
-expose(new SandboxBattleWorkerRuntime(native ? { loadNativeModule } : {}), nodeEndpoint(parentPort))
+const options = native
+  ? { loadNativeModule }
+  : workerData?.effectRuntime === 'browser-sandbox'
+    ? browserWorkerOptions
+    : {}
+expose(new SandboxBattleWorkerRuntime(options), nodeEndpoint(parentPort))

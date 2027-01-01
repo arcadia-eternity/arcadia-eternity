@@ -24,6 +24,10 @@ export const sandboxPolicy = Object.freeze({
 })
 export const browserSandboxPolicy = Object.freeze({ ...sandboxPolicy, callMs: 4_000 })
 export const browserSandboxStartup = Object.freeze({ catalogMs: 40_000, initializeMs: 60_000 })
+export const browserWorkerOptions = Object.freeze({
+  catalogMs: browserSandboxStartup.catalogMs,
+  policy: browserSandboxPolicy,
+})
 export type SandboxPolicy = { readonly [K in keyof typeof sandboxPolicy]: number }
 export type SandboxFaultCode = 'artifact' | 'execution' | 'permission' | 'budget' | 'disposed' | 'worker'
 export class SandboxFault extends Error {
