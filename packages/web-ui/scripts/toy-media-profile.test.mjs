@@ -6,7 +6,7 @@ import test from 'node:test'
 import { buildMediaDistribution } from './media-distribution.mjs'
 import { isToyAnimation, toyMediaProfile } from './toy-media-profile.mjs'
 
-test('Toy previews load only animations on demand and keep static fallback assets bundled', async t => {
+test('Toy previews load animations and music on demand and keep static fallback assets bundled', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'toy-profile-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const rows = [
@@ -14,10 +14,11 @@ test('Toy previews load only animations on demand and keep static fallback asset
     'https://seer2-resource.yuuinih.com/effect/1.swf',
     'https://seer2-resource.yuuinih.com/png/pet/121.png',
     'https://seer2-resource.yuuinih.com/sound/1.mp3',
+    'https://seer2-resource.yuuinih.com/music/battle/BGM_1002.mp3',
   ].map((source, i) => ({ kind: 'http', source, sha256: String(i).repeat(64) }))
   assert.deepEqual(
     rows.map(row => isToyAnimation(row.source)),
-    [true, true, false, false],
+    [true, true, false, false, false],
   )
   assert.equal(isToyAnimation('https://seer2-resource.yuuinih.com.example.org/1.swf'), false)
   for (const animations of [true, false]) {
@@ -31,7 +32,7 @@ test('Toy previews load only animations on demand and keep static fallback asset
     const movie = animations ? 'remote' : 'excluded'
     assert.deepEqual(
       rows.map(row => manifest.routes[row.sha256]),
-      [movie, movie, 'bundled-preload', 'bundled-preload'],
+      [movie, movie, 'bundled-preload', 'bundled-preload', animations ? 'remote' : 'bundled-preload'],
     )
   }
 })

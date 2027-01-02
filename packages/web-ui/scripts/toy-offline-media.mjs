@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { buildMediaDistribution } from './media-distribution.mjs'
-import { isToyAnimation, toyMediaProfile } from './toy-media-profile.mjs'
+import { isToyAnimation, isToyMusic, toyMediaProfile } from './toy-media-profile.mjs'
 import { readBundledPacks } from '@arcadia-eternity/pack-loader/browser-install'
 import { inspectMedia, mediaKindForResource } from '@arcadia-eternity/schema'
 import recipe from '../../expedition/standard-packages.json' with { type: 'json' }
@@ -97,7 +97,11 @@ export async function offlineMedia(directory) {
   const profile = toyMediaProfile(process.env.TOY_CDN_ANIMATIONS === '1')
   if (!profile.runtime.staticRenderer) {
     for (const row of rows) {
-      if (row.kind === 'http' && mediaKindForResource(row) === 'swf' && !isToyAnimation(row.source))
+      if (row.kind !== 'http') continue
+      const kind = mediaKindForResource(row)
+      if (kind === 'audio' && new URL(row.source).pathname.startsWith('/music/') && !isToyMusic(row.source))
+        throw Error('Unexpected Toy music source: ' + row.source)
+      if (kind === 'swf' && !isToyAnimation(row.source))
         throw Error('Unexpected Toy animation source: ' + row.source)
     }
   }

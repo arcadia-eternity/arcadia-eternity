@@ -1,4 +1,4 @@
-import { isToyAnimation } from './toy-media-profile.mjs'
+import { isToyAnimation, isToyMusic } from './toy-media-profile.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -37,6 +37,7 @@ try {
   let blockedMovies = 0
   await page.route('**/*', route => {
     const url = route.request().url()
+    if (animations && isToyMusic(url)) return route.abort()
     if (animations && isToyAnimation(url)) {
       if (online) return route.continue()
       blockedMovies++
