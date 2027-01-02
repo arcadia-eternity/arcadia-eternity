@@ -68,6 +68,18 @@ try {
     })
   })
   page.on('pageerror', error => errors.push(error.message))
+  page.on('popup', popup => errors.push('Unexpected popup: ' + popup.url()))
+  // Playwright CSS locators include open shadow roots, including hidden player dialogs.
+  const checkLinks = async () => {
+    const external = await page
+      .locator('a[href],area[href]')
+      .evaluateAll(nodes =>
+        nodes
+          .map(node => node.getAttribute('href'))
+          .filter(href => new URL(href, document.baseURI).origin !== location.origin),
+      )
+    assert.deepEqual(external, [])
+  }
   await page.addInitScript(() => {
     // Simulate an embedded browser missing URL.canParse before the entry scripts run.
     delete URL.canParse
@@ -80,6 +92,7 @@ try {
   })
   await page.goto(root + 'index.html')
   assert.equal(await page.evaluate(() => URL.canParse('https://toy.test/') && !URL.canParse('invalid')), true)
+  await checkLinks()
   const archives = preloadArchives.map(hash => 'media/' + hash + '.bin')
   const details = page.getByRole('button', { name: '查看预载详情' })
   await details.click()
@@ -125,6 +138,7 @@ try {
     await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0, { timeout: 30000 })
   }
   if (fullCdn) await expectMovies()
+  await checkLinks()
   await skill.click()
   await expect(page.getByText(/迪兰 使用 拍打/).first()).toBeVisible({ timeout: 15000 })
   await page.waitForFunction(() => window.playedLocalAudio, undefined, { timeout: 15000 })
@@ -154,8 +168,22 @@ try {
   await page.reload()
   await page.getByRole('button', { name: /继续远征/ }).click()
   await expect(skill).toBeEnabled({ timeout: 30000 })
-  if (animations) await expectMovies()
-  else await expectStaticPets()
+  if (animations) {
+    await expectMovies()
+    // Invalid options force Ruffle's error UI without a network request.
+    await page.evaluate(async () => {
+      const probe = window.RufflePlayer.newest().createPlayer()
+      probe.id = 'failed-player'
+      document.body.append(probe)
+      await probe
+        .ruffle()
+        .load({})
+        .catch(() => {})
+    })
+    await expect(page.locator('#failed-player #panic-view-details')).toHaveCount(1)
+    await checkLinks()
+    await page.locator('#failed-player').evaluate(player => player.remove())
+  } else await expectStaticPets()
   if (fullCdn) console.log('Battle animation restored with CDN blocked')
   // The publisher overlays a status bar, capsule and interaction bar without an App bridge.
   await page.setViewportSize({ width: 375, height: 812 })
