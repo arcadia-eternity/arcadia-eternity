@@ -11,11 +11,11 @@ on:
         description: Optional client or base release tag (main only)
         type: string
       full_cdn:
-        description: Load all CDN-backed media remotely in a branch preview
+        description: Load all CDN-backed media remotely (always enabled for releases)
         type: boolean
-        default: false
+        default: true
       cdn_animations:
-        description: Test CDN animations in a branch preview (no release tag or auto-submit)
+        description: Include CDN animations when full_cdn is disabled for a branch preview
         type: boolean
         default: true
       auto_submit:
@@ -66,8 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      TOY_FULL_CDN: ${{ inputs.full_cdn && !inputs.release_tag && !inputs.auto_submit && '1' || '0' }}
-      TOY_CDN_ANIMATIONS: ${{ (inputs.full_cdn || inputs.cdn_animations) && !inputs.release_tag && !inputs.auto_submit && '1' || '0' }}
+      TOY_FULL_CDN: ${{ (github.event_name == 'push' || inputs.release_tag || inputs.full_cdn) && '1' || '0' }}
+      TOY_CDN_ANIMATIONS: ${{ (github.event_name == 'push' || inputs.release_tag || inputs.full_cdn || inputs.cdn_animations) && '1' || '0' }}
       TOY_OFFLINE: '1'
     outputs:
       artifact: ${{ steps.package.outputs.artifact-id }}
