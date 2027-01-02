@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.10.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.10.1...content-sdk-v7.10.2) (2027-01-02)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** 统一浏览器沙箱的目录初始化预算并在 Worker 测试中复用浏览器配置 ([924c6f7](https://github.com/arcadia-eternity/arcadia-eternity/commit/924c6f7f849e0bf0c4e276f0b259c26669cc66dc))
+
 ## [7.10.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.10.0...content-sdk-v7.10.1) (2027-01-01)
 
 
