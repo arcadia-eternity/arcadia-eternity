@@ -462,13 +462,25 @@ export function createMediaPreloader(
         const remote = [...team, ...allEnvironmentAssets(content, environment)].filter(
           item => assetRoute(item.url, environment) === 'remote-preload',
         )
-        done = preloadMedia([...chunks, ...remote], environment, signal, {
-          label: chunks.length && !remote.length ? '离线资源包' : label,
+        const options = {
           background: true,
           retry: true,
           teamUrls: new Set(team.map(asset => asset.url)),
           waitForIdle,
-        })
+        }
+        // A background pass owns the environment's promotion queue. Finish local reads first.
+        if (chunks.length && remote.every(item => item.kind === 'swf')) {
+          done = preloadMedia(chunks, environment, signal, { ...options, label: '离线资源包' })
+          if (remote.length) {
+            done = done.then(async failed => {
+              if (signal.aborted) return failed
+              const movies = await preloadMedia(remote, environment, signal, { ...options, label: 'SWF 动画预载' })
+              return failed + movies
+            })
+          }
+        } else {
+          done = preloadMedia([...chunks, ...remote], environment, signal, { ...options, label })
+        }
       } else if (scope === 'preview') {
         const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')].filter(asset => {
           const route = assetRoute(asset.url, environment)

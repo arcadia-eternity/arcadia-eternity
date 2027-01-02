@@ -7,7 +7,7 @@ export function toyMediaProfile(animations) {
     // The two local Ruffle cores need the space occupied by bundled background music.
     rules: [
       ...profile.rules,
-      { match: { kind: 'swf' }, delivery: 'remote', preload: false },
+      { match: { kind: 'swf' }, delivery: 'remote', preload: true },
       { match: { kind: 'audio', pathPrefix: '/music/' }, delivery: 'remote', preload: false },
     ],
     runtime: { ...profile.runtime, staticRenderer: false },

@@ -16,7 +16,7 @@
 
 在已获部署授权的 `codex/expedition-product` 分支手动运行预览时，保留默认勾选的 `cdn_animations`，留空 `release_tag` 并关闭 `auto_submit`。普通推送、发版和自动提审仍用静态包。本地复核时，在下方构建与验证命令前先执行 `export TOY_CDN_ANIMATIONS=1`。
 
-预览包内置 SDK、Ruffle、图片与音效。为满足 50 MB 上限，动画预览版按需加载 CDN 背景音乐。战斗按需从 `seer2-pet-resource.yuuinih.com` 和 `seer2-resource.yuuinih.com` 读取清单中的 SWF，校验摘要后在页面内播放。浏览器验证先拦截动画请求，检查静态图和出招，再联网续战检查双方播放器。Toy 真机仍需确认宿主允许 CDN 请求、跨域读取及 WebAssembly 播放。
+预览包内置 SDK、Ruffle、图片与音效。为满足 50 MB 上限，动画预览版按需加载 CDN 背景音乐。离线资源包完成后，「SWF 动画预载」会在后台从 `seer2-pet-resource.yuuinih.com` 和 `seer2-resource.yuuinih.com` 读取清单中的 SWF，校验摘要后在页面内播放。浏览器验证先拦截动画请求，检查静态图和出招，再联网续战检查双方播放器。Toy 真机仍需确认宿主允许 CDN 请求、跨域读取及 WebAssembly 播放。
 
 ## 背景音乐
 

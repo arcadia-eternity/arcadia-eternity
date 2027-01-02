@@ -79,6 +79,11 @@ try {
   await expect(progress).toHaveAttribute('aria-valuemax', String(archives.length))
   await expect(progress).toHaveAttribute('aria-valuenow', String(archives.length), { timeout: 15000 })
   await expect(page.getByRole('listitem').filter({ has: progress }).getByText('已完成', { exact: true })).toBeVisible()
+  if (animations) {
+    const movies = page.getByRole('progressbar', { name: 'SWF 动画预载' })
+    await expect(movies).toBeVisible({ timeout: 15000 })
+    await expect.poll(() => blockedMovies).toBeGreaterThan(0)
+  }
   assert.deepEqual(chunks.sort(), archives.sort())
   await details.click()
   // Preloading archives can succeed even when the display catalog cannot resolve their entries.
@@ -114,7 +119,6 @@ try {
       )
       .toBe(2)
   if (animations) {
-    assert(blockedMovies > 0, 'Battle did not request CDN animation')
     await expectStaticPets()
     online = true
   }

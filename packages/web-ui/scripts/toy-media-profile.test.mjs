@@ -6,7 +6,7 @@ import test from 'node:test'
 import { buildMediaDistribution } from './media-distribution.mjs'
 import { isToyAnimation, toyMediaProfile } from './toy-media-profile.mjs'
 
-test('Toy previews load animations and music on demand and keep static fallback assets bundled', async t => {
+test('Toy previews preload animations, load music on demand and keep static fallback assets bundled', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'toy-profile-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const rows = [
@@ -29,7 +29,7 @@ test('Toy previews load animations and music on demand and keep static fallback 
     })
     assert.equal(manifest.staticRenderer, !animations)
     assert.equal(manifest.unlisted, 'excluded')
-    const movie = animations ? 'remote' : 'excluded'
+    const movie = animations ? 'remote-preload' : 'excluded'
     assert.deepEqual(
       rows.map(row => manifest.routes[row.sha256]),
       [movie, movie, 'bundled-preload', 'bundled-preload', animations ? 'remote' : 'bundled-preload'],
