@@ -221,6 +221,18 @@ test('Toy push and tagged releases use the full CDN profile by default', () => {
   )
 })
 
+test('verify-only cannot publish a selectable artifact, deploy or submit even when auto-submit is set', () => {
+  const preview = workflow('expedition-toy')
+  const { verify, upload, review } = preview.jobs
+  assert.equal(preview.on.workflow_dispatch.inputs.verify_only.default, false)
+  assert.match(preview.jobs.source.if, /github.event_name == 'workflow_dispatch' && \(inputs.verify_only \|\|/)
+  assert.equal(verify.environment, undefined)
+  assert.ok(verify.steps.some(step => step.run?.includes('pnpm test:toy')))
+  assert.equal(verify.steps.find(step => step.id === 'package').if, '${{ !inputs.verify_only }}')
+  assert.equal(upload.if, '${{ !inputs.verify_only }}')
+  assert.match(review.if, /!inputs.verify_only && inputs.auto_submit/)
+})
+
 test('automatic review requires an opted-in first release upload and uses its exact artifact', () => {
   const preview = workflow('expedition-toy')
   const review = preview.jobs.review
@@ -231,6 +243,7 @@ test('automatic review requires an opted-in first release upload and uses its ex
     "github.event_name == 'workflow_dispatch'",
     "github.ref == 'refs/heads/main'",
     "github.run_attempt == '1'",
+    '!inputs.verify_only',
     'inputs.auto_submit',
     "inputs.release_tag != ''",
   ])

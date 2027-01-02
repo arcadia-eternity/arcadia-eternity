@@ -1,5 +1,5 @@
 name: Expedition Toy Preview
-run-name: Toy preview · ${{ inputs.release_tag || github.ref_name }} · ${{ github.run_id }}
+run-name: ${{ inputs.verify_only && 'Toy check' || 'Toy preview' }} · ${{ inputs.release_tag || github.ref_name }} · ${{ github.run_id }}
 
 on:
   push:
@@ -18,6 +18,10 @@ on:
         description: Include CDN animations when full_cdn is disabled for a branch preview
         type: boolean
         default: true
+      verify_only:
+        description: Run all checks without uploading to Bilibili or submitting for review
+        type: boolean
+        default: false
       auto_submit:
         description: Submit for review after a successful release preview (main only)
         type: boolean
@@ -30,7 +34,7 @@ jobs:
   source:
     if: >-
       github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/expedition-release' ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/expedition-product')
+      (github.event_name == 'workflow_dispatch' && (inputs.verify_only || github.ref == 'refs/heads/codex/expedition-product'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -68,7 +72,6 @@ jobs:
     env:
       TOY_FULL_CDN: ${{ (github.event_name == 'push' || inputs.release_tag || inputs.full_cdn) && '1' || '0' }}
       TOY_CDN_ANIMATIONS: ${{ (github.event_name == 'push' || inputs.release_tag || inputs.full_cdn || inputs.cdn_animations) && '1' || '0' }}
-      TOY_OFFLINE: '1'
     outputs:
       artifact: ${{ steps.package.outputs.artifact-id }}
     steps:
@@ -77,31 +80,35 @@ jobs:
           ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
       - uses: ./.github/actions/install-ci-dependencies
-      - name: Check preview selection, release dispatch and approval gates
-        run: node --test scripts/resolve-toy-preview.test.mjs
-      - name: Install offline media encoders and browser
-        if: env.TOY_OFFLINE == '1'
+      - name: Install browser
+        run: pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
+      - name: Check preview selection, packaging and player navigation
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ -n "$TAG" && ! -f packages/web-ui/scripts/toy-browser-checks.test.mjs ]]; then
+            # Historical release tags predate the standalone browser checks.
+            node --test scripts/resolve-toy-preview.test.mjs packages/web-ui/scripts/package-toy.test.mjs
+          else
+            pnpm test:toy
+          fi
+      - name: Install bundled media encoders
+        if: env.TOY_FULL_CDN != '1' || inputs.release_tag != ''
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg webp
-          pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
       - uses: actions/cache@v6.1.0
-        if: env.TOY_OFFLINE == '1'
         with:
           path: packages/web-ui/.static-assets-cache/toy-offline-v1
           key: toy-media-v1-${{ runner.os }}-${{ hashFiles('packages/web-ui/scripts/toy-offline-media.mjs', 'packs/base/data/resources/**', 'packs/expedition-assets/resources.yaml', 'packs/expedition-assets/assets/audio/**', 'packages/expedition/standard-packages.json') }}
           restore-keys: toy-media-v1-${{ runner.os }}-
       - name: Build and verify the standalone ZIP
         run: |
-          if [[ "$TOY_OFFLINE" == 1 ]]; then
-            pnpm build:expedition:toy-offline
-            node --test packages/web-ui/scripts/toy-media-profile.test.mjs
-            pnpm --filter @arcadia-eternity/web-ui verify:toy-offline
-            cp packages/web-ui/expedition-toy-offline.zip packages/web-ui/expedition-toy.zip
-          else
-            pnpm build:expedition:toy
-          fi
-          echo "TOY_OFFLINE=$TOY_OFFLINE TOY_FULL_CDN=$TOY_FULL_CDN TOY_CDN_ANIMATIONS=$TOY_CDN_ANIMATIONS" >> "$GITHUB_STEP_SUMMARY"
+          pnpm build:expedition:toy-offline
+          node --test packages/web-ui/scripts/toy-media-profile.test.mjs
+          pnpm --filter @arcadia-eternity/web-ui verify:toy-offline
+          cp packages/web-ui/expedition-toy-offline.zip packages/web-ui/expedition-toy.zip
+          echo "TOY_FULL_CDN=$TOY_FULL_CDN TOY_CDN_ANIMATIONS=$TOY_CDN_ANIMATIONS" >> "$GITHUB_STEP_SUMMARY"
       - name: Check ZIP with the official Toy doctor
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/bilibili/toy/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py -o "$RUNNER_TEMP/toy_doctor.py"
@@ -121,6 +128,7 @@ jobs:
           printf '%s\n' "$TAG" > tag
           sha256sum expedition-toy.zip cover.png icon.png > expedition-toy.sha256
       - name: Save the tested package
+        if: ${{ !inputs.verify_only }}
         id: package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,6 +140,7 @@ jobs:
           retention-days: 14
 
   upload:
+    if: ${{ !inputs.verify_only }}
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -181,7 +190,7 @@ jobs:
     needs: [verify, upload]
     if: >-
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      github.run_attempt == '1' && inputs.auto_submit && inputs.release_tag != ''
+      github.run_attempt == '1' && !inputs.verify_only && inputs.auto_submit && inputs.release_tag != ''
     permissions:
       actions: read
       contents: read

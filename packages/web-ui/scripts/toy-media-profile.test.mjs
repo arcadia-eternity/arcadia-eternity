@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { buildMediaDistribution } from './media-distribution.mjs'
-import { isToyAnimation, toyMediaProfile } from './toy-media-profile.mjs'
+import { toyCdnKind, toyMediaProfile } from './toy-media-profile.mjs'
 
 test('Toy previews preload animations, load music on demand and keep static fallback assets bundled', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'toy-profile-'))
@@ -17,10 +17,10 @@ test('Toy previews preload animations, load music on demand and keep static fall
     'https://seer2-resource.yuuinih.com/music/battle/BGM_1002.mp3',
   ].map((source, i) => ({ kind: 'http', source, sha256: String(i).repeat(64) }))
   assert.deepEqual(
-    rows.map(row => isToyAnimation(row.source)),
-    [true, true, false, false, false],
+    rows.map(row => toyCdnKind(row.source)),
+    ['swf', 'swf', 'image', 'audio', 'music'],
   )
-  assert.equal(isToyAnimation('https://seer2-resource.yuuinih.com.example.org/1.swf'), false)
+  assert.equal(toyCdnKind('https://seer2-resource.yuuinih.com.example.org/1.swf'), undefined)
   const cdn = await buildMediaDistribution(dir, rows, toyMediaProfile(true, true), () =>
     assert.fail('unexpected encode'),
   )

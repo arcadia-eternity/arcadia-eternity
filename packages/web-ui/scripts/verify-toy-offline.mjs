@@ -1,26 +1,41 @@
-import { isToyAnimation, isToyMusic } from './toy-media-profile.mjs'
+import { checkToyLinks, checkToyPlayerError, launchToyBrowser, toyMediaRequest } from './toy-browser-checks.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, appendFile } from 'node:fs/promises'
+import { ruffleRuntimeHashes, toyRuffleEntry } from './ruffle-runtime.ts'
 import { extname } from 'node:path'
 import { unzipSync } from 'fflate'
-import { chromium, expect } from 'playwright/test'
+import { expect } from 'playwright/test'
 
 const fullCdn = process.env.TOY_FULL_CDN === '1'
 const animations = fullCdn || process.env.TOY_CDN_ANIMATIONS === '1'
 const zip = await readFile('expedition-toy-offline.zip')
-assert(zip.length < 50_000_000)
+const limit = 50_000_000
+assert(zip.length < limit)
 const files = unzipSync(zip)
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const runtime = animations ? ruffleRuntimeHashes(toyRuffleEntry()) : {}
+assert.deepEqual(
+  Object.keys(files)
+    .filter(name => name.startsWith('ruffle/'))
+    .sort(),
+  Object.keys(runtime)
+    .map(name => 'ruffle/' + name)
+    .sort(),
+)
+for (const [name, expected] of Object.entries(runtime))
+  assert.equal(digest(files['ruffle/' + name]), expected, 'Unexpected packaged Ruffle file: ' + name)
+
 const { entries: index, preloadArchives } = JSON.parse(new TextDecoder().decode(files['media/index.json']))
 for (const hash of new Set(Object.values(index))) {
   const bytes = files['media/' + hash + '.bin']
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
+  assert.equal(digest(bytes), hash)
   const entries = unzipSync(bytes)
   for (const [key, chunk] of Object.entries(index)) if (chunk === hash) assert(entries[key]?.length)
 }
-const browser = await chromium.launch()
+const browser = await launchToyBrowser()
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ serviceWorkers: 'block' })
   const errors = []
   const root = 'https://toy.test/preview/'
   const types = {
@@ -38,18 +53,19 @@ try {
   const started = Date.now()
   const requested = new Set()
   let blockedMovies = 0
-  await page.route('**/*', route => {
-    const url = route.request().url()
-    if (animations && isToyMusic(url)) return route.abort()
-    if (fullCdn && (isToyAnimation(url) || /^https:\/\/seer2-resource\.yuuinih\.com\/(png|sound)\//.test(url))) {
-      if (!online) return route.abort()
+  // Context routing also catches the first document request from a popup.
+  await page.context().route('**/*', route => {
+    const request = route.request()
+    const url = request.url()
+    const kind = toyMediaRequest(request)
+    if (animations && kind === 'music') return route.abort()
+    if ((fullCdn && kind) || (animations && kind === 'swf')) {
+      if (!online) {
+        if (kind === 'swf') blockedMovies++
+        return route.abort()
+      }
       requested.add(url)
       return route.continue()
-    }
-    if (animations && isToyAnimation(url)) {
-      if (online) return route.continue()
-      blockedMovies++
-      return route.abort()
     }
     const key = url.slice(root.length).split('?')[0]
     if (
@@ -69,17 +85,6 @@ try {
   })
   page.on('pageerror', error => errors.push(error.message))
   page.on('popup', popup => errors.push('Unexpected popup: ' + popup.url()))
-  // Playwright CSS locators include open shadow roots, including hidden player dialogs.
-  const checkLinks = async () => {
-    const external = await page
-      .locator('a[href],area[href]')
-      .evaluateAll(nodes =>
-        nodes
-          .map(node => node.getAttribute('href'))
-          .filter(href => new URL(href, document.baseURI).origin !== location.origin),
-      )
-    assert.deepEqual(external, [])
-  }
   await page.addInitScript(() => {
     // Simulate an embedded browser missing URL.canParse before the entry scripts run.
     delete URL.canParse
@@ -92,7 +97,7 @@ try {
   })
   await page.goto(root + 'index.html')
   assert.equal(await page.evaluate(() => URL.canParse('https://toy.test/') && !URL.canParse('invalid')), true)
-  await checkLinks()
+  await checkToyLinks(page)
   const archives = preloadArchives.map(hash => 'media/' + hash + '.bin')
   const details = page.getByRole('button', { name: '查看预载详情' })
   await details.click()
@@ -114,6 +119,10 @@ try {
   }
   assert.deepEqual(chunks.sort(), archives.sort())
   await details.click()
+  await page.getByRole('button', { name: '赞助与感谢', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '赞助与感谢' })).toBeVisible()
+  await checkToyLinks(page)
+  await page.getByRole('button', { name: '关闭赞助与感谢' }).click()
   // Preloading archives can succeed even when the display catalog cannot resolve their entries.
   const expectBackground = async locator => {
     await expect(locator).toHaveCSS('background-image', /^url\("blob:.+"\)$/, { timeout: 30000 })
@@ -138,7 +147,7 @@ try {
     await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0, { timeout: 30000 })
   }
   if (fullCdn) await expectMovies()
-  await checkLinks()
+  await checkToyLinks(page)
   await skill.click()
   await expect(page.getByText(/迪兰 使用 拍打/).first()).toBeVisible({ timeout: 15000 })
   await page.waitForFunction(() => window.playedLocalAudio, undefined, { timeout: 15000 })
@@ -170,19 +179,7 @@ try {
   await expect(skill).toBeEnabled({ timeout: 30000 })
   if (animations) {
     await expectMovies()
-    // Invalid options force Ruffle's error UI without a network request.
-    await page.evaluate(async () => {
-      const probe = window.RufflePlayer.newest().createPlayer()
-      probe.id = 'failed-player'
-      document.body.append(probe)
-      await probe
-        .ruffle()
-        .load({})
-        .catch(() => {})
-    })
-    await expect(page.locator('#failed-player #panic-view-details')).toHaveCount(1)
-    await checkLinks()
-    await page.locator('#failed-player').evaluate(player => player.remove())
+    await checkToyPlayerError(page)
   } else await expectStaticPets()
   if (fullCdn) console.log('Battle animation restored with CDN blocked')
   // The publisher overlays a status bar, capsule and interaction bar without an App bridge.
@@ -202,18 +199,20 @@ try {
   await expect(skill).toBeEnabled({ timeout: 30000 })
   await insidePhone('.battle-shell')
   await insidePhone('.battle-portrait button[aria-label="进入全屏"]')
+  await checkToyLinks(page)
   assert.deepEqual(errors, [])
-  console.log(
-    fullCdn
-      ? 'Full CDN Toy ZIP: battle and cache OK;'
-      : animations
-        ? 'CDN Toy ZIP: fallback and animation OK;'
-        : 'Offline Toy ZIP: battle, audio, resume OK;',
-    Object.keys(index).length,
-    'media;',
-    zip.length,
-    'bytes',
-  )
+  const mode = fullCdn ? '全 CDN' : animations ? '混合' : '静态离线'
+  const report = [
+    '### Toy 验证 · ' + mode,
+    '- ZIP ' + zip.length + ' 字节，距 50 MB 上限剩余 ' + (limit - zip.length) + ' 字节',
+    '- ZIP SHA-256 `' + digest(zip) + '`',
+    '- 内置媒体索引 ' + Object.keys(index).length + ' 项',
+    '- 通过检查 · 外链、弹窗、出招、续战、手机布局',
+  ]
+  if (animations) report.push('- 已检查播放器文件与报错页 · Ruffle SHA-256 `' + runtime['ruffle.js'] + '`')
+  if (fullCdn) report.push('- 已拦截 CDN 并从缓存恢复双方动画')
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report.join('\n') + '\n')
+  console.log(report.join('\n'))
 } finally {
   await browser.close()
 }

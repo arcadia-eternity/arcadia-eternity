@@ -21,14 +21,17 @@ export function toyMediaProfile(animations, fullCdn = false) {
   }
 }
 
-export function isToyAnimation(source) {
+// The build catalog and the browser verifier must agree on permitted media.
+export function toyCdnKind(source) {
   const url = new URL(source)
-  return (
-    ['https://seer2-pet-resource.yuuinih.com', 'https://seer2-resource.yuuinih.com'].includes(url.origin) &&
-    url.pathname.endsWith('.swf')
-  )
-}
-
-export function isToyMusic(source) {
-  return source.startsWith('https://seer2-resource.yuuinih.com/music/') && source.endsWith('.mp3')
+  if (url.username || url.password) return
+  if (url.origin === 'https://seer2-pet-resource.yuuinih.com') {
+    if (url.pathname.startsWith('/public/') && url.pathname.endsWith('.swf')) return 'swf'
+    return
+  }
+  if (url.origin !== 'https://seer2-resource.yuuinih.com') return
+  if (url.pathname.endsWith('.swf')) return 'swf'
+  if (url.pathname.startsWith('/png/') && url.pathname.endsWith('.png')) return 'image'
+  if (url.pathname.startsWith('/sound/') && url.pathname.endsWith('.mp3')) return 'audio'
+  if (url.pathname.startsWith('/music/') && url.pathname.endsWith('.mp3')) return 'music'
 }
