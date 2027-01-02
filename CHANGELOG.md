@@ -1,5 +1,25 @@
 # Changelog
 
+## [7.22.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.4...arcadia-eternity-v7.22.0) (2027-01-02)
+
+
+### ✨ Features
+
+* **toy:** 在手动预览中按需加载 CDN 动画并验证断网回退 ([d57fd76](https://github.com/arcadia-eternity/arcadia-eternity/commit/d57fd760f53f6a092d4b669ac82e6fec61bbc0c9))
+* **toy:** 增加全 CDN 预览并验证重新进入时复用动画缓存 ([ac3112d](https://github.com/arcadia-eternity/arcadia-eternity/commit/ac3112d549843fecd4d5545a4696c03b9e64f8c5))
+
+
+### 🐛 Bug Fixes
+
+* **toy:** 主线和发行标签默认使用全 CDN 配置 ([bda0af7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bda0af78a21a10f49ebcc26d1183451f96846d3e))
+* **toy:** 动画预览按需加载背景音乐为本地播放器留出空间 ([62844d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/62844d3eddeed13bb324208c1ed718e7d78ea808))
+* **toy:** 离线资源就绪后后台预载 SWF 并单列进度 ([2d46b83](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d46b83d465837ed14a65e6cba9d70561a0df1e6))
+
+
+### 📚 Documentation
+
+* 更新远征 Toy 发行和预览配置 ([449b27d](https://github.com/arcadia-eternity/arcadia-eternity/commit/449b27dbc7b1a1ee229945cd1e8045da1ec91c97))
+
 ## [7.21.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.3...arcadia-eternity-v7.21.4) (2027-01-01)
 
 

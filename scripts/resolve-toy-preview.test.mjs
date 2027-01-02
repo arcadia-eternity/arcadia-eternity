@@ -212,6 +212,15 @@ test('preview failures report the upload stage without exposing CLI output', t =
   assert.doesNotMatch(result.stdout + result.stderr, /private-output|private-error|offline-fixture/)
 })
 
+test('Toy push and tagged releases use the full CDN profile by default', () => {
+  const preview = workflow('expedition-toy')
+  assert.equal(preview.on.workflow_dispatch.inputs.full_cdn.default, true)
+  assert.equal(
+    preview.jobs.verify.env.TOY_FULL_CDN,
+    "${{ (github.event_name == 'push' || inputs.release_tag || inputs.full_cdn) && '1' || '0' }}",
+  )
+})
+
 test('automatic review requires an opted-in first release upload and uses its exact artifact', () => {
   const preview = workflow('expedition-toy')
   const review = preview.jobs.review

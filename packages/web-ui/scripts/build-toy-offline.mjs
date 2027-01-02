@@ -27,7 +27,7 @@ try {
       },
     ],
   })
-  await rm(join(outDir, 'ruffle'), { recursive: true, force: true })
+  if (distribution.staticRenderer) await rm(join(outDir, 'ruffle'), { recursive: true, force: true })
   await cp(dir, join(outDir, 'media'), { recursive: true })
 } finally {
   await rm(dir, { recursive: true, force: true })
