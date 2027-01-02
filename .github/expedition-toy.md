@@ -12,6 +12,12 @@
 
 预览和提审均使用 `artwork/expedition-toy/cover.png`（1200 × 900）和 `artwork/expedition-toy/icon.png`（500 × 500，最多 512 KB）。图片与游戏 ZIP 一同保存在预览产物中，独立传给 Toy CLI。更换图片或使用缺少图片的旧产物时，请重新生成预览。
 
+## CDN 动画预览
+
+在已获部署授权的 `codex/expedition-product` 分支手动运行预览时，保留默认勾选的 `cdn_animations`，留空 `release_tag` 并关闭 `auto_submit`。普通推送、发版和自动提审仍用静态包。本地复核时，在下方构建与验证命令前先执行 `export TOY_CDN_ANIMATIONS=1`。
+
+预览包内置 SDK、Ruffle、图片与声音。战斗按需从 `seer2-pet-resource.yuuinih.com` 和 `seer2-resource.yuuinih.com` 读取清单中的 SWF，校验摘要后在页面内播放。浏览器验证先拦截动画请求，检查静态图和出招，再联网续战检查双方播放器。Toy 真机仍需确认宿主允许 CDN 请求、跨域读取及 WebAssembly 播放。
+
 ## 背景音乐
 
 CI 当前按 `TOY_OFFLINE=1` 将音乐和音效随 ZIP 分发。网络版按需读取 `seer2-resource.yuuinih.com` 上的原始 MP3。BGM_1002 至 BGM_1005 复用基础包的 `music/battle/` 原文件。发布其他新曲或替换音频时，先将原文件放入 `arcadia-eternity/seer2-resource` 的 `music/expedition/<文件 SHA-256>/<文件名>`，确认线上文件摘要与本地一致后再发布 Toy。保留旧摘要目录供已发布版本使用。按钮音效随 ZIP 分发。

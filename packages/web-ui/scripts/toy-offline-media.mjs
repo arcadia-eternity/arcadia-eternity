@@ -5,9 +5,9 @@ import { promisify } from 'node:util'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { buildMediaDistribution } from './media-distribution.mjs'
-import profile from './toy-media-profile.json' with { type: 'json' }
+import { isToyAnimation, toyMediaProfile } from './toy-media-profile.mjs'
 import { readBundledPacks } from '@arcadia-eternity/pack-loader/browser-install'
-import { inspectMedia } from '@arcadia-eternity/schema'
+import { inspectMedia, mediaKindForResource } from '@arcadia-eternity/schema'
 import recipe from '../../expedition/standard-packages.json' with { type: 'json' }
 import { releaseMedia } from '../src/features/expedition/releaseMedia.ts'
 import { stageExpeditionAssets } from './expedition-assets.mjs'
@@ -94,5 +94,12 @@ export async function offlineMedia(directory) {
   await stageExpeditionAssets(files, recipe.base, recipe.extensions, true)
   rows.push(...JSON.parse(files.get('expedition/assets.json')).presentation.resources)
   await mkdir(cache, { recursive: true })
+  const profile = toyMediaProfile(process.env.TOY_CDN_ANIMATIONS === '1')
+  if (!profile.runtime.staticRenderer) {
+    for (const row of rows) {
+      if (row.kind === 'http' && mediaKindForResource(row) === 'swf' && !isToyAnimation(row.source))
+        throw Error('Unexpected Toy animation source: ' + row.source)
+    }
+  }
   return buildMediaDistribution(directory, rows, profile, convert)
 }
