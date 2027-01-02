@@ -23,7 +23,7 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
-import { ruffleRuntimeHashes, swfContainerHashes } from './scripts/ruffle-runtime.ts'
+import { ruffleRuntimeHashes, swfContainerHashes, toyRuffleEntry } from './scripts/ruffle-runtime.ts'
 import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
 import { releaseName } from './src/services/installationPaths.ts'
 
@@ -56,7 +56,8 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     ),
   )
   const desktop = process.env.ARCADIA_DESKTOP_RENDERER === '1'
-  const ruffle = ruffleRuntimeHashes()
+  const toyEntry = toy ? toyRuffleEntry() : undefined
+  const ruffle = ruffleRuntimeHashes(toyEntry)
   const licenses = webLicenses(Object.keys(ruffle))
   const workerPlugins = () => [expedition(), licenses.worker()]
   const browserOnly = command === 'build' && !desktop
@@ -359,11 +360,12 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             rename: { stripBase: true as const, name: 'ruffle-' + name + '.txt' },
           })),
           // Ship the same entry and JS/WASM pairs the player verifies.
-          {
-            src: Object.keys(ruffle).map(name => 'node_modules/@ruffle-rs/ruffle/' + name),
+          ...Object.keys(ruffle).map(name => ({
+            src: 'node_modules/@ruffle-rs/ruffle/' + name,
             dest: 'ruffle',
-            rename: { stripBase: true },
-          },
+            rename: { stripBase: true as const },
+            ...(toyEntry && name === 'ruffle.js' && { transform: () => toyEntry }),
+          })),
         ],
         // 忽略找不到文件的错误，继续处理其他目标
         silent: true,
