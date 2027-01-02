@@ -1,6 +1,13 @@
 import profile from './toy-media-profile.json' with { type: 'json' }
 
-export function toyMediaProfile(animations) {
+export function toyMediaProfile(animations, fullCdn = false) {
+  if (fullCdn) {
+    return {
+      defaults: { delivery: 'remote', preload: true },
+      rules: [{ match: { kind: 'audio', pathPrefix: '/music/' }, preload: false }],
+      runtime: { ...profile.runtime, staticRenderer: false },
+    }
+  }
   if (!animations) return profile
   return {
     ...profile,

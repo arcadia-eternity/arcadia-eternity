@@ -18,6 +18,8 @@
 
 预览包内置 SDK、Ruffle、图片与音效。为满足 50 MB 上限，动画预览版按需加载 CDN 背景音乐。离线资源包完成后，「SWF 动画预载」会在后台从 `seer2-pet-resource.yuuinih.com` 和 `seer2-resource.yuuinih.com` 读取清单中的 SWF，校验摘要后在页面内播放。浏览器验证先拦截动画请求，检查静态图和出招，再联网续战检查双方播放器。Toy 真机仍需确认宿主允许 CDN 请求、跨域读取及 WebAssembly 播放。
 
+勾选 `full_cdn` 可单独测试全 CDN 预览（本地设置 `TOY_FULL_CDN=1`）。此项优先于 `cdn_animations`，使用「环境全量预载」统一显示 CDN 图片、音效和 SWF 进度。音乐按需加载。SDK、播放器和仅存在于包内的资源仍随 ZIP 分发。浏览器验证首次开战后拦截 CDN 请求，检查刷新后动画能否从缓存恢复。
+
 ## 背景音乐
 
 CI 当前按 `TOY_OFFLINE=1` 将音乐和音效随 ZIP 分发。网络版按需读取 `seer2-resource.yuuinih.com` 上的原始 MP3。BGM_1002 至 BGM_1005 复用基础包的 `music/battle/` 原文件。发布其他新曲或替换音频时，先将原文件放入 `arcadia-eternity/seer2-resource` 的 `music/expedition/<文件 SHA-256>/<文件名>`，确认线上文件摘要与本地一致后再发布 Toy。保留旧摘要目录供已发布版本使用。按钮音效随 ZIP 分发。

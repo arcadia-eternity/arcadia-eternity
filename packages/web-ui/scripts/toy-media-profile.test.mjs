@@ -21,6 +21,12 @@ test('Toy previews preload animations, load music on demand and keep static fall
     [true, true, false, false, false],
   )
   assert.equal(isToyAnimation('https://seer2-resource.yuuinih.com.example.org/1.swf'), false)
+  const cdn = await buildMediaDistribution(dir, rows, toyMediaProfile(true, true), () =>
+    assert.fail('unexpected encode'),
+  )
+  assert.deepEqual(cdn.preloadArchives, [])
+  for (const row of rows)
+    assert.equal(cdn.routes[row.sha256], row.source.includes('/music/') ? 'remote' : 'remote-preload')
   for (const animations of [true, false]) {
     const config = toyMediaProfile(animations)
     const manifest = await buildMediaDistribution(dir, rows, config, async row => {

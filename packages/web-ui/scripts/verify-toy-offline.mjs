@@ -6,7 +6,8 @@ import { extname } from 'node:path'
 import { unzipSync } from 'fflate'
 import { chromium, expect } from 'playwright/test'
 
-const animations = process.env.TOY_CDN_ANIMATIONS === '1'
+const fullCdn = process.env.TOY_FULL_CDN === '1'
+const animations = fullCdn || process.env.TOY_CDN_ANIMATIONS === '1'
 const zip = await readFile('expedition-toy-offline.zip')
 assert(zip.length < 50_000_000)
 const files = unzipSync(zip)
@@ -33,11 +34,18 @@ try {
     '.webp': 'image/webp',
   }
   const chunks = []
-  let online = false
+  let online = fullCdn
+  const started = Date.now()
+  const requested = new Set()
   let blockedMovies = 0
   await page.route('**/*', route => {
     const url = route.request().url()
     if (animations && isToyMusic(url)) return route.abort()
+    if (fullCdn && (isToyAnimation(url) || /^https:\/\/seer2-resource\.yuuinih\.com\/(png|sound)\//.test(url))) {
+      if (!online) return route.abort()
+      requested.add(url)
+      return route.continue()
+    }
     if (animations && isToyAnimation(url)) {
       if (online) return route.continue()
       blockedMovies++
@@ -75,20 +83,27 @@ try {
   const archives = preloadArchives.map(hash => 'media/' + hash + '.bin')
   const details = page.getByRole('button', { name: '查看预载详情' })
   await details.click()
-  const progress = page.getByRole('progressbar', { name: '离线资源包' })
-  await expect(progress).toHaveAttribute('aria-valuemax', String(archives.length))
-  await expect(progress).toHaveAttribute('aria-valuenow', String(archives.length), { timeout: 15000 })
-  await expect(page.getByRole('listitem').filter({ has: progress }).getByText('已完成', { exact: true })).toBeVisible()
-  if (animations) {
-    const movies = page.getByRole('progressbar', { name: 'SWF 动画预载' })
-    await expect(movies).toBeVisible({ timeout: 15000 })
-    await expect.poll(() => blockedMovies).toBeGreaterThan(0)
+  if (fullCdn) {
+    assert.equal(Object.keys(index).length, 0)
+    await expect(page.getByRole('progressbar', { name: '环境全量预载' })).toBeVisible({ timeout: 15000 })
+  } else {
+    const progress = page.getByRole('progressbar', { name: '离线资源包' })
+    await expect(progress).toHaveAttribute('aria-valuemax', String(archives.length))
+    await expect(progress).toHaveAttribute('aria-valuenow', String(archives.length), { timeout: 15000 })
+    await expect(
+      page.getByRole('listitem').filter({ has: progress }).getByText('已完成', { exact: true }),
+    ).toBeVisible()
+    if (animations) {
+      const movies = page.getByRole('progressbar', { name: 'SWF 动画预载' })
+      await expect(movies).toBeVisible({ timeout: 15000 })
+      await expect.poll(() => blockedMovies).toBeGreaterThan(0)
+    }
   }
   assert.deepEqual(chunks.sort(), archives.sort())
   await details.click()
   // Preloading archives can succeed even when the display catalog cannot resolve their entries.
   const expectBackground = async locator => {
-    await expect(locator).toHaveCSS('background-image', /^url\("blob:.+"\)$/)
+    await expect(locator).toHaveCSS('background-image', /^url\("blob:.+"\)$/, { timeout: 30000 })
     await locator.evaluate(async element => {
       const image = new Image()
       image.src = getComputedStyle(element).backgroundImage.match(/^url\("(.+)"\)$/)[1]
@@ -96,6 +111,7 @@ try {
     })
   }
   await expectBackground(page.getByRole('main'))
+  if (fullCdn) console.log('Camp background decoded after', Date.now() - started, 'ms')
   await page.getByRole('button', { name: '组建队伍', exact: true }).click()
   await page.getByRole('button', { name: '选择三主宠', exact: true }).click()
   const icons = page.getByLabel('出发阵容').getByRole('img', { name: /^Pet icon / })
@@ -104,6 +120,11 @@ try {
   await page.locator('.inspector .partner-art img').evaluate(image => image.decode())
   for (const name of ['出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
+  const expectMovies = async () => {
+    await expect(page.locator('.battle-scene ruffle-player')).toHaveCount(2, { timeout: 60000 })
+    await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0, { timeout: 30000 })
+  }
+  if (fullCdn) await expectMovies()
   await skill.click()
   await expect(page.getByText(/迪兰 使用 拍打/).first()).toBeVisible({ timeout: 15000 })
   await page.waitForFunction(() => window.playedLocalAudio, undefined, { timeout: 15000 })
@@ -118,17 +139,24 @@ try {
         { timeout: 15000 },
       )
       .toBe(2)
-  if (animations) {
+  if (fullCdn) {
+    for (const path of ['/png/', '/sound/', '/public/fight/'])
+      assert(
+        [...requested].some(url => url.includes(path)),
+        path,
+      )
+    console.log('CDN battle ready after', Date.now() - started, 'ms')
+    online = false
+  } else if (animations) {
     await expectStaticPets()
     online = true
   }
   await page.reload()
   await page.getByRole('button', { name: /继续远征/ }).click()
   await expect(skill).toBeEnabled({ timeout: 30000 })
-  if (animations) {
-    await expect(page.locator('.battle-scene ruffle-player')).toHaveCount(2, { timeout: 60000 })
-    await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0, { timeout: 30000 })
-  } else await expectStaticPets()
+  if (animations) await expectMovies()
+  else await expectStaticPets()
+  if (fullCdn) console.log('Battle animation restored with CDN blocked')
   // The publisher overlays a status bar, capsule and interaction bar without an App bridge.
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(root + 'index.html?preview=1&mobile=1')
@@ -148,7 +176,11 @@ try {
   await insidePhone('.battle-portrait button[aria-label="进入全屏"]')
   assert.deepEqual(errors, [])
   console.log(
-    animations ? 'CDN Toy ZIP: fallback and animation OK;' : 'Offline Toy ZIP: battle, audio, resume OK;',
+    fullCdn
+      ? 'Full CDN Toy ZIP: battle and cache OK;'
+      : animations
+        ? 'CDN Toy ZIP: fallback and animation OK;'
+        : 'Offline Toy ZIP: battle, audio, resume OK;',
     Object.keys(index).length,
     'media;',
     zip.length,

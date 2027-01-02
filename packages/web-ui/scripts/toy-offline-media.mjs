@@ -94,15 +94,15 @@ export async function offlineMedia(directory) {
   await stageExpeditionAssets(files, recipe.base, recipe.extensions, true)
   rows.push(...JSON.parse(files.get('expedition/assets.json')).presentation.resources)
   await mkdir(cache, { recursive: true })
-  const profile = toyMediaProfile(process.env.TOY_CDN_ANIMATIONS === '1')
+  const profile = toyMediaProfile(process.env.TOY_CDN_ANIMATIONS === '1', process.env.TOY_FULL_CDN === '1')
   if (!profile.runtime.staticRenderer) {
     for (const row of rows) {
       if (row.kind !== 'http') continue
       const kind = mediaKindForResource(row)
+      if (kind !== 'swf' && !row.source.startsWith(origin)) throw Error('Unexpected Toy media source: ' + row.source)
       if (kind === 'audio' && new URL(row.source).pathname.startsWith('/music/') && !isToyMusic(row.source))
         throw Error('Unexpected Toy music source: ' + row.source)
-      if (kind === 'swf' && !isToyAnimation(row.source))
-        throw Error('Unexpected Toy animation source: ' + row.source)
+      if (kind === 'swf' && !isToyAnimation(row.source)) throw Error('Unexpected Toy animation source: ' + row.source)
     }
   }
   return buildMediaDistribution(directory, rows, profile, convert)

@@ -10,6 +10,10 @@ on:
       release_tag:
         description: Optional client or base release tag (main only)
         type: string
+      full_cdn:
+        description: Load all CDN-backed media remotely in a branch preview
+        type: boolean
+        default: false
       cdn_animations:
         description: Test CDN animations in a branch preview (no release tag or auto-submit)
         type: boolean
@@ -62,7 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      TOY_CDN_ANIMATIONS: ${{ inputs.cdn_animations && !inputs.release_tag && !inputs.auto_submit && '1' || '0' }}
+      TOY_FULL_CDN: ${{ inputs.full_cdn && !inputs.release_tag && !inputs.auto_submit && '1' || '0' }}
+      TOY_CDN_ANIMATIONS: ${{ (inputs.full_cdn || inputs.cdn_animations) && !inputs.release_tag && !inputs.auto_submit && '1' || '0' }}
       TOY_OFFLINE: '1'
     outputs:
       artifact: ${{ steps.package.outputs.artifact-id }}
@@ -96,7 +101,7 @@ jobs:
           else
             pnpm build:expedition:toy
           fi
-          echo "TOY_OFFLINE=$TOY_OFFLINE TOY_CDN_ANIMATIONS=$TOY_CDN_ANIMATIONS" >> "$GITHUB_STEP_SUMMARY"
+          echo "TOY_OFFLINE=$TOY_OFFLINE TOY_FULL_CDN=$TOY_FULL_CDN TOY_CDN_ANIMATIONS=$TOY_CDN_ANIMATIONS" >> "$GITHUB_STEP_SUMMARY"
       - name: Check ZIP with the official Toy doctor
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/bilibili/toy/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py -o "$RUNNER_TEMP/toy_doctor.py"
