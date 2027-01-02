@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.22.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.22.0...arcadia-eternity-v7.22.1) (2027-01-02)
+
+
+### 🐛 Bug Fixes
+
+* **toy:** 移除 Ruffle 帮助、报错页和菜单的站外跳转 ([3494973](https://github.com/arcadia-eternity/arcadia-eternity/commit/3494973125fd8f8b2ddfb1bdc86ca9d215e17dd0))
+
 ## [7.22.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.21.4...arcadia-eternity-v7.22.0) (2027-01-02)
 
 
