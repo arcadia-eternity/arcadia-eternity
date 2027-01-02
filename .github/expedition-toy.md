@@ -2,6 +2,17 @@
 
 工作流启用时，`Expedition Toy Preview` 在 `main` 和 `codex/expedition-release` 推送后构建预览。发布清单变化时，Release Please 仅在预览和提审工作流都启用时按标签请求一次预览并开启 `auto_submit`。上传成功后自动将本次构建的 ZIP、封面和图标提交审核。普通推送和默认的手动预览仅上传预览。客户端与基础包一起发布时使用客户端标签，单独发基础包时使用基础包标签。重试 npm 发布不会请求预览。
 
+## 验证、预览与提审
+
+| 操作                   | 执行内容                                                  | 对外影响                                                                    |
+| ---------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm test:toy`        | 用本地 Chromium 检查播放器、外链、打包及工作流条件        | 装好依赖和浏览器后可断网运行                                                |
+| 手动勾选 `verify_only` | 在所选分支构建 ZIP，验证 CDN、缓存、手机布局和 Toy Doctor | 只写验证摘要，跳过产物上传、B 站预览与提审，即使误勾 `auto_submit` 也不提交 |
+| 普通预览               | 验证后保存产物并上传 B 站                                 | 生成实机预览链接                                                            |
+| 发行标签自动提审       | 使用已验证和上传的同一份 ZIP、封面与图标                  | 提交审核，最终状态以 B 站回执为准                                           |
+
+在工作流更新到主线后，可在含有新版工作流的分支运行 `gh workflow run expedition-toy.yml --ref <分支名> -F verify_only=true`。验证摘要记录分发模式、ZIP 字节数、50 MB 限额余量、SHA-256 和检查结果。只验证的运行没有上传记录，不能用于补提。
+
 ## 配置
 
 - 将两个发布工作流合并到默认分支后才能通过 Actions 手动触发。在 GitHub Environment `expedition-toy` 的部署分支规则中单独允许 `codex/expedition-release`。默认分支启用预览后，再单独允许 `main`。
@@ -24,11 +35,14 @@
 
 ## 本地复核
 
-在干净工作区使用 Node 24。离线构建需要 `cwebp` 和支持 libopus 的 `ffmpeg`，浏览器验证需要 Playwright Chromium。
+使用 Node 24 和 Playwright Chromium。已安装 Chromium 时可将 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指向可执行文件。混合与静态离线构建还需要 `cwebp` 和支持 libopus 的 `ffmpeg`。
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
-node --test scripts/resolve-toy-preview.test.mjs packages/web-ui/scripts/package-toy.test.mjs
+pnpm --filter @arcadia-eternity/web-ui exec playwright install --only-shell chromium
+pnpm test:toy
+
+# 完整验证需要能访问官方 SDK 和 CDN
 export TOY_FULL_CDN=1 TOY_CDN_ANIMATIONS=1
 pnpm build:expedition:toy-offline
 pnpm --filter @arcadia-eternity/web-ui verify:toy-offline
@@ -37,6 +51,14 @@ pnpm --filter @arcadia-eternity/web-ui verify:toy-offline
 离线版生成 `packages/web-ui/expedition-toy-offline.zip`，CI 复制为 `expedition-toy.zip` 后用官方 Toy Doctor 检查。使用 `pnpm build:expedition:toy` 可单独构建网络版。基础包跟随检出版本，附加包取自带完整性摘要的发行清单。
 
 外层 ZIP 固定文件顺序和时间戳。相同输入目录可重复打出相同摘要，编码器或构建产物变化仍可能改变摘要。提审使用对应预览的原始产物。正式宿主与多设备体验仍需单独验证。
+
+## 播放器升级
+
+7.22.1 是移除播放器外链后通过审核的版本。浏览器验证允许读取 CDN 媒体，禁止把 CDN 地址用作跳转、弹窗或外部脚本。检查覆盖赞助弹窗、战斗、手机布局和播放器的开放 Shadow DOM，包含隐藏链接与报错页。背景音乐请求在自动化测试中被拦截，声音表现和宿主缓存仍需实机验证。
+
+1. 升级 Ruffle 时，先检查原始入口的菜单、硬件加速帮助、报错与反馈路径。同步检查两个核心和 WASM 文件名、加载逻辑及许可证。
+2. 在 `packages/web-ui/scripts/ruffle-runtime.ts` 更新原始入口摘要和 Toy 专用补丁。对照上次通过审核的版本检查生成入口的差异，再更新 `toy-browser-checks.test.mjs` 中的输出摘要。不要只替换摘要来消除报错。
+3. 运行本地测试和 `verify_only`，确认两套播放器文件完整、错误详情可看、站外入口已移除。生成普通预览后实机复核再发行。
 
 ## 预览和提审
 
